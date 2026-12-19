@@ -17,11 +17,17 @@ alembic>=1.13
 cryptography>=43
 keyring>=25
 
+# ── Photos (IMG) ──────────────────────────────────────────
+Pillow>=11
+pillow-heif>=0.18           # HEIC/HEIF photos from phones
+
 # ── Gemma 4 via Ollama (HTTP) ─────────────────────────────
 requests>=2.32.4           # >=2.32.4 fixes CVE-2024-47081 (.netrc credential leak)
 
 # ── Offline Speech-to-Text ────────────────────────────────
 faster-whisper>=1.1
+av>=14                      # PyAV: decodes recordings to 16 kHz PCM in memory (ships its own FFmpeg)
+numpy>=1.26
 # onnxruntime (faster-whisper VAD) dropped Python 3.10 wheels in 1.24.
 onnxruntime<1.24 ; python_version < "3.11"
 

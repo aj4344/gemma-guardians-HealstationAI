@@ -46,6 +46,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # pip-audit evaluates the lock for the interpreter it runs on (3.13 here). Python 3.10 resolves
+      # an older Pillow that this job cannot see: see docs/security-notes.md SN-1.
       - name: Audit Python dependencies
         run: |
           pip install pip-audit
