@@ -40,6 +40,10 @@ class Settings:
     max_ocr_pages: int = config.MAX_OCR_PAGES
     pdf_parser_cpu_seconds: int = config.PDF_PARSER_CPU_SECONDS
     pdf_parser_memory_mb: int = config.PDF_PARSER_MEMORY_MB
+    pdf_scanned_page_min_chars: int = config.PDF_SCANNED_PAGE_MIN_CHARS
+    ocr_dpi: int = config.OCR_DPI
+    ocr_languages: str = config.OCR_LANGUAGES
+    lab_result_max_age_days: int = config.LAB_RESULT_MAX_AGE_DAYS
     max_dicom_upload_bytes: int = config.MAX_DICOM_UPLOAD_MB * MB
     max_dicom_files: int = config.MAX_DICOM_FILES
     max_dicom_uncompressed_bytes: int = config.MAX_DICOM_UNCOMPRESSED_MB * MB

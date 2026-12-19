@@ -27,7 +27,7 @@ stall a worker or use a lot of memory on Python 3.10.
 **Options for the product owner**
 1. **Require Python ≥ 3.11** (recommended). Pillow 13 is then used everywhere. Cost: Ubuntu 22.04, a
    reference OS in PRD §4, ships Python 3.10, so those machines need a newer interpreter (`uv`, deadsnakes).
-2. Keep 3.10 and decode images in a CPU- and memory-limited subprocess (the same sandbox PDF-01 requires).
+2. Keep 3.10 and decode images in a CPU- and memory-limited subprocess (the same child-process sandbox that now parses PDFs, `healstation/ingest/pdf/sandbox.py`).
    Bounds the damage, does not remove the vulnerable code.
 
 Until decided, deployments should use Python 3.11 or newer.

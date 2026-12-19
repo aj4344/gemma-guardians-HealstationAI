@@ -51,8 +51,14 @@ Create body (all optional): `{"language": "en|hi|mr", "age": 0-130, "sex": "fema
 ### Attachments
 
 `POST /api/v2/cases/{case_id}/attachments` — `multipart/form-data` with exactly one file part. Accepted:
-JPEG, PNG, WebP, HEIC photos; PDF; a DICOM file or a ZIP of a series. The type is detected from the bytes;
-the client's MIME type and extension must agree with it.
+JPEG, PNG, WebP, HEIC photos and PDF reports (a DICOM file or a ZIP of a series is detected but refused with
+`415 UNSUPPORTED_TYPE` until imaging support lands). The type is detected from the bytes; the client's MIME type
+and extension must agree with it.
+
+A PDF is parsed in a sandboxed child process and each page is read from its text layer, or by OCR when it is a
+scan. Its status `summary` is `{type: "report", pages, text_pages, ocr_pages, ocr_confidence,
+low_confidence_pages, not_processed_pages, empty_pages}`. Processing can end `REJECTED` with `PDF_ENCRYPTED`,
+`PDF_TOO_MANY_PAGES` or `PDF_UNREADABLE`.
 
 - `202` `{attachment_id, kind, stage: "QUARANTINED", ...}` — processing continues in the background.
 - `200` with `"duplicate": true` — the same file was already attached to this case.

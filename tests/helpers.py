@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import uuid
 import zipfile
+from pathlib import Path
 
 import anyio
 from PIL import Image
@@ -47,6 +48,24 @@ def minimal_pdf(text: str = "Haemoglobin 9.5 g/dL") -> bytes:
     for offset in offsets:
         out.write(b"%010d 00000 n \n" % offset)
     out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref))
+    return out.getvalue()
+
+
+def scanned_pdf(pages: list[list[str]], dpi: int = 200) -> bytes:
+    """A PDF with no text layer: each page is a photograph of printed lines (a scan)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    font_path = Path(__file__).resolve().parents[1] / "healstation" / "assets" / "fonts" / "NotoSans-Regular.ttf"
+    font = ImageFont.truetype(str(font_path), 46)
+    images = []
+    for lines in pages:
+        image = Image.new("L", (1654, 2339), 255)  # A4 at 200 dpi
+        draw = ImageDraw.Draw(image)
+        for row, line in enumerate(lines):
+            draw.text((120, 160 + row * 80), line, font=font, fill=0)
+        images.append(image)
+    out = io.BytesIO()
+    images[0].save(out, "PDF", resolution=dpi, save_all=True, append_images=images[1:])
     return out.getvalue()
 
 

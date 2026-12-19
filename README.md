@@ -96,6 +96,8 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install --require-hashes -r requirements.lock
 # Linux only, for offline voice output: sudo apt install espeak-ng
+# For reading scanned PDF reports (optional; text PDFs work without it):
+#   sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar      (Windows: the UB-Mannheim installer)
 cp .env.example .env            # Windows: copy .env.example .env
 python download_stt_model.py    # once, while online: the speech-to-text model
 python check_offline_ready.py   # verifies the model, Whisper and the safety rules
@@ -134,9 +136,14 @@ Read [Deployment](#deployment) before exposing it to anyone else.
 - A voice recording is turned into text that the worker reads and corrects before it is used; unclear or
   wrong-language recordings are flagged. Danger signs found in what was said show at once.
 
+- PDF reports are opened in a sandboxed child process (CPU, memory and time limits; encrypted, oversized and
+  malformed files are refused with a reason). Pages with a text layer are read directly; scanned pages are read
+  by OCR (Tesseract, English/Hindi/Marathi) and the worker is told how confident the reading was.
+
 **Not yet available** (see the [PRD](docs/PRD.md)): photos are re-encoded without metadata and attached to
-the visit, but **the AI does not read them yet**; PDF reports and DICOM scans are refused with a clear
-message until their processing is built (PRD phases 2 and 3).
+the visit, and PDF reports are turned into text and stored encrypted, but **the AI does not use either yet**
+(lab values, critical-value rules and the multimodal assessment are the next steps); DICOM scans are refused
+with a clear message until their processing is built (PRD phase 3).
 
 ## API
 

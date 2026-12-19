@@ -3,6 +3,7 @@ Quick verification that the offline stack is ready:
 - Whisper small model loaded from local cache (no internet)
 - Ollama/Gemma reachable at port 11434
 - Safety guardrail triggers for emergency symptoms
+- Tesseract OCR for scanned PDF reports (optional: a warning, not a failure)
 """
 
 import io
@@ -33,7 +34,7 @@ from config import (
 
 # --- 1. Whisper STT -----------------------------------------
 stt_model = STT_MODEL_PATH or STT_MODEL_SIZE
-print(f"\n[1/3] Speech-to-Text (faster-whisper {stt_model})...")
+print(f"\n[1/4] Speech-to-Text (faster-whisper {stt_model})...")
 try:
     from faster_whisper import WhisperModel
 
@@ -46,7 +47,7 @@ except Exception as e:
     all_ok = False
 
 # --- 2. Ollama / Gemma ---------------------------------------
-print(f"\n[2/3] Local Gemma AI ({LOCAL_GEMMA_MODEL} at {OLLAMA_BASE_URL})...")
+print(f"\n[2/4] Local Gemma AI ({LOCAL_GEMMA_MODEL} at {OLLAMA_BASE_URL})...")
 try:
     r = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
     r.raise_for_status()
@@ -63,7 +64,7 @@ except Exception as e:
     all_ok = False
 
 # --- 3. Safety Guardrail -------------------------------------
-print("\n[3/3] Safety guardrail (no internet needed)...")
+print("\n[3/4] Safety guardrail (no internet needed)...")
 try:
     from healstation.triage.guardrails import evaluate_red_flag_guardrail
 
@@ -77,6 +78,25 @@ try:
 except Exception as e:
     print(f"      [FAIL] {e}")
     all_ok = False
+
+# --- 4. OCR for scanned reports (optional) -------------------
+print("\n[4/4] OCR for scanned PDF reports (Tesseract)...")
+try:
+    from config import OCR_LANGUAGES
+    from healstation.ingest import ocr
+
+    wanted = OCR_LANGUAGES.split("+")
+    if not ocr.available():
+        print("      [WARN] Tesseract is not installed: scanned PDF pages cannot be read (text PDFs still work)")
+        print("         -> Fix: sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar")
+    else:
+        missing = [lang for lang in wanted if lang not in ocr.installed_languages()]
+        if missing:
+            print(f"      [WARN] Tesseract is installed but lacks language data: {', '.join(missing)}")
+        else:
+            print(f"      [OK] Tesseract with {', '.join(wanted)}")
+except Exception as e:
+    print(f"      [WARN] {e}")
 
 # --- Summary -------------------------------------------------
 print("\n" + "=" * 55)

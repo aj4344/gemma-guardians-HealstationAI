@@ -85,7 +85,7 @@ class AttachmentJob:
         return {"attachment_id": self.attachment.id, "stage": READY, "summary": summary}
 
 
-def _reject_on_failure(runtime: Runtime):
+def reject_on_failure(runtime: Runtime):
     def on_failure(job, payload, code) -> None:
         attachment = runtime.attachments.get(job.case_id, payload["attachment_id"])
         if attachment is not None:
@@ -117,7 +117,7 @@ def image_spec(runtime: Runtime) -> JobSpec:
         job.stage(EXTRACTING, 0.7)
         return job.finish({"type": "photo", "format": clean.format, "width": clean.width, "height": clean.height})
 
-    return JobSpec(resource="ocr", handler=run, timeout_s=lambda p: 60, on_failure=_reject_on_failure(runtime))
+    return JobSpec(resource="ocr", handler=run, timeout_s=lambda p: 60, on_failure=reject_on_failure(runtime))
 
 
 def transcription_spec(runtime: Runtime) -> JobSpec:
@@ -157,5 +157,5 @@ def transcription_spec(runtime: Runtime) -> JobSpec:
         resource="stt",
         handler=run,
         timeout_s=lambda p: 2 * runtime.settings.max_audio_seconds + 30,
-        on_failure=_reject_on_failure(runtime),
+        on_failure=reject_on_failure(runtime),
     )

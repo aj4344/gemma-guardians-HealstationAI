@@ -72,14 +72,20 @@ class Runtime:
         self._started = False
 
     # (attachment kind, purpose) → job type that processes it
-    ATTACHMENT_JOBS = {("image", "attachment"): "process_image", ("audio", "transcription"): "transcribe"}
+    ATTACHMENT_JOBS = {
+        ("image", "attachment"): "process_image",
+        ("pdf", "attachment"): "process_pdf",
+        ("audio", "transcription"): "transcribe",
+    }
 
     def _register_jobs(self) -> None:
         from healstation.jobs.assessment import assessment_spec
         from healstation.jobs.attachments import image_spec, transcription_spec
+        from healstation.jobs.documents import pdf_spec
 
         self.queue.register("assess", assessment_spec(self))
         self.queue.register("process_image", image_spec(self))
+        self.queue.register("process_pdf", pdf_spec(self))
         self.queue.register("transcribe", transcription_spec(self))
 
     def dispatch_attachment(self, attachment) -> str | None:

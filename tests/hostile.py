@@ -90,6 +90,76 @@ def pdf_with_javascript() -> bytes:
     )
 
 
+def _pdf(objects: list[bytes], root: int = 1) -> bytes:
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % number + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for offset in offsets:
+        out.write(b"%010d 00000 n \n" % offset)
+    out.write(b"trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, root, xref))
+    return out.getvalue()
+
+
+def pdf_flate_bomb(megabytes: int = 1500) -> bytes:
+    """A page whose content stream inflates ~1,000:1 (about 1.5 GB of spaces from ~1.5 MB on disk)."""
+    deflater = zlib.compressobj(9)
+    chunk = b" " * (1024 * 1024)
+    packed = b"".join(deflater.compress(chunk) for _ in range(megabytes)) + deflater.flush()
+    return _pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
+            b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(packed) + packed + b"\nendstream",
+        ]
+    )
+
+
+def pdf_page_tree_loop() -> bytes:
+    """The page tree's only kid is the page tree itself."""
+    return _pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [2 0 R] /Count 1 >>",
+        ]
+    )
+
+
+def pdf_many_pages(count: int) -> bytes:
+    kids = b" ".join(b"%d 0 R" % (3 + i) for i in range(count))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [" + kids + b"] /Count %d >>" % count,
+    ]
+    objects += [b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"] * count
+    return _pdf(objects)
+
+
+def pdf_encrypted() -> bytes:
+    import pypdf
+
+    writer = pypdf.PdfWriter(clone_from=io.BytesIO(minimal_pdf()))
+    writer.encrypt("owner-and-user-password")
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def pdf_damaged() -> bytes:
+    """Starts and ends like a PDF but the body is noise."""
+    rng = np.random.default_rng(11)
+    return b"%PDF-1.7\n" + bytes(rng.integers(0, 256, 4000, dtype=np.uint8)) + b"\nstartxref\n99999\n%%EOF\n"
+
+
+def pdf_zero_pages() -> bytes:
+    return _pdf([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [] /Count 0 >>"])
+
+
 def wav_long(seconds: int = 600, rate: int = 8000) -> bytes:
     """A 10-minute recording: small on disk, over the duration limit when decoded."""
     t = np.arange(seconds * rate) / rate
@@ -139,10 +209,6 @@ def corpus() -> list[Sample]:
         Sample("jpeg labelled pdf", jpeg_bytes(), "report.pdf", "application/pdf", gate=(415, "TYPE_MISMATCH")),
         Sample("jpeg with a .pdf name", jpeg_bytes(), "report.pdf", "image/jpeg", gate=(415, "TYPE_MISMATCH")),
         Sample("jpeg+pdf polyglot", jpeg_pdf_polyglot(), "photo.jpg", "image/jpeg", gate=(415, "POLYGLOT_FILE")),
-        Sample("pdf (no processor yet)", minimal_pdf(), "lab.pdf", "application/pdf", gate=(415, "UNSUPPORTED_TYPE")),
-        Sample(
-            "pdf with javascript", pdf_with_javascript(), "lab.pdf", "application/pdf", gate=(415, "UNSUPPORTED_TYPE")
-        ),
         Sample(
             "zip (no processor yet)",
             b"PK\x03\x04" + b"\x00" * 100,
@@ -196,6 +262,34 @@ def corpus() -> list[Sample]:
             job=("IMAGE_TOO_LARGE", "CORRUPT_FILE"),
             note="newer Pillow reads the declared size, older Pillow fails on the missing image data: both reject it",
         ),
+        Sample("pdf with a text layer", minimal_pdf(), "lab.pdf", "application/pdf", job="READY"),
+        Sample(
+            "pdf with javascript",
+            pdf_with_javascript(),
+            "lab.pdf",
+            "application/pdf",
+            job="READY",
+            note="accepted, but its script is never run: the parser only reads text",
+        ),
+        Sample(
+            "pdf flate bomb (1.5 GB of spaces)",
+            pdf_flate_bomb(),
+            "lab.pdf",
+            "application/pdf",
+            job="READY",
+            note="the stream is cut off at the decode cap, so the page has no text and is treated as a scan",
+        ),
+        Sample(
+            "pdf page tree that loops",
+            pdf_page_tree_loop(),
+            "lab.pdf",
+            "application/pdf",
+            job="PDF_UNREADABLE",
+        ),
+        Sample("pdf with 200 pages", pdf_many_pages(200), "lab.pdf", "application/pdf", job="PDF_TOO_MANY_PAGES"),
+        Sample("pdf with no pages", pdf_zero_pages(), "lab.pdf", "application/pdf", job="PDF_UNREADABLE"),
+        Sample("password-protected pdf", pdf_encrypted(), "lab.pdf", "application/pdf", job="PDF_ENCRYPTED"),
+        Sample("pdf body is noise", pdf_damaged(), "lab.pdf", "application/pdf", job="PDF_UNREADABLE"),
         Sample("png truncated mid-data", png_truncated_idat(), "scan.png", "image/png", job="CORRUPT_FILE"),
         Sample("jpeg truncated", jpeg_bytes(size=(200, 200))[:300], "photo.jpg", "image/jpeg", job="CORRUPT_FILE"),
         Sample(

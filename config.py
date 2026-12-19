@@ -114,6 +114,12 @@ MAX_PDF_PAGES = env_int("MAX_PDF_PAGES", 50)
 MAX_OCR_PAGES = env_int("MAX_OCR_PAGES", 10)
 PDF_PARSER_CPU_SECONDS = env_int("PDF_PARSER_CPU_SECONDS", 30)
 PDF_PARSER_MEMORY_MB = env_int("PDF_PARSER_MEMORY_MB", 512)
+# A page with fewer extractable characters than this is treated as a scan and read by OCR (PDF-02).
+PDF_SCANNED_PAGE_MIN_CHARS = env_int("PDF_SCANNED_PAGE_MIN_CHARS", 30)
+OCR_DPI = env_int("OCR_DPI", 200)
+OCR_LANGUAGES = env_str("OCR_LANGUAGES", "eng+hin+mar")
+# Results older than this are labelled "old result" and cannot raise urgency on their own (PDF-06, D12).
+LAB_RESULT_MAX_AGE_DAYS = env_int("LAB_RESULT_MAX_AGE_DAYS", 30)
 MAX_DICOM_UPLOAD_MB = env_int("MAX_DICOM_UPLOAD_MB", 300)
 MAX_DICOM_FILES = env_int("MAX_DICOM_FILES", 1000)
 MAX_DICOM_UNCOMPRESSED_MB = env_int("MAX_DICOM_UNCOMPRESSED_MB", 1024)

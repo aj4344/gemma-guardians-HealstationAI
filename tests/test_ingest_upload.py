@@ -241,10 +241,10 @@ def test_300mb_upload_streams_with_bounded_memory(runtime):
 
 @pytest.mark.parametrize(
     "data, filename, content_type",
-    [(minimal_pdf(), "report.pdf", "application/pdf"), (zip_bytes({"a.dcm": b"x"}), "series.zip", "application/zip")],
+    [(zip_bytes({"a.dcm": b"x"}), "series.zip", "application/zip")],
 )
 def test_kinds_without_a_processor_are_refused_instead_of_left_waiting(client, runtime, data, filename, content_type):
-    """PDF (Phase 2) and DICOM (Phase 3) must not be accepted just to sit in quarantine."""
+    """DICOM (Phase 3) must not be accepted just to sit in quarantine."""
     response = upload(client, new_case(client), data, filename=filename, content_type=content_type)
     assert response.status_code == 415 and response.json()["error"]["code"] == "UNSUPPORTED_TYPE"
     assert _all_files(runtime) == [] and _attachment_rows(runtime) == []
