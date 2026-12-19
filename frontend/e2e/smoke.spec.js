@@ -66,7 +66,9 @@ test('a critical vital sign raises a mild complaint to HIGH', async ({ page }) =
   await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
 
   await expect(page.getByText('HIGH URGENCY:')).toBeVisible()
-  await expect(page.getByText(/critical vital signs/i)).toBeVisible()
+  await expect(page.getByText(/critical vital signs/i).first()).toBeVisible()
+  // …and the reason says it came from the vitals the worker entered (FUS-03).
+  await expect(page.getByTestId('reason-source').filter({ hasText: 'vitals' }).first()).toBeVisible()
 })
 
 test('the assessment button stays disabled until there is something to assess', async ({ page }) => {

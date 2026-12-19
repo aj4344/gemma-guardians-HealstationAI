@@ -4,10 +4,11 @@ import { ActionButton, ActionButtons, AudioLabel, AudioSection, CheckItem, Check
 import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
+import { ReasonList } from './ReasonList.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
 import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
 
-export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
+export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, pendingReports = 0, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
   return (
     <Panel>
       <PanelHeader>
@@ -21,6 +22,7 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
       <PanelContent>
         {/* What the safety rules found stays on screen, whatever happens to the full assessment (INV-1). */}
         <FastPathBanner fastPath={fastPath} t={t} />
+        {pendingReports > 0 && <ErrorMessage data-testid="pending-reports">{t.pending_reports_notice}</ErrorMessage>}
 
         {conversation.length === 0 ? (
           <WelcomeScreen>
@@ -72,6 +74,8 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
                     )}
 
                     {message.partial && <ErrorMessage>{t.assessment_partial}</ErrorMessage>}
+
+                    <ReasonList reasons={message.reasons} t={t} title={t.reasons_title} />
 
                     <MessageContent>{message.content}</MessageContent>
 

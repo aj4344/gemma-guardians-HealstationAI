@@ -1,4 +1,5 @@
 import { FaExclamationTriangle, FaPhoneAlt } from 'react-icons/fa'
+import { ReasonList } from '../assessment/ReasonList.jsx'
 import { Banner, BannerActions, BannerReasons, CallButton } from './styles.js'
 
 // The result of the safety rules, shown as soon as the server has it (INV-1) — before the full assessment
@@ -15,13 +16,7 @@ export function FastPathBanner({ fastPath, t, waiting = false }) {
       <h3>
         <FaExclamationTriangle /> {t.emergency_banner_title}
       </h3>
-      {fastPath.reasons?.length > 0 && (
-        <BannerReasons>
-          {fastPath.reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </BannerReasons>
-      )}
+      <ReasonList reasons={fastPath.reasons} t={t} as={BannerReasons} />
       {actions.length > 0 && (
         <BannerReasons>
           {actions.map((action) => (

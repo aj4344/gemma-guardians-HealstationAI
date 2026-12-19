@@ -124,18 +124,29 @@ deleted. Rejections: `IMAGE_TOO_LARGE` (pixel count over `MAX_IMAGE_PIXELS`, che
 `POST /api/v2/cases/{case_id}/assess`
 
 ```json
-{"symptoms_confirmed": "text the worker confirmed", "language": "hi",
+{"symptoms_confirmed": "text the worker confirmed", "language": "hi", "symptom_sources": ["typed", "transcript"],
  "vitals": {"heart_rate": 120, "bp_systolic": 85, "bp_diastolic": 60, "spo2": 90, "temperature": 38.5, "respiratory_rate": 28}}
 ```
 
-The safety rules (toxin lane, red-flag guardrail, critical vitals) run immediately — no model, no queue —
-and the full assessment is queued:
+The safety rules (toxin lane, red-flag guardrail, critical vitals, **critical lab values in the case's PDF
+reports**) run immediately — no model, no queue — and the full assessment is queued:
 
 ```json
-{"assessment_id": "…", "job_id": "…",
- "fast_path": {"urgency": "high" | null, "rules_fired": ["red_flag_guardrail"], "reasons": ["…"],
+{"assessment_id": "…", "job_id": "…", "pending_reports": 0,
+ "fast_path": {"urgency": "high" | "medium" | null, "rules_fired": ["critical_labs"],
+               "reasons": [{"text": "Potassium 7.1 mmol/L (report p.1) — critical", "sources": ["report:<attachment_id>:p1"]}],
                "emergency_action_block": {…}}}
 ```
+
+Every reason is `{text, sources[]}`. A source is `typed` or `transcript` (symptom text, as declared in
+`symptom_sources`), `vitals`, `report:<attachment_id>:p<page>` (a value read from a report), or — in the full
+result — `model` (the AI's own interpretation) or `rules` (the rules-based classifier).
+
+A critical value (table `healstation/labs/critical_labs.yaml`, currently **a draft awaiting clinician
+approval**; its version and status are in every result's `versions.rules.critical_labs`) sets `high`. A critical
+value in a report older than `LAB_RESULT_MAX_AGE_DAYS` sets only `medium` (`old_critical_labs`) and the reason says
+the result is old. `pending_reports` counts PDFs still being read: their values are not in this response, but the
+assessment job runs the rules again when it starts and raises the result if a report has finished meanwhile.
 
 When no rule fires, `fast_path.urgency` is `null` with `status: "no_emergency_rule_triggered"` — never
 "low". When the queue is full the response is `429 QUEUE_FULL` with `Retry-After`, and it still contains

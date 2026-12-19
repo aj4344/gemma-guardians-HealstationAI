@@ -80,6 +80,7 @@ GUARDRAIL_CATEGORY_LABELS = {
         "anaphylaxis": "severe allergic reaction",
         "self_harm": "suicide or self-harm risk",
         "critical_vitals": "critical vital signs",
+        "critical_labs": "critical lab results",
     },
     "hi": {
         "cardiac": "हृदय संबंधी",
@@ -92,6 +93,7 @@ GUARDRAIL_CATEGORY_LABELS = {
         "anaphylaxis": "गंभीर एलर्जी प्रतिक्रिया",
         "self_harm": "आत्महत्या या आत्म-क्षति का जोखिम",
         "critical_vitals": "गंभीर वाइटल साइन",
+        "critical_labs": "गंभीर लैब परिणाम",
     },
     "mr": {
         "cardiac": "हृदय संबंधित",
@@ -104,6 +106,7 @@ GUARDRAIL_CATEGORY_LABELS = {
         "anaphylaxis": "तीव्र ॲलर्जी प्रतिक्रिया",
         "self_harm": "आत्महत्या किंवा स्वतःला इजा होण्याचा धोका",
         "critical_vitals": "गंभीर जीवनावश्यक चिन्हे",
+        "critical_labs": "गंभीर प्रयोगशाळा निकाल",
     },
 }
 

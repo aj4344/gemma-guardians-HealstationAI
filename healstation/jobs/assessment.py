@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, Any
 from config import LOCAL_GEMMA_MODEL
 from healstation import __version__
 from healstation.jobs.queue import JobContext, JobSpec, payload_strings
+from healstation.labs import critical
 from healstation.speech import response_audio
+from healstation.triage import fast_path as fast_rules
 from healstation.triage import guardrails, pipeline, toxin
 from healstation.triage.fast_path import max_urgency
 from healstation.triage.prompts import PROMPT_VERSION
@@ -21,18 +23,45 @@ def versions() -> dict[str, Any]:
     return {
         "app": __version__,
         "prompt": PROMPT_VERSION,
-        "rules": {"red_flags": guardrails.RULES_VERSION, "toxin": toxin.RULES_VERSION},
+        "rules": {
+            "red_flags": guardrails.RULES_VERSION,
+            "toxin": toxin.RULES_VERSION,
+            "critical_labs": critical.table_version(),
+        },
         "model": {"tag": LOCAL_GEMMA_MODEL},
     }
 
 
-def build_result(outcome: pipeline.TriageOutcome, fast_path: dict, *, model_status: str) -> dict[str, Any]:
+def merge_reasons(fast_path: dict, outcome: pipeline.TriageOutcome, symptom_sources: list[str]) -> list[dict]:
+    """The rules' reasons first (they cite their own inputs), then the assessment's, without repeats (FUS-03)."""
+    origin = {
+        "local_gemma": ["model"],
+        "toxin_fast_lane": symptom_sources,
+        "red_flag_guardrail": symptom_sources,
+    }.get(outcome.triage_source, ["rules"])
+    merged: list[dict] = []
+    seen: set[str] = set()
+    for item in [
+        *(fast_path.get("reasons") or []),
+        *({"text": r, "sources": origin} for r in outcome.triage_data["reasons"]),
+    ]:
+        if item["text"] not in seen:
+            seen.add(item["text"])
+            merged.append(item)
+    return merged
+
+
+def build_result(
+    outcome: pipeline.TriageOutcome,
+    fast_path: dict,
+    *,
+    model_status: str,
+    symptom_sources: list[str] | None = None,
+) -> dict[str, Any]:
     triage = outcome.triage_data
+    # INV-2: whatever any rule decided is the floor; the assessment can only raise it.
     urgency = max_urgency(fast_path.get("urgency"), triage["urgency"])
-    reasons = list(triage["reasons"])
-    if urgency != triage["urgency"]:
-        # A safety rule set a higher urgency than the assessment: the rule wins (INV-2).
-        reasons = list(fast_path.get("reasons") or []) + reasons
+    reasons = merge_reasons(fast_path, outcome, symptom_sources or ["typed"])
     return {
         "urgency": urgency,
         "reasons": reasons,
@@ -56,6 +85,21 @@ def _model_status(outcome: pipeline.TriageOutcome) -> str:
     )
 
 
+def _fast_path_now(runtime: Runtime, case_id: str, payload: dict, sources: list[str]) -> dict:
+    """The safety rules again at job time: a report that finished reading after the request was made can
+    only raise the result (INV-2), so the higher of the two is used."""
+    earlier = payload["fast_path"]
+    later = fast_rules.evaluate(
+        payload["symptoms"],
+        payload["language"],
+        payload["vitals"],
+        lab_findings=runtime.labs.critical_findings(case_id),
+        symptom_sources=sources,
+    )
+    rank = fast_rules.URGENCY_RANK
+    return later if rank[later["urgency"]] >= rank[earlier["urgency"]] else earlier
+
+
 def assessment_spec(runtime: Runtime) -> JobSpec:
     def run(ctx: JobContext) -> dict:
         p = ctx.payload
@@ -66,8 +110,10 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
             "respiratory_rate": p["vitals"].get("respiratory_rate"),
         }
         ctx.progress("rules", 0.1)
+        sources = p.get("symptom_sources") or ["typed"]
+        fast = _fast_path_now(runtime, ctx.case_id, p, sources)
         rules_only = pipeline.assess_symptoms(p["symptoms"], p["language"], **common, use_model=False)
-        ctx.save_partial(build_result(rules_only, p["fast_path"], model_status="pending"))
+        ctx.save_partial(build_result(rules_only, fast, model_status="pending", symptom_sources=sources))
         ctx.check()
 
         ctx.progress("assessing", 0.3)
@@ -75,7 +121,7 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
             p["symptoms"], p["language"], **common, use_model=True, model_timeout=max(1.0, ctx.remaining())
         )
         ctx.check()
-        result = build_result(outcome, p["fast_path"], model_status=_model_status(outcome))
+        result = build_result(outcome, fast, model_status=_model_status(outcome), symptom_sources=sources)
 
         if response_audio.LOCAL_TTS_ENABLED:
             ctx.progress("speaking", 0.9)

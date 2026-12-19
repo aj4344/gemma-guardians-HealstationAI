@@ -18,6 +18,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
   const [urgencyLevel, setUrgencyLevel] = useState(null);
   const [fairnessMetrics, setFairnessMetrics] = useState(null);
   const [fastPath, setFastPath] = useState(null);
+  const [pendingReports, setPendingReports] = useState(0);
   const work = useRef(null);
 
   const addMessage = (message) =>
@@ -35,12 +36,15 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
 
     setIsGeneratingDiagnosis(true);
     setFastPath(null);
+    setPendingReports(0);
     setLoadingStage('analyzing');
     setLoadingMessage(t.stage_rules);
 
     try {
       const caseId = await ensureCase();
-      const started = await startAssessment(caseId, { symptoms: patientText, language }, t.network_error);
+      const sources = [textInput && 'typed', transcription && 'transcript'].filter(Boolean);
+      const started = await startAssessment(caseId, { symptoms: patientText, language, sources }, t.network_error);
+      setPendingReports(started.pendingReports);
 
       // The safety rules have answered: show an emergency now, whatever the full assessment does next.
       setFastPath(started.fastPath);
@@ -82,6 +86,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         autoPlay: true,
         specialistRecommendation: specialist,
         urgencyLevel: urgency,
+        reasons: result.reasons || [],
         partial: job.status !== 'SUCCEEDED',
       });
       onAssessed();
@@ -126,6 +131,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     setUrgencyLevel(null);
     setFairnessMetrics(null);
     setFastPath(null);
+    setPendingReports(0);
   }, []);
 
   return {
@@ -137,6 +143,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     urgencyLevel,
     fairnessMetrics,
     fastPath,
+    pendingReports,
     handleSubmit,
     downloadAudio,
     reset,

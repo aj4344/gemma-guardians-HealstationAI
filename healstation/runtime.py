@@ -15,6 +15,7 @@ from fastapi import Request
 
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
+from healstation.labs.service import CaseLabs
 from healstation.settings import Settings
 from healstation.speech import response_audio
 from healstation.store.assessments import AssessmentStore
@@ -59,6 +60,7 @@ class Runtime:
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
+        self.labs = CaseLabs(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
         self.malware_scanner = None

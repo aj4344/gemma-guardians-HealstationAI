@@ -1,0 +1,26 @@
+# Critical laboratory values: a result at or beyond a limit sets urgency HIGH (PDF-04, INV-1/INV-2).
+#
+# DRAFT, NOT CLINICIAN-APPROVED. These limits were compiled from commonly published adult critical ("panic")
+# value ranges so the safety floor exists and can be reviewed; no value here has been approved by a clinician.
+# Approve or change them, then set `status: approved` with the reviewer and date (the app reports the status
+# with every assessment). They are adult limits: age-, pregnancy- and neonate-specific limits are NOT applied.
+version: critical-labs-draft-1
+status: draft_unreviewed
+reviewed_by: null
+reviewed_on: null
+
+# `low` / `high` are inclusive and in the test's canonical unit (healstation/labs/catalogue.py).
+tests:
+  potassium:   {unit: "mmol/L", low: 2.5,    high: 6.5}
+  sodium:      {unit: "mmol/L", low: 120,    high: 160}
+  glucose:     {unit: "mg/dL",  low: 40,     high: 500}
+  haemoglobin: {unit: "g/dL",   low: 5.0,    high: 20.0}
+  platelets:   {unit: "/µL",    low: 20000,  high: 1000000}
+  wbc:         {unit: "/µL",    low: 2000,   high: 50000}
+  creatinine:  {unit: "mg/dL",  high: 5.0}
+  calcium:     {unit: "mg/dL",  low: 6.0,    high: 13.0}
+  bicarbonate: {unit: "mmol/L", low: 10,     high: 40}
+  lactate:     {unit: "mmol/L", high: 4.0}
+  inr:         {unit: "",       high: 5.0}
+  # Assays differ a thousand-fold in unit and cut-off, so troponin is judged against the report's own upper limit.
+  troponin:    {above_report_limit: true}

@@ -141,18 +141,18 @@ export const uploadRecording = async (caseId, blob, language, fallback, { signal
 // Resolves with { fastPath, jobId, assessmentId }. When the queue is full the server still answers with the
 // fast-path result (the safety rules never wait for the queue); that comes back as `queueFull` so the
 // caller can show it at once and offer a retry.
-export const startAssessment = async (caseId, { symptoms, vitals, language }, fallback) => {
+export const startAssessment = async (caseId, { symptoms, vitals, language, sources }, fallback) => {
   try {
     const { data } = await axios.post(
       apiUrl(`${V2}/cases/${caseId}/assess`),
-      { symptoms_confirmed: symptoms, vitals: vitals || undefined, language },
+      { symptoms_confirmed: symptoms, vitals: vitals || undefined, language, symptom_sources: sources?.length ? sources : undefined },
       { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 30000 },
     )
-    return { fastPath: data.fast_path, jobId: data.job_id, assessmentId: data.assessment_id, queueFull: null }
+    return { fastPath: data.fast_path, jobId: data.job_id, assessmentId: data.assessment_id, pendingReports: data.pending_reports || 0, queueFull: null }
   } catch (error) {
     const failure = toFailure(error, fallback)
     if (failure.code === 'QUEUE_FULL' && failure.data?.fast_path) {
-      return { fastPath: failure.data.fast_path, jobId: null, assessmentId: failure.data.assessment_id, queueFull: failure }
+      return { fastPath: failure.data.fast_path, jobId: null, assessmentId: failure.data.assessment_id, pendingReports: failure.data.pending_reports || 0, queueFull: failure }
     }
     throw failure
   }

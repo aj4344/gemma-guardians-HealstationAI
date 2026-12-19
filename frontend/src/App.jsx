@@ -72,6 +72,7 @@ function App() {
     urgencyLevel,
     fairnessMetrics,
     fastPath,
+    pendingReports,
     handleSubmit,
     downloadAudio,
     reset: resetConversation,
@@ -169,7 +170,7 @@ function App() {
             </PanelContent>
           </Panel>
 
-          <ResultPanel conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} fastPath={isGeneratingDiagnosis ? null : fastPath} fileCount={files.items.length} recordedAudio={recorder.recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
+          <ResultPanel conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} fastPath={isGeneratingDiagnosis ? null : fastPath} fileCount={files.items.length} pendingReports={pendingReports} recordedAudio={recorder.recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
         </MainContent>
 
         <Footer>

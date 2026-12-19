@@ -175,7 +175,7 @@ test.describe('voice input', () => {
       page,
       job(transcript({ low_confidence: true }), {
         urgency: 'high',
-        reasons: ['Emergency safety alert: possible cardiac event'],
+        reasons: [{ text: 'Emergency safety alert: possible cardiac event', sources: ['typed'] }],
         emergency_action_block: { immediate_actions: ['Call 108 immediately.'], emergency_numbers: { ambulance: '108' } },
       }),
     )

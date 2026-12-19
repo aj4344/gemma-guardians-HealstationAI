@@ -7,6 +7,7 @@ afterwards as a job and can only raise this result (INV-2).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from healstation.triage import guardrails, toxin, vitals
@@ -27,36 +28,65 @@ def max_urgency(*levels: str | None) -> str | None:
     return max(levels, key=lambda level: URGENCY_RANK.get(level, -1)) if levels else None
 
 
-def evaluate(symptoms: str, language: str, vital_signs: dict[str, Any] | None = None) -> dict[str, Any]:
+def evaluate(
+    symptoms: str,
+    language: str,
+    vital_signs: dict[str, Any] | None = None,
+    lab_findings: list | None = None,
+    symptom_sources: Sequence[str] = ("typed",),
+) -> dict[str, Any]:
+    """The deterministic safety rules over everything known so far.
+
+    ``lab_findings``: critical results already read from the case's reports (``labs.critical.Finding``).
+    ``symptom_sources``: where the symptom text came from (``typed`` and/or ``transcript``); each reason
+    cites the source it was derived from (FUS-03).
+    """
     language = normalize_language(language)
     vital_signs = {k: v for k, v in (vital_signs or {}).items() if v is not None}
+    sources = list(symptom_sources) or ["typed"]
     rules_fired: list[str] = []
-    reasons: list[str] = []
+    reasons: list[dict[str, Any]] = []
     block = None
+
+    def cite(texts: Sequence[str], cited: Sequence[str]) -> None:
+        reasons.extend({"text": text, "sources": list(cited)} for text in texts)
 
     toxin_flag = toxin.evaluate_toxin_fast_lane(symptoms)
     if toxin_flag["apply_fast_lane"]:
         rules_fired.append("toxin_fast_lane")
-        reasons += toxin.build_toxin_fast_lane_triage(toxin_flag, language)["reasons"]
+        cite(toxin.build_toxin_fast_lane_triage(toxin_flag, language)["reasons"], sources)
         block = toxin.build_toxin_emergency_action_block(toxin_flag, language)
 
     red_flag = guardrails.evaluate_red_flag_guardrail(symptoms)
     if red_flag["apply_guardrail"]:
         rules_fired.append("red_flag_guardrail")
-        reasons += guardrails.build_guardrail_triage(red_flag, language)["reasons"]
+        cite(guardrails.build_guardrail_triage(red_flag, language)["reasons"], sources)
         block = block or guardrails.build_emergency_action_block(red_flag, language)
 
     vital_findings = vitals.critical_vital_findings(**vital_signs, language=language)
     if vital_findings:
         rules_fired.append("critical_vitals")
-        reasons += vital_findings
+        cite(vital_findings, ["vitals"])
         if block is None:
             flag = {"apply_guardrail": True, "matched_categories": ["critical_vitals"], "confidence": 0.95}
             block = guardrails.build_emergency_action_block(flag, language)
             block["type"] = "critical_vitals"
 
+    urgency = "high" if rules_fired else None
+    if lab_findings:
+        # PDF-04 / PDF-06: a critical value in a current report is HIGH; in an old report it is MEDIUM.
+        current = [f for f in lab_findings if not f.old_result]
+        rules_fired.append("critical_labs" if current else "old_critical_labs")
+        urgency = max_urgency(urgency, "high" if current else "medium")
+        for finding in current or lab_findings:
+            cite([finding.reason(language)], [finding.source])
+        if current and block is None:
+            flag = {"apply_guardrail": True, "matched_categories": ["critical_labs"], "confidence": 0.95}
+            block = guardrails.build_emergency_action_block(flag, language)
+            block["type"] = "critical_labs"
+
     result: dict[str, Any] = {
-        "urgency": "high" if rules_fired else None,
+        "urgency": urgency,
         "rules_fired": rules_fired,
         "reasons": reasons,
         "emergency_action_block": block,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Literal
 
 import anyio
 from fastapi import APIRouter, Depends, Request
@@ -37,6 +38,11 @@ class AssessRequest(BaseModel):
     symptoms_confirmed: str = Field(..., min_length=1, max_length=20_000)
     vitals: Vitals | None = None
     language: Language | None = None
+    symptom_sources: list[Literal["typed", "transcript"]] = Field(
+        default_factory=lambda: ["typed"],
+        max_length=2,
+        description="Where the confirmed symptom text came from; reasons derived from it cite these (FUS-03).",
+    )
 
 
 def _merged_vitals(body: AssessRequest) -> dict:
@@ -79,7 +85,15 @@ async def assess(case_id: str, body: AssessRequest, request: Request, runtime: R
 
 def _start_assessment(runtime, case, body, language, vitals, response_language):
     case_id = case.id
-    fast = fast_path.evaluate(body.symptoms_confirmed, language, vitals)
+    pending = runtime.labs.pending(case_id)
+    # Critical values already read from this case's reports count before any model runs (PDF-04, INV-1).
+    fast = fast_path.evaluate(
+        body.symptoms_confirmed,
+        language,
+        vitals,
+        lab_findings=runtime.labs.critical_findings(case_id),
+        symptom_sources=body.symptom_sources,
+    )
 
     digest = hashlib.sha256(
         json.dumps([body.symptoms_confirmed, vitals, language], ensure_ascii=False).encode()
@@ -93,15 +107,17 @@ def _start_assessment(runtime, case, body, language, vitals, response_language):
         "age": case.age,
         "sex": case.sex,
         "fast_path": fast,
+        "symptom_sources": body.symptom_sources,
     }
     try:
         job_id = runtime.queue.submit("assess", case_id, payload, ref_id=assessment_id)
     except QueueFull as full:
         content = envelope("QUEUE_FULL", response_language, full.retry_after_s)
-        content.update(fast_path=fast, job_id=None, assessment_id=assessment_id)
+        content.update(fast_path=fast, job_id=None, assessment_id=assessment_id, pending_reports=pending)
         return 429, content, {"Retry-After": str(full.retry_after_s)}
     runtime.assessments.attach_job(assessment_id, job_id)
-    return 200, {"assessment_id": assessment_id, "fast_path": fast, "job_id": job_id}, None
+    content = {"assessment_id": assessment_id, "fast_path": fast, "job_id": job_id, "pending_reports": pending}
+    return 200, content, None
 
 
 @router.get("/{case_id}/assessments")

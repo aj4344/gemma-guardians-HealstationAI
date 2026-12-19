@@ -50,7 +50,8 @@ def test_fast_path_flags_emergencies_without_the_model(client, runtime, monkeypa
     assert body["fast_path"]["urgency"] == "high"
     assert body["fast_path"]["rules_fired"] == ["red_flag_guardrail"]
     assert body["fast_path"]["emergency_action_block"]["call_ambulance"] is True
-    assert any("ऀ" <= ch <= "ॿ" for ch in body["fast_path"]["reasons"][0])
+    assert any("ऀ" <= ch <= "ॿ" for ch in body["fast_path"]["reasons"][0]["text"])
+    assert body["fast_path"]["reasons"][0]["sources"] == ["typed"]
 
     job = runtime.queue.wait(body["job_id"])
     assert job.status == "SUCCEEDED"
