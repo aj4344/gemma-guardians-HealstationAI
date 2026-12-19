@@ -140,10 +140,16 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   malformed files are refused with a reason). Pages with a text layer are read directly; scanned pages are read
   by OCR (Tesseract, English/Hindi/Marathi) and the worker is told how confident the reading was.
 
+- Lab values are read from reports into a fixed table (test, value, unit, range, page). A **critical value**
+  (potassium 7.1, say) makes the assessment HIGH at once and is cited to its report and page; the AI is also
+  shown the report findings that fit its context window (`context_truncated` lists those that did not). The
+  table of critical values is a **draft awaiting clinician approval** — see `healstation/labs/critical_labs.yaml`.
+  With the default `LOCAL_GEMMA_NUM_CTX=1024` no report text fits next to the instructions: raise it (4096 is a
+  reasonable start) after measuring on your hardware.
+
 **Not yet available** (see the [PRD](docs/PRD.md)): photos are re-encoded without metadata and attached to
-the visit, and PDF reports are turned into text and stored encrypted, but **the AI does not use either yet**
-(lab values, critical-value rules and the multimodal assessment are the next steps); DICOM scans are refused
-with a clear message until their processing is built (PRD phase 3).
+the visit, but **the AI does not look at them yet**; DICOM scans are refused with a clear message until their
+processing is built (PRD phase 3).
 
 ## API
 

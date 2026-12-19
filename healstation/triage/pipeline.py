@@ -53,7 +53,9 @@ def assess_symptoms(
     respiratory_rate: float | None = None,
     use_model: bool = True,
     model_timeout: float | None = None,
+    documents: str | None = None,
 ) -> TriageOutcome:
+    """``documents``: findings from attached reports that fit the model's context (RES-08); the rules ignore it."""
     structured = {
         "heart_rate": heart_rate,
         "bp_systolic": bp_systolic,
@@ -99,7 +101,9 @@ def assess_symptoms(
 
             # Step 2: Local Gemma triage
             local_triage_raw = (
-                model_client.run_local_gemma_triage(patient_text, language, **resolved_vitals, timeout=model_timeout)
+                model_client.run_local_gemma_triage(
+                    patient_text, language, **resolved_vitals, timeout=model_timeout, documents=documents
+                )
                 if use_model
                 else None
             )

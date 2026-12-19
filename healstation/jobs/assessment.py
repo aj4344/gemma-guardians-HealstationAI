@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from config import LOCAL_GEMMA_MODEL
+from config import LOCAL_GEMMA_MODEL, LOCAL_GEMMA_NUM_CTX, LOCAL_GEMMA_NUM_PREDICT
 from healstation import __version__
+from healstation.fusion import context as fusion
 from healstation.jobs.queue import JobContext, JobSpec, payload_strings
 from healstation.labs import critical
 from healstation.speech import response_audio
 from healstation.triage import fast_path as fast_rules
-from healstation.triage import guardrails, pipeline, toxin
+from healstation.triage import guardrails, pipeline, schema, toxin
 from healstation.triage.fast_path import max_urgency
-from healstation.triage.prompts import PROMPT_VERSION
+from healstation.triage.prompts import GEMMA_SYSTEM_PROMPT, PROMPT_VERSION
+from healstation.triage.vitals import format_vitals_for_prompt
 
 if TYPE_CHECKING:
     from healstation.runtime import Runtime
@@ -23,6 +25,7 @@ def versions() -> dict[str, Any]:
     return {
         "app": __version__,
         "prompt": PROMPT_VERSION,
+        "output_schema": schema.SCHEMA_VERSION,
         "rules": {
             "red_flags": guardrails.RULES_VERSION,
             "toxin": toxin.RULES_VERSION,
@@ -57,6 +60,7 @@ def build_result(
     *,
     model_status: str,
     symptom_sources: list[str] | None = None,
+    context: dict | None = None,
 ) -> dict[str, Any]:
     triage = outcome.triage_data
     # INV-2: whatever any rule decided is the floor; the assessment can only raise it.
@@ -73,6 +77,8 @@ def build_result(
         "emergency_action_block": outcome.emergency_action_block or fast_path.get("emergency_action_block"),
         "fast_path_urgency": fast_path.get("urgency"),
         "model_status": model_status,
+        "context": context or {"sources": list(symptom_sources or ["typed"]), "truncated": []},
+        "context_truncated": (context or {}).get("truncated", []),
         "versions": versions(),
     }
 
@@ -83,6 +89,44 @@ def _model_status(outcome: pipeline.TriageOutcome) -> str:
     return (
         "used" if outcome.triage_source == "local_gemma" else ("declined" if outcome.model_responded else "unavailable")
     )
+
+
+def _model_budget(payload: dict, vitals_text: str) -> int:
+    """Tokens left for report findings: the window, minus the instructions, the symptoms the worker typed,
+    the vitals and room for the model's own answer (RES-08)."""
+    answer = min(LOCAL_GEMMA_NUM_PREDICT, LOCAL_GEMMA_NUM_CTX // 2)
+    fixed = sum(fusion.estimate_tokens(text) for text in (GEMMA_SYSTEM_PROMPT, payload["symptoms"], vitals_text))
+    return max(0, LOCAL_GEMMA_NUM_CTX - fixed - answer - 100)
+
+
+def _context_for_model(runtime: Runtime, case_id: str, payload: dict, fast: dict, sources: list[str]):
+    """``(text for the prompt or None, what the context held and what did not fit)``."""
+    vitals = payload["vitals"]
+    vitals_text = format_vitals_for_prompt(
+        *(vitals.get(name) for name in ("heart_rate", "bp_systolic", "bp_diastolic", "spo2", "temperature"))
+    )
+    context = fusion.build_context(
+        symptoms=payload["symptoms"],
+        symptom_sources=sources,
+        vitals_text=vitals_text or "",
+        language=payload["language"],
+        age=payload.get("age"),
+        sex=payload.get("sex"),
+        fast_path=fast,
+        reports=runtime.labs.reports(case_id),
+        max_age_days=runtime.settings.lab_result_max_age_days,
+    )
+    if not any(item.kind in {"labs_abnormal", "documents", "labs_normal", "images"} for item in context.items):
+        return None, {"sources": context.sources(), "truncated": []}
+    budget = _model_budget(payload, vitals_text or "")
+    kept, dropped = fusion.fit(context, budget)
+    summary = {
+        "sources": context.sources(),
+        "included": sorted({item.kind for item in kept}),
+        "truncated": dropped,
+        "budget_tokens": budget,
+    }
+    return fusion.render(kept), summary
 
 
 def _fast_path_now(runtime: Runtime, case_id: str, payload: dict, sources: list[str]) -> dict:
@@ -113,15 +157,25 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
         sources = p.get("symptom_sources") or ["typed"]
         fast = _fast_path_now(runtime, ctx.case_id, p, sources)
         rules_only = pipeline.assess_symptoms(p["symptoms"], p["language"], **common, use_model=False)
-        ctx.save_partial(build_result(rules_only, fast, model_status="pending", symptom_sources=sources))
+        documents, context = _context_for_model(runtime, ctx.case_id, p, fast, sources)
+        ctx.save_partial(
+            build_result(rules_only, fast, model_status="pending", symptom_sources=sources, context=context)
+        )
         ctx.check()
 
         ctx.progress("assessing", 0.3)
         outcome = pipeline.assess_symptoms(
-            p["symptoms"], p["language"], **common, use_model=True, model_timeout=max(1.0, ctx.remaining())
+            p["symptoms"],
+            p["language"],
+            **common,
+            use_model=True,
+            model_timeout=max(1.0, ctx.remaining()),
+            documents=documents,
         )
         ctx.check()
-        result = build_result(outcome, fast, model_status=_model_status(outcome), symptom_sources=sources)
+        result = build_result(
+            outcome, fast, model_status=_model_status(outcome), symptom_sources=sources, context=context
+        )
 
         if response_audio.LOCAL_TTS_ENABLED:
             ctx.progress("speaking", 0.9)

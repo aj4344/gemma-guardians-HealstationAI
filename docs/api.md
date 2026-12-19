@@ -152,6 +152,23 @@ When no rule fires, `fast_path.urgency` is `null` with `status: "no_emergency_ru
 "low". When the queue is full the response is `429 QUEUE_FULL` with `Retry-After`, and it still contains
 `fast_path`. The full result's urgency is never lower than the fast path's.
 
+The full result also carries what the model was shown and what it was not:
+
+```json
+{"urgency": "high", "context": {"sources": ["typed", "report:<id>:p1", "report:<id>"],
+                                  "included": ["labs_abnormal", "documents"], "budget_tokens": 1900,
+                                  "truncated": [{"kind": "labs_normal", "sources": ["report:<id>"], "estimated_tokens": 88}]},
+ "context_truncated": [{"kind": "labs_normal", "sources": ["report:<id>"], "estimated_tokens": 88}],
+ "versions": {"app": "…", "prompt": "triage-v2", "output_schema": "triage-output-v2", "rules": {…}, "model": {…}}}
+```
+
+The model sees the symptoms, vitals and the safety findings always, then the case's report findings in priority
+order — abnormal values (critical first), report summaries, normal values — as many as fit the window
+(`LOCAL_GEMMA_NUM_CTX` minus the instructions, the symptoms and room for the answer). What did not fit is listed
+in `context_truncated`, lowest priority first; the safety rules always see every report, whatever the model saw.
+The model's reply must satisfy the output schema (`healstation/triage/schema.py`); an invalid reply is sent back
+once with a fixed correction request, and if it is still invalid the rules-based classifier decides.
+
 `GET /api/v2/cases/{case_id}/assessments` lists a case's assessments with their fast-path and full results.
 
 ### Live progress (Server-Sent Events)
