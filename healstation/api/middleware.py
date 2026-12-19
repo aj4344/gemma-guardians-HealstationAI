@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from collections.abc import Callable
@@ -9,7 +10,13 @@ from collections.abc import Callable
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from healstation.security.context import begin_sensitive_scope, end_sensitive_scope, reset_request_id, set_request_id
+from healstation.security.context import (
+    begin_sensitive_scope,
+    end_sensitive_scope,
+    mark_sensitive,
+    reset_request_id,
+    set_request_id,
+)
 
 # No external origins: the UI, its fonts and its scripts are all served locally.
 CONTENT_SECURITY_POLICY = (
@@ -28,11 +35,31 @@ SECURITY_HEADERS = {
 _CLIENT_REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
+MAX_JSON_SCAN_BYTES = 1024 * 1024
+
+
+def _mark_json_strings(value, depth: int = 0) -> None:
+    if depth > 8:
+        return
+    if isinstance(value, str):
+        mark_sensitive(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _mark_json_strings(item, depth + 1)
+    elif isinstance(value, list):
+        for item in value[:200]:
+            _mark_json_strings(item, depth + 1)
+
+
 class RequestContextMiddleware:
     """Assigns a request id and adds no-store and security headers to every response."""
 
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp, on_error: Callable[[Scope, BaseException], ASGIApp] | None = None):
         self.app = app
+        # Builds the response for an unhandled exception. It is sent from here, still inside the
+        # request's redaction scope and through the header wrapper below, so a 500 gets the same
+        # request id, no-store and security headers as any other response.
+        self.on_error = on_error
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -44,8 +71,12 @@ class RequestContextMiddleware:
         sensitive_token = begin_sensitive_scope()
         is_api = scope.get("path", "").startswith("/api")
 
+        response_started = False
+
         async def send_with_headers(message: Message) -> None:
+            nonlocal response_started
             if message["type"] == "http.response.start":
+                response_started = True
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
                 for name, value in SECURITY_HEADERS.items():
@@ -56,8 +87,34 @@ class RequestContextMiddleware:
                     headers["Pragma"] = "no-cache"
             await send(message)
 
+        # Every string in a JSON body is patient content until proven otherwise: register it
+        # for log redaction here, so no endpoint can forget to (PRIV-04).
+        headers = dict(scope.get("headers") or [])
+        scan_json = headers.get(b"content-type", b"").startswith(b"application/json")
+        chunks: list[bytes] = []
+        scanned = 0
+
+        async def scanning_receive() -> Message:
+            nonlocal scanned
+            message = await receive()
+            if scan_json and message["type"] == "http.request":
+                scanned += len(message.get("body", b""))
+                if scanned <= MAX_JSON_SCAN_BYTES:
+                    chunks.append(message.get("body", b""))
+                    if not message.get("more_body", False):
+                        try:
+                            _mark_json_strings(json.loads(b"".join(chunks)))
+                        except ValueError:
+                            pass  # not JSON: the endpoint will reject it
+            return message
+
         try:
-            await self.app(scope, receive, send_with_headers)
+            try:
+                await self.app(scope, scanning_receive, send_with_headers)
+            except Exception as error:
+                if self.on_error is None or response_started:
+                    raise
+                await self.on_error(scope, error)(scope, receive, send_with_headers)
         finally:
             end_sensitive_scope(sensitive_token)
             reset_request_id(token)

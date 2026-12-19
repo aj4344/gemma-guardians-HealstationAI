@@ -9,20 +9,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from config import CORS_ALLOW_ORIGINS, FRONTEND_DIST_DIR, MAX_REQUEST_MB
+from config import CORS_ALLOW_ORIGINS, FRONTEND_DIST_DIR, LOG_FORMAT, LOG_LEVEL, MAX_REQUEST_MB
 from healstation import __version__
 from healstation.api import v1, v2
-from healstation.api.errors import envelope, install_error_handlers, request_language
+from healstation.api.errors import envelope, install_error_handlers, request_language, unhandled_response
 from healstation.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from healstation.runtime import Runtime
+from healstation.security.logs import configure_logging
 from healstation.settings import Settings
 from healstation.speech import response_audio
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    datefmt="%H:%M:%S",
-)
+configure_logging(getattr(logging, LOG_LEVEL.upper()), LOG_FORMAT)
 logger = logging.getLogger("healstation")
 
 MB = 1024 * 1024
@@ -92,7 +89,9 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "Accept-Language", "Idempotency-Key", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
-    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        RequestContextMiddleware, on_error=lambda scope, error: unhandled_response(Request(scope), error)
+    )
 
     frontend_built = (FRONTEND_DIST_DIR / "index.html").is_file()
     if not frontend_built:

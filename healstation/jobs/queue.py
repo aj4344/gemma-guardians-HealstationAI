@@ -23,7 +23,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from healstation.security.context import sensitive_scope
+from healstation.security.context import reset_request_id, sensitive_scope, set_request_id
 from healstation.store.cases import CaseStore, new_id
 from healstation.store.keys import CaseKeyMissing, FieldSealer
 from healstation.store.models import Job, utcnow
@@ -251,6 +251,7 @@ class JobQueue:
         ctx = JobContext(self, job_id, case_id, payload, deadline=started + timeout_s, started=started)
         with self._lock:
             self._running[job_id] = (ctx, spec)
+        tag_token = set_request_id(f"job-{job_id[:8]}")
         try:
             with sensitive_scope(spec.sensitive(payload)):
                 result = spec.handler(ctx)
@@ -265,6 +266,7 @@ class JobQueue:
             logger.error("Job failed", extra={"hs": {"job_type": job.type, "error_type": type(error).__name__}})
             self._finish(job_id, FAILED, error_code="JOB_FAILED")
         finally:
+            reset_request_id(tag_token)
             with self._lock:
                 self._running.pop(job_id, None)
             self._durations.setdefault(spec.resource, deque(maxlen=20)).append(time.monotonic() - started)

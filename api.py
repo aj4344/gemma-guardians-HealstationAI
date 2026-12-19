@@ -16,4 +16,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    uvicorn.run("api:app", host=API_HOST, port=API_PORT, reload=False)
+    # log_config=None: healstation.security.logs installs the (redacting) log setup; uvicorn must not replace it.
+    uvicorn.run("api:app", host=API_HOST, port=API_PORT, reload=False, log_config=None)

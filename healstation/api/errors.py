@@ -9,6 +9,7 @@ Messages are fixed, localized strings. Exception text never reaches a client.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 from fastapi import FastAPI, Request
@@ -135,6 +136,15 @@ def _is_v2(request: Request) -> bool:
 _STATUS_CODES = {400: "BAD_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
 
 
+def unhandled_response(request: Request, error: BaseException) -> JSONResponse:
+    """Log an unexpected exception (redacted by the log record factory) and answer 500
+    without any exception text."""
+    logging.getLogger("healstation.api").error("Unhandled error", exc_info=error)
+    if not _is_v2(request):
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+    return error_response(request, "INTERNAL_ERROR")
+
+
 def install_error_handlers(app: FastAPI) -> None:
     from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 
@@ -158,9 +168,6 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, error: Exception):
-        import logging
-
-        logging.getLogger("healstation.api").error("Unhandled error", exc_info=error)
-        if not _is_v2(request):
-            return JSONResponse(status_code=500, content={"detail": "Internal server error"})
-        return error_response(request, "INTERNAL_ERROR")
+        # The request-context middleware normally answers first (it can still redact and add
+        # headers); this is the fallback for anything raised outside it.
+        return unhandled_response(request, error)

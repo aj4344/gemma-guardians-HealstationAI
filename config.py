@@ -76,6 +76,11 @@ CORS_ALLOW_ORIGINS = env_list(
 FRONTEND_DIST_DIR = Path(env_str("FRONTEND_DIST_DIR", str(PROJECT_ROOT / "frontend" / "dist")))
 MAX_REQUEST_MB = env_int("MAX_REQUEST_MB", 60)
 
+# ── Logging ───────────────────────────────────────────────────────────────────
+# Logs never contain patient content (healstation/security/logs.py).
+LOG_LEVEL = env_choice("LOG_LEVEL", "info", {"debug", "info", "warning", "error"})
+LOG_FORMAT = env_choice("LOG_FORMAT", "text", {"text", "json"})
+
 # ── Deployment mode ───────────────────────────────────────────────────────────
 # single: Mode A, one device, bound to loopback. hub: Mode B, a PHC machine
 # serving tablets over the LAN behind the TLS proxy (ADR-004).

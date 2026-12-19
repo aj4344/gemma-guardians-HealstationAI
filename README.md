@@ -177,11 +177,20 @@ gemma-guardians-HealstationAI/
 ## Security and privacy
 
 - All inference, speech-to-text and text-to-speech run on the device; nothing is sent to external services.
-- Logs never contain symptoms, transcripts, model output or locations (only sizes and outcomes).
-- Generated recordings use random names and are deleted after `AUDIO_RETENTION_SECONDS` (default 1 hour).
+- **Case data is encrypted at rest** (AES-256-GCM): the database fields and every uploaded or derived file.
+  Erasing a case destroys its key, so even a copy of the disk cannot be read afterwards. Cases expire after
+  `CASE_RETENTION_DAYS` (7 in single-device mode); originals of uploads are deleted as soon as they are read.
+- **Logs never contain patient content.** Anything a request carries (symptoms, transcripts, filenames, areas)
+  is removed from every log line and traceback; so are phone, ABHA and Aadhaar numbers, e-mail addresses and
+  coordinates, and query strings are dropped from access logs. Details and limits: `healstation/security/logs.py`.
+- Every `/api` response is `Cache-Control: no-store`, with a strict Content-Security-Policy and no external origins.
 - CORS is limited to `CORS_ALLOW_ORIGINS`; error responses never include internal details.
-- **No authentication yet:** the API binds to `127.0.0.1`. Do not expose it on a network. Authentication,
-  encryption at rest and TLS for a PHC hub are in progress (PRD §6.6–6.7).
+- Uploads are identified by their contents (not their name or declared type), size-limited while they stream, and
+  photos are re-encoded without any metadata.
+- **No authentication yet:** the API binds to `127.0.0.1`. Do not expose it on a network. Authentication and TLS
+  for a PHC hub are in progress (PRD §6.7).
+- Known dependency issues are tracked in [docs/security-notes.md](docs/security-notes.md) — read SN-1 before
+  deploying on Python 3.10.
 
 ## Deployment
 

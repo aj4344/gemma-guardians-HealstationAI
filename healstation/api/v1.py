@@ -22,6 +22,7 @@ from emergency_triage import (
 from emergency_triage.fairness_engine import FairnessTracker
 from healstation.directory.doctors import search_doctors_by_city as advanced_search_city
 from healstation.directory.doctors import search_doctors_enhanced as advanced_search_doctors
+from healstation.security.context import mark_sensitive
 from healstation.speech import response_audio
 from healstation.speech.stt import (
     LOCAL_STT_COMPUTE_TYPE,
@@ -236,6 +237,7 @@ def transcribe_audio_endpoint(audio: UploadFile = File(...), language: str = For
     if not ENABLE_LOCAL_STT:
         raise HTTPException(status_code=503, detail="Speech-to-text is disabled on this server.")
 
+    mark_sensitive(audio.filename)
     language = normalize_language(language)
     max_bytes = MAX_AUDIO_UPLOAD_MB * 1024 * 1024
     temp_audio_path = None
