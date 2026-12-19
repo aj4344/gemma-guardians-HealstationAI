@@ -75,6 +75,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run check:size
       - run: npm run build
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
