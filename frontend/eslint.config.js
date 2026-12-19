@@ -27,7 +27,8 @@ export default defineConfig([
     },
   },
   {
-    files: ['vite.config.js'],
+    // Config files and the Playwright tests run in Node, not in the browser.
+    files: ['vite.config.js', 'playwright.config.js', 'e2e/**/*.js'],
     languageOptions: {
       globals: globals.node,
     },
