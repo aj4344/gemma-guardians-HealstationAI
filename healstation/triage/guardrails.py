@@ -17,7 +17,7 @@ from healstation.triage.localization import (
 )
 
 # Version of the keyword and pattern tables below (QA-06).
-RULES_VERSION = "red-flags-v2"
+RULES_VERSION = "red-flags-v3"
 
 
 # ── Red-flag guardrail ────────────────────────────────────────────────────────
@@ -97,6 +97,11 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "चेहरा लटक",
         "बोली अस्पष्ट",
         "लड़खड़ाती बोली",
+        "बोली लड़खड़ा",
+        "मुंह टेढ़ा",
+        "मुँह टेढ़ा",
+        "बोलने में दिक्कत",
+        "बोलने में तकलीफ",
         "बोल नहीं पा रहा",
         "बोल नहीं पा रही",
         "एक तरफ कमजोरी",
@@ -107,6 +112,10 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "चेहरा लटक",
         "अस्पष्ट बोलणे",
         "बोलता येत नाही",
+        "बोलू शकत नाही",
+        "बोलणे अडखळ",
+        "बोलण्यात अडचण",
+        "तोंड वाकडे",
         "एक बाजू कमजोर",
         "हात वर उचलता येत नाही",
     ],
@@ -140,6 +149,9 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "दम घुट",
         "सांस रुक",
         "सांस बंद",
+        "तेज सांस",
+        "छाती अंदर धंस",
+        "छाती अंदर खिंच",
         # Marathi
         "श्वास घेता येत नाही",
         "श्वास घेण्यास त्रास",
@@ -147,6 +159,8 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "श्वास कोंड",
         "दम लागत",
         "श्वास बंद",
+        "जलद श्वास",
+        "छाती आत ओढ",
     ],
     "severe_bleeding": [
         "severe bleeding",
@@ -164,6 +178,14 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "coughing blood",
         "coughing up blood",
         "soaked in blood",
+        "spurting blood",
+        "blood spurting",
+        "blood is spurting",
+        "gushing blood",
+        "blood gushing",
+        "bleeding is not stopping",
+        "bleeding does not stop",
+        "bleeding doesn't stop",
         # Hindi
         "खून नहीं रुक रहा",
         "खून बंद नहीं",
@@ -171,12 +193,15 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "अत्यधिक रक्तस्राव",
         "खून की उल्टी",
         "रक्तस्राव",
+        "खून की धार",
+        "खून का फव्वारा",
         # Marathi
         "खून थांबत नाही",
         "रक्त थांबत नाही",
         "खूप रक्त",
         "तीव्र रक्तस्राव",
         "रक्ताची उलटी",
+        "रक्ताची धार",
     ],
     "trauma": [
         "car accident",
@@ -221,12 +246,27 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "won't wake up",
         "wont wake up",
         "collapsed",
+        "not waking up",
+        "can't wake",
+        "cannot wake",
+        "unable to wake",
+        "not responsive",
+        "doesn't respond",
+        "does not respond",
+        "won't respond",
         # Hindi
         "बेहोश",
         "होश नहीं",
+        "जवाब नहीं दे",
+        "जगा नहीं पा",
+        "होश में नहीं",
         # Marathi
         "बेशुद्ध",
         "शुद्ध हरपली",
+        "प्रतिसाद देत नाही",
+        "उठवू शकत नाही",
+        "शुद्धीवर नाही",
+        "शुद्धीत नाही",
     ],
     "seizure": [
         "seizure",
@@ -234,9 +274,19 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "convulsion",
         "convulsions",
         "convulsing",
+        "having fits",
+        "having a fit",
+        "had a fit",
+        "foaming at the mouth",
+        "whole body shaking",
+        "shaking uncontrollably",
         # Hindi
         "मिर्गी",
         "झटके आ",
+        "दौरे पड़",
+        "दौरे आ",
+        "मुंह से झाग",
+        "मुँह से झाग",
         # Marathi
         "फेफरे",
         "झटके येत",
@@ -254,6 +304,27 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "गला बंद हो",
         # Marathi
         "घसा बंद होत",
+    ],
+    "snakebite": [
+        "snakebite",
+        "snake bite",
+        "snake bites",
+        "snake bit",
+        "bitten by a snake",
+        "bitten by snake",
+        "bitten by a cobra",
+        "bitten by a viper",
+        "bitten by a krait",
+        # Hindi
+        "सर्पदंश",
+        "सांप ने काट",
+        "सांप काट",
+        "साँप ने काट",
+        "साँप काट",
+        # Marathi
+        "साप चावला",
+        "सापाने चावा",
+        "सापाने दंश",
     ],
     "self_harm": [
         "suicide attempt",
@@ -292,6 +363,8 @@ EXPLICIT_CRITICAL_KEYWORDS = {
     "won't stop bleeding",
     "unconscious",
     "unresponsive",
+    "snakebite",
+    "सर्पदंश",
     "anaphylaxis",
     "suicide attempt",
     "दिल का दौरा",
@@ -323,10 +396,29 @@ _RED_FLAG_PATTERNS: dict[str, list["re.Pattern[str]"]] = {
         ),
         # "my chest hurts", "heart is aching", "chest has been hurting very badly"
         re.compile(
-            rf"\b(?:heart|chest)\b(?:{_SEP}\w+){{0,4}}?{_SEP}(?:pain|pains|ache|aches|aching|pressure|tightness|heaviness|discomfort|hurts?|hurting)\b"
+            rf"\b(?:heart|chest)\b(?:{_SEP}\w+){{0,4}}?{_SEP}(?:pain|pains|ache|aches|aching|pressure|tightness|heaviness|discomfort|hurts?|hurting|heavy|tight|squeezing|crushing)\b"
         ),
         re.compile(rf"{_BODY_PART}{_DEV}*\s+{_DEV_GAP}{_PAIN_WORD}"),
         re.compile(rf"(?:दर्द|वेदना|दडपण){_DEV}*\s+{_DEV_GAP}{_BODY_PART}"),
+    ],
+    "stroke": [
+        # "face has gone crooked on one side" / "चेहरा एक तरफ टेढ़ा हो गया" / "चेहरा एका बाजूला वाकडा झाला"
+        re.compile(rf"चेहरा{_DEV}*\s+{_DEV_GAP}(?:टेढ़ा|टेढा|वाकडा|वाकडे|लटक)"),
+        # weakness or numbness on a named side: "दाएं हाथ और पैर में कमजोरी", "उजव्या हात-पायात अशक्तपणा"
+        re.compile(
+            rf"(?:दाएं|दायें|दाहिने|बाएं|बायें|बाईं|एक तरफ|उजव्या|डाव्या|एका बाजू){_DEV}*\s+{_DEV_GAP}(?:कमजोरी|कमज़ोरी|सुन्न|अशक्तपणा|कमजोर|बधिर)"
+        ),
+    ],
+    "severe_bleeding": [
+        # "खून ... नहीं रुक रहा" with words between; "रक्त ... थांबत नाही"
+        re.compile(rf"(?:खून|रक्त){_DEV}*\s+{_DEV_GAP}(?:नहीं रुक|नहीं थम|थांबत नाही)"),
+    ],
+    "snakebite": [
+        re.compile(rf"\bsnake\b(?:{_SEP}\w+){{0,4}}?{_SEP}(?:bit|bitten|bite|bites)\b"),
+        # "सांप ने पैर में काट लिया"
+        re.compile(rf"(?<!\S)(?:सांप|साँप|सर्प){_DEV}*\s+{_DEV_GAP}काट"),
+        # "सापाने पायाला चावा घेतला"
+        re.compile(rf"(?<!\S)(?:साप|सर्प){_DEV}*\s+{_DEV_GAP}(?:चावा|चावल|दंश)"),
     ],
     "breathing_distress": [
         re.compile(

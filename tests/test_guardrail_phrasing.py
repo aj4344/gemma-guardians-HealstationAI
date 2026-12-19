@@ -50,4 +50,4 @@ def test_unrelated_findings_in_separate_clauses_do_not_combine(text):
 
 
 def test_the_rule_set_has_a_new_version():
-    assert guardrails.RULES_VERSION == "red-flags-v2"  # recorded with every assessment (QA-06)
+    assert guardrails.RULES_VERSION == "red-flags-v3"  # recorded with every assessment (QA-06)
