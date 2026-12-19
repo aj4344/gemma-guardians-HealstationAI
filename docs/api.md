@@ -46,6 +46,32 @@ the client's MIME type and extension must agree with it.
 message when rejected, and a de-identified `summary`. The original filename is never returned.
 `DELETE` removes the upload and everything derived from it.
 
+### Voice input
+
+`POST /api/v2/cases/{case_id}/transcriptions` — multipart: optional field `language` (`en|hi|mr`), then the
+recording (WebM/Opus, Ogg, WAV, MP3 or M4A/AAC; at most 25 MB and 5 minutes). Returns `202` with an
+`attachment_id` and `job_id`. The job result is:
+
+```json
+{"transcript": {"text": "…", "language": "hi", "duration_s": 12.4, "detected_language": "hi",
+                "detected_probability": 0.97, "avg_logprob": -0.31, "no_speech_prob": 0.04,
+                "low_confidence": false, "language_mismatch": false},
+ "fast_path": {"urgency": "high" | null, …}}
+```
+
+Show the transcript for the worker to confirm or edit, and use the confirmed text for `/assess`. When
+`low_confidence` is true, ask the worker to check it; when `language_mismatch` is true, ask whether they
+spoke `detected_language`. `fast_path` is the red-flag check on the transcript, so an emergency banner can
+show before confirmation. The recording is deleted once transcribed. Rejections: `AUDIO_TOO_LONG`,
+`AUDIO_NO_SPEECH`, `CORRUPT_FILE`, `STT_UNAVAILABLE`.
+
+### Photos
+
+Photos sent to `POST /api/v2/cases/{case_id}/attachments` are re-encoded without any metadata (EXIF, GPS,
+XMP, ICC), rotated upright and limited to 2048 px on the long edge; only that copy is kept and the original is
+deleted. Rejections: `IMAGE_TOO_LARGE` (pixel count over `MAX_IMAGE_PIXELS`, checked before decoding),
+`CORRUPT_FILE`.
+
 ### Assessment
 
 `POST /api/v2/cases/{case_id}/assess`

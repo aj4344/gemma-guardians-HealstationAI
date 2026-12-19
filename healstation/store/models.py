@@ -80,6 +80,8 @@ class Attachment(Base):
     # Blob id of the raw upload while it still exists (deleted after extraction).
     raw_blob_id: Mapped[str | None] = mapped_column(String(32))
     job_id: Mapped[str | None] = mapped_column(String(32))
+    # Non-clinical processing options, e.g. {"language": "hi"} for a recording.
+    options_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 

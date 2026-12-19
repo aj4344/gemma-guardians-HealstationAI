@@ -13,8 +13,8 @@ from datetime import datetime
 
 from fastapi import Request
 
-from healstation.ingest.service import AttachmentService, StorageGuard
-from healstation.jobs.queue import JobQueue
+from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
+from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.settings import Settings
 from healstation.store.assessments import AssessmentStore
 from healstation.store.blobs import BlobStore
@@ -57,13 +57,37 @@ class Runtime:
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
+        self.malware_scanner = None
         self._register_jobs()
+        self.attachments.on_quarantined = self.dispatch_attachment
         self._started = False
+
+    # (attachment kind, purpose) → job type that processes it
+    ATTACHMENT_JOBS = {("image", "attachment"): "process_image", ("audio", "transcription"): "transcribe"}
 
     def _register_jobs(self) -> None:
         from healstation.jobs.assessment import assessment_spec
+        from healstation.jobs.attachments import image_spec, transcription_spec
 
         self.queue.register("assess", assessment_spec(self))
+        self.queue.register("process_image", image_spec(self))
+        self.queue.register("transcribe", transcription_spec(self))
+
+    def dispatch_attachment(self, attachment) -> str | None:
+        """Start processing a quarantined upload. When the queue is full it stays
+        QUARANTINED and the maintenance loop dispatches it later."""
+        job_type = self.ATTACHMENT_JOBS.get((attachment.kind, attachment.purpose))
+        if job_type is None or job_type not in self.queue.specs:
+            return None
+        try:
+            job_id = self.queue.submit(
+                job_type, attachment.case_id, {"attachment_id": attachment.id}, ref_id=attachment.id
+            )
+        except QueueFull:
+            return None
+        self.attachments.set_stage(attachment.id, QUARANTINED, job_id=job_id)
+        attachment.job_id = job_id
+        return job_id
 
     def start(self) -> None:
         if self._started:

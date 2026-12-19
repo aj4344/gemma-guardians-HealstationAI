@@ -10,6 +10,7 @@ only the row with its reason code so the worker can see what happened.
 
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 from collections.abc import Callable
@@ -185,8 +186,8 @@ class AttachmentService:
         allowed = TRANSCRIPTION_KINDS if purpose == "transcription" else ATTACHMENT_KINDS
         return QuarantineSink(self, case_id, purpose, allowed, declared_length)
 
-    def complete(self, sink: QuarantineSink) -> UploadOutcome:
-        """After the stream finished: de-duplicate (ING-07), then mark QUARANTINED."""
+    def complete(self, sink: QuarantineSink, options: dict | None = None) -> UploadOutcome:
+        """After the stream finished: de-duplicate (ING-07), then mark QUARANTINED and start processing."""
         sealer = self.cases.sealer(sink.case_id)
         digest = sink.digest
         with self.cases.db.session() as session:
@@ -208,6 +209,7 @@ class AttachmentService:
             row.size_bytes = sink.size
             row.content_digest = digest
             row.original_name_enc = sealer.seal_text("attachments.original_name", row.id, sink.filename)
+            row.options_json = json.dumps(options or {}, sort_keys=True)
             attachment = row
         logger.info("Upload quarantined", extra={"hs": {"kind": attachment.kind, "size_bytes": sink.size}})
         if self.on_quarantined is not None:

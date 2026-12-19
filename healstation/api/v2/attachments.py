@@ -46,12 +46,20 @@ def attachment_view(runtime: Runtime, attachment: Attachment, language: str, *, 
     return view
 
 
-async def receive_upload(request: Request, runtime: Runtime, case_id: str, purpose: str):
+def check_queue_capacity(runtime: Runtime) -> None:
+    """Refuse new work before reading the body when the queue is already full (RES-03)."""
+    if runtime.queue.depth() >= runtime.queue.max_depth:
+        raise ApiError("QUEUE_FULL", retry_after_s=runtime.queue.retry_after("ocr"))
+
+
+async def receive_upload(request: Request, runtime: Runtime, case_id: str, purpose: str, options_from=None):
     await anyio.to_thread.run_sync(load_case, runtime, case_id)
+    check_queue_capacity(runtime)
     sink = await anyio.to_thread.run_sync(runtime.attachments.sink, case_id, purpose, declared_length(request))
     fields = await receive_single_file(request, sink)
     mark_sensitive(sink.filename)
-    outcome = await anyio.to_thread.run_sync(runtime.attachments.complete, sink)
+    options = options_from(fields) if options_from else None
+    outcome = await anyio.to_thread.run_sync(runtime.attachments.complete, sink, options)
     return outcome, fields
 
 

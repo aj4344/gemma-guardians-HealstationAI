@@ -130,3 +130,62 @@ def new_case(client) -> str:
 
 def random_id() -> str:
     return uuid.uuid4().hex
+
+
+def audio_bytes(
+    fmt: str = "webm",
+    codec: str = "libopus",
+    seconds: float = 1.0,
+    rate: int = 48000,
+    *,
+    silent: bool = False,
+    streamed: bool = False,
+) -> bytes:
+    """A real encoded recording (a 440 Hz tone, or silence). ``streamed`` mimics
+    MediaRecorder output, which has no duration in its header."""
+    import av
+    import numpy as np
+
+    class _NonSeekable(io.RawIOBase):
+        def __init__(self):
+            self.buffer = bytearray()
+
+        def writable(self):
+            return True
+
+        def write(self, data):
+            self.buffer += data
+            return len(data)
+
+        def seekable(self):
+            return False
+
+    out = _NonSeekable() if streamed else io.BytesIO()
+    with av.open(out, "w", format=fmt) as container:
+        stream = container.add_stream(codec, rate=rate)
+        try:
+            stream.cctx.layout = "mono"  # av >= 19
+        except AttributeError:
+            stream.layout = "mono"
+        t = np.arange(int(seconds * rate)) / rate
+        samples = (
+            np.zeros_like(t, dtype=np.float32) if silent else (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+        )
+        frame_size = stream.codec_context.frame_size or 1024
+        for start in range(0, len(samples), frame_size):
+            chunk = samples[start : start + frame_size].reshape(1, -1)
+            frame = av.AudioFrame.from_ndarray(chunk, format="flt", layout="mono")
+            frame.rate = rate
+            for packet in stream.encode(frame):
+                container.mux(packet)
+        for packet in stream.encode(None):
+            container.mux(packet)
+    return bytes(out.buffer) if streamed else out.getvalue()
+
+
+def record(client, case_id: str, data: bytes, filename="recording.webm", content_type="audio/webm", language="en"):
+    return client.post(
+        f"/api/v2/cases/{case_id}/transcriptions",
+        content=multipart_body(filename, content_type, data, {"language": language}),
+        headers={"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"},
+    )

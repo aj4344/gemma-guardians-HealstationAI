@@ -76,6 +76,7 @@ class JobContext:
     case_id: str | None
     payload: dict
     deadline: float  # time.monotonic() value
+    started: float = field(default_factory=time.monotonic)
     cancel_event: threading.Event = field(default_factory=threading.Event)
 
     @property
@@ -84,6 +85,10 @@ class JobContext:
 
     def remaining(self) -> float:
         return max(0.0, self.deadline - time.monotonic())
+
+    def set_timeout(self, seconds: float) -> None:
+        """Replace the job's time budget once its real size is known (e.g. audio duration)."""
+        self.deadline = self.started + seconds
 
     def check(self) -> None:
         if self.cancelled or self.remaining() <= 0:
@@ -243,7 +248,7 @@ class JobQueue:
         except CaseKeyMissing:
             self._finish(job_id, CANCELLED, error_code="NOT_FOUND")
             return
-        ctx = JobContext(self, job_id, case_id, payload, deadline=started + timeout_s)
+        ctx = JobContext(self, job_id, case_id, payload, deadline=started + timeout_s, started=started)
         with self._lock:
             self._running[job_id] = (ctx, spec)
         try:

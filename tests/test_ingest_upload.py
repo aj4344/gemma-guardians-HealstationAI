@@ -16,6 +16,12 @@ from tests.helpers import BOUNDARY, jpeg_bytes, minimal_pdf, multipart_parts, ne
 MB = 1024 * 1024
 
 
+@pytest.fixture(autouse=True)
+def _ingest_only(runtime):
+    """These tests cover receiving and quarantine; processing jobs are tested separately."""
+    runtime.attachments.on_quarantined = None
+
+
 def _all_files(runtime):
     return [p for p in runtime.blobs.cases_dir.rglob("*") if p.is_file()]
 
