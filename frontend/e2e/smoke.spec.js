@@ -84,12 +84,14 @@ test('a selected photo shows as a file card and can be removed', async ({ page }
 
   await expect(page.getByText('wound.png')).toBeVisible()
   await expect(page.getByText('1/8 files')).toBeVisible()
-  await page.getByRole('button', { name: '×' }).click()
+  await page.getByRole('button', { name: /Remove: wound\.png/ }).click()
   await expect(page.getByText('wound.png')).toHaveCount(0)
   await expect(page.getByText('0/8 files')).toBeVisible()
 })
 
-test('the app shows that the local server is connected', async ({ page }) => {
+test('the app says plainly that the AI model is offline while the safety rules still work', async ({ page }) => {
   await startConsultation(page)
-  await expect(page.getByText(/Local AI ready/)).toBeVisible()
+  // The suite runs with no model reachable: the badge must not claim "AI ready" (INV-8).
+  await expect(page.getByText(/AI model offline — safety rules only/)).toBeVisible()
+  await expect(page.getByText(/Local AI ready/)).toHaveCount(0)
 })

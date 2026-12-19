@@ -92,7 +92,9 @@ export const LoadingStep = styled.div`
 `;
 
 // Professional Loading Component
-export const DiagnosisLoading = ({ stage, message }) => {
+// `banner` is shown above the progress card: an emergency found by the safety rules must never sit hidden
+// behind a spinner while the full assessment runs (INV-1).
+export const DiagnosisLoading = ({ stage, message, banner = null }) => {
   const stages = [
     { id: 'analyzing', icon: '🧠', text: 'Analyzing symptoms and medical data...' },
     { id: 'generating', icon: '📝', text: 'Generating comprehensive diagnosis...' },
@@ -102,6 +104,8 @@ export const DiagnosisLoading = ({ stage, message }) => {
 
   return (
     <DiagnosisLoadingOverlay>
+      <div style={{ width: '100%', maxWidth: '640px', padding: '0 1rem', maxHeight: '100%', overflowY: 'auto' }}>
+      {banner}
       <LoadingContainer>
         <LoadingSpinner />
         <LoadingText>🩺 AI Doctor is Working</LoadingText>
@@ -118,6 +122,7 @@ export const DiagnosisLoading = ({ stage, message }) => {
           ))}
         </LoadingSteps>
       </LoadingContainer>
+      </div>
     </DiagnosisLoadingOverlay>
   );
 };

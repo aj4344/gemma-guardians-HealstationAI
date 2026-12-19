@@ -1,7 +1,7 @@
 import { FaStethoscope, FaGlobe, FaInfoCircle, FaHeart, FaSun, FaMoon } from 'react-icons/fa'
 import { AboutButton, AyushmanButton, Header, HeaderControls, LanguageSelect, Logo, StatusBadge, ThemeButton } from './styles.js'
 
-export function AppHeader({ apiStatus, computeMode, isDarkMode, isOnline, language, setComputeMode, setIsDarkMode, setLanguage, setShowAboutSection, setShowAyushmanCard, sttHealth, t }) {
+export function AppHeader({ apiStatus, computeMode, isDarkMode, isOnline, language, setComputeMode, setIsDarkMode, setLanguage, setShowAboutSection, setShowAyushmanCard, sttHealth, modelState, t }) {
   return (
     <Header>
       <Logo>
@@ -23,17 +23,19 @@ export function AppHeader({ apiStatus, computeMode, isDarkMode, isOnline, langua
         </LanguageSelect>
 
         <StatusBadge
-          $connected={apiStatus === 'connected'}
-          title={apiStatus === 'connected' ? 'Local AI server connected' : 'Cannot reach the local AI server'}
+          $connected={apiStatus === 'connected' && (modelState === 'ready' || modelState === null)}
+          title={apiStatus !== 'connected' ? 'Cannot reach the local AI server' : modelState === 'ready' ? 'Local AI server connected' : 'The safety rules work, but the AI model is not available'}
         >
           {apiStatus === 'connected'
-            ? (isOnline ? '🟢 Local AI ready' : '🟢 Local AI ready (no internet)')
+            ? (modelState === 'ready' || modelState === null
+                ? (isOnline ? '🟢 Local AI ready' : '🟢 Local AI ready (no internet)')
+                : '🟡 AI model offline — safety rules only')
             : apiStatus === 'checking' ? '⏳ Connecting...' : '🔴 AI server unreachable'}
         </StatusBadge>
 
         <StatusBadge
           $connected={Boolean(sttHealth?.ready)}
-          title={sttHealth?.error ? `STT Error: ${sttHealth.error}` : sttHealth?.ready ? `Offline STT ready (${sttHealth.model}, ${sttHealth.device})` : 'Checking STT...'}
+          title={sttHealth?.ready ? 'Offline speech-to-text ready' : sttHealth ? 'Speech-to-text is not available: type the symptoms instead' : 'Checking STT...'}
         >
           {sttHealth === null
             ? '🎙️ STT...'

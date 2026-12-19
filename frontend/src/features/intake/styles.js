@@ -158,3 +158,25 @@ export const TranscriptionBox = styled.div`
     line-height: 1.5;
   }
 `;
+
+export const TranscriptEditor = styled.textarea`
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid ${props => props.theme.border};
+  background: ${props => props.theme.inputBg || props.theme.cardBg};
+  color: ${props => props.theme.text};
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+`;
+
+export const TranscriptNotice = styled.p`
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(234, 179, 8, 0.15);
+  border: 1px solid rgba(234, 179, 8, 0.5);
+  line-height: 1.4;
+`;

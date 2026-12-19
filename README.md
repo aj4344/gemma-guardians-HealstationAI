@@ -128,25 +128,32 @@ Read [Deployment](#deployment) before exposing it to anyone else.
 - Offline emergency-hospital list and specialist directory (facility-level, unverified listings are labelled)
 - Ayushman Bharat (PM-JAY) information card
 
-Uploaded images and PDFs are accepted by the current API but **not yet analysed**; document, photo and
-scan analysis is being built as described in the PRD.
+- One visit = one encrypted case on the device. Voice recordings, photos and the assessment are stored
+  encrypted, expire automatically and are erased (cryptographically) by **End visit & erase**, after 15
+  minutes without activity, or when the page is closed. Nothing about the patient is kept in the browser.
+- A voice recording is turned into text that the worker reads and corrects before it is used; unclear or
+  wrong-language recordings are flagged. Danger signs found in what was said show at once.
+
+**Not yet available** (see the [PRD](docs/PRD.md)): photos are re-encoded without metadata and attached to
+the visit, but **the AI does not read them yet**; PDF reports and DICOM scans are refused with a clear
+message until their processing is built (PRD phases 2 and 3).
 
 ## API
 
-The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The main endpoints:
+The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The web app uses **API v2**:
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/get-doctor-response` | Triage consultation |
-| POST | `/api/transcribe-audio` | Offline speech-to-text |
-| POST | `/api/emergency-triage` | HEART / BE-FAST / trauma scoring with hospital routing |
-| POST | `/api/emergency-triage/quick` | Keyword-only quick check (`{"symptoms": "..."}`) |
-| POST | `/api/emergency-hospitals` | Nearest emergency-capable hospitals |
-| POST | `/api/search-doctors`, `/api/search-doctors-by-city` | Listed specialists (static directory) |
-| GET | `/api/audio/{filename}` | Spoken response for a consultation (WAV) |
-| GET | `/api/ollama-status`, `/api/stt-health`, `/api/health-check` | Health checks |
+| POST, DELETE | `/api/v2/cases`, `/api/v2/cases/{id}` | Start a visit; end it and erase everything |
+| POST | `/api/v2/cases/{id}/attachments` | Stream one photo (multipart); status at `GET .../attachments/{att}` |
+| POST | `/api/v2/cases/{id}/transcriptions` | Voice recording → transcript to confirm |
+| POST | `/api/v2/cases/{id}/assess` | Safety rules answer at once; full assessment runs as a job |
+| GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |
+| GET | `/api/v2/health/live`, `/api/v2/health/ready` | Liveness; readiness with model, queue and storage state |
 
-Request and response details: [docs/api.md](docs/api.md).
+The original `/api/...` endpoints (consultation, transcription, emergency triage, hospital and doctor
+search, audio) still work and are marked deprecated; they are removed in 1.1. Request and response
+details: [docs/api.md](docs/api.md).
 
 ## Configuration
 
@@ -160,7 +167,11 @@ gemma-guardians-HealstationAI/
 ├── api.py                  # entry point: python api.py
 ├── config.py               # every setting (env / .env)
 ├── healstation/            # the backend package
-│   ├── api/                #   FastAPI app factory and routes
+│   ├── api/                #   FastAPI app factory, middleware, v1 (deprecated) and v2 routes
+│   ├── ingest/             #   streaming uploads, file-type detection, audio and image processing
+│   ├── jobs/               #   persistent job queue with per-resource worker pools
+│   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper
+│   ├── security/           #   log redaction
 │   ├── triage/             #   safety rules, Gemma client, prompts, fallback, localization
 │   ├── speech/             #   speech-to-text, text-to-speech, response audio files
 │   ├── directory/          #   static specialist directory
@@ -169,7 +180,7 @@ gemma-guardians-HealstationAI/
 ├── tests/                  # pytest suite
 ├── scripts/                # benchmarks, spikes, lockfile tool, manual smoke tests
 ├── docs/                   # PRD, ADRs, architecture, API, benchmarks, spike results
-├── frontend/               # React + Vite UI
+├── frontend/               # React + Vite UI (src/api, src/features/*, e2e/ Playwright tests)
 ├── requirements*.txt       # dependency inputs
 └── requirements*.lock      # hash-pinned lockfiles (install these)
 ```

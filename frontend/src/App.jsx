@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ThemeProvider } from 'styled-components'
 import { FaUser } from 'react-icons/fa'
 import DoctorRecommendations from './components/DoctorRecommendations'
@@ -11,7 +11,11 @@ import { darkTheme, lightTheme } from './theme/themes.js'
 import { useApiStatus } from './features/settings/useApiStatus.js'
 import { useRecorder } from './features/intake/useRecorder.js'
 import { useIntake } from './features/intake/useIntake.js'
-import { useFileSelection } from './features/attachments/useFileSelection.js'
+import { useAttachments } from './features/attachments/useAttachments.js'
+import { useCase } from './features/case/useCase.js'
+import { useIdleTimeout } from './features/case/useIdleTimeout.js'
+import { EndVisitButton, IdleNotice } from './features/case/EndVisit.jsx'
+import { FastPathBanner } from './features/emergency/FastPathBanner.jsx'
 import { useDoctorSearch } from './features/case/useDoctorSearch.js'
 import { useConsultation } from './features/assessment/useConsultation.js'
 import { LanguageSelectScreen } from './features/settings/LanguageSelectScreen.jsx'
@@ -26,6 +30,8 @@ import { ResultPanel } from './features/assessment/ResultPanel.jsx'
 import { FindDoctorsButton, FindDoctorsButtonContainer, FindDoctorsDescription } from './features/case/styles.js'
 import { DiagnosisLoading } from './features/assessment/DiagnosisLoading.jsx'
 
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+
 function App() {
   // Settings
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -34,15 +40,17 @@ function App() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showAboutSection, setShowAboutSection] = useState(false);
   const [showAyushmanCard, setShowAyushmanCard] = useState(false);
+  const [idleCleared, setIdleCleared] = useState(false);
 
   const t = TRANSLATIONS[language] || TRANSLATIONS['en'];
   const theme = isDarkMode ? darkTheme : lightTheme;
 
-  // Each hook owns one part of the visit's state
-  const { apiStatus, sttHealth, isOnline, computeMode, setComputeMode } = useApiStatus(language);
-  const { isRecording, recordedAudio, transcription, isTranscribing, toggleRecording, downloadTranscription, reset: resetRecording } = useRecorder(language);
+  // Each hook owns one part of the visit's state. The visit's case lives on the server and is erased with it.
+  const { apiStatus, sttHealth, modelState, isOnline, computeMode, setComputeMode } = useApiStatus(language);
+  const { caseId, ensureCase, currentCaseId, endVisit } = useCase(language, t.network_error);
+  const recorder = useRecorder({ language, t, ensureCase });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
-  const { medicalFiles, filePreviews, handleFileUpload, removeFile, reset: resetFiles } = useFileSelection(t);
+  const files = useAttachments({ language, t, ensureCase, currentCaseId });
   const {
     showLocationPrompt,
     userLocation,
@@ -54,6 +62,7 @@ function App() {
     handleFindDoctors,
     reset: resetDoctorSearch,
   } = useDoctorSearch();
+  const onAssessed = useCallback(() => setShowFindDoctorsButton(true), [setShowFindDoctorsButton]);
   const {
     conversation,
     isGeneratingDiagnosis,
@@ -62,17 +71,18 @@ function App() {
     specialistRecommendation,
     urgencyLevel,
     fairnessMetrics,
+    fastPath,
     handleSubmit,
     downloadAudio,
     reset: resetConversation,
   } = useConsultation({
     language,
-    computeMode,
-    transcription,
+    t,
+    transcription: recorder.transcription,
     textInput,
     vitalSigns,
-    medicalFiles,
-    onAssessed: () => setShowFindDoctorsButton(true),
+    ensureCase,
+    onAssessed,
   });
 
   // Language Selection
@@ -87,14 +97,28 @@ function App() {
     setShowDisclaimer(false);
   };
 
-  // Reset Everything (but preserve location)
+  // End the visit: everything about this patient leaves the screen and the server. Used by the "End visit &
+  // erase" button, by "start a new consultation", and after a period of inactivity (PRIV-03, PRIV-07).
   const resetConsultation = () => {
     resetConversation();
-    resetRecording();
+    recorder.reset();
     resetIntake();
-    resetFiles();
+    files.reset();
     resetDoctorSearch();
+    endVisit();
   };
+
+  const hasVisitData = Boolean(
+    caseId || textInput || vitalSigns || recorder.transcription || files.items.length || conversation.length
+  );
+  useIdleTimeout({
+    enabled: hasVisitData,
+    ms: IDLE_TIMEOUT_MS,
+    onIdle: () => {
+      resetConsultation();
+      setIdleCleared(true);
+    },
+  });
 
   // Language Selection Screen
   if (showLanguageSelector) {
@@ -106,7 +130,8 @@ function App() {
     <ThemeProvider theme={theme}>
       <GlobalStyle />
       <AppContainer>
-        <AppHeader apiStatus={apiStatus} computeMode={computeMode} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setComputeMode={setComputeMode} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} t={t} />
+        {idleCleared && <IdleNotice onDismiss={() => setIdleCleared(false)} t={t} />}
+        <AppHeader apiStatus={apiStatus} computeMode={computeMode} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setComputeMode={setComputeMode} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} modelState={modelState} t={t} />
 
         <MainContent>
           <Panel>
@@ -119,14 +144,32 @@ function App() {
             </PanelHeader>
 
             <PanelContent>
-              <VoiceInput downloadTranscription={downloadTranscription} isGeneratingDiagnosis={isGeneratingDiagnosis} isRecording={isRecording} isTranscribing={isTranscribing} recordedAudio={recordedAudio} resetConsultation={resetConsultation} t={t} textInput={textInput} theme={theme} toggleRecording={toggleRecording} transcription={transcription} />
+              <VoiceInput
+                clearRecording={recorder.reset}
+                confirmTranscription={recorder.confirmTranscription}
+                confirmed={recorder.confirmed}
+                downloadTranscription={recorder.downloadTranscription}
+                editTranscription={recorder.editTranscription}
+                fastPath={recorder.fastPath}
+                isGeneratingDiagnosis={isGeneratingDiagnosis}
+                isRecording={recorder.isRecording}
+                isTranscribing={recorder.isTranscribing}
+                quality={recorder.quality}
+                recordedAudio={recorder.recordedAudio}
+                t={t}
+                textInput={textInput}
+                theme={theme}
+                toggleRecording={recorder.toggleRecording}
+                transcription={recorder.transcription}
+              />
               <TextInput isGeneratingDiagnosis={isGeneratingDiagnosis} setTextInput={setTextInput} setVitalSigns={setVitalSigns} t={t} textInput={textInput} theme={theme} vitalSigns={vitalSigns} />
-              <FileUpload filePreviews={filePreviews} handleFileUpload={handleFileUpload} medicalFiles={medicalFiles} removeFile={removeFile} t={t} theme={theme} />
-              <SubmitSection handleSubmit={handleSubmit} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={isTranscribing} medicalFiles={medicalFiles} t={t} textInput={textInput} transcription={transcription} />
+              <FileUpload addFiles={files.addFiles} items={files.items} readyCount={files.readyCount} removeItem={files.removeItem} retryItem={files.retryItem} t={t} theme={theme} />
+              <SubmitSection confirmed={recorder.confirmed} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
+              {hasVisitData && <EndVisitButton onClick={resetConsultation} t={t} />}
             </PanelContent>
           </Panel>
 
-          <ResultPanel conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} medicalFiles={medicalFiles} recordedAudio={recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
+          <ResultPanel conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} fastPath={isGeneratingDiagnosis ? null : fastPath} fileCount={files.items.length} recordedAudio={recorder.recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
         </MainContent>
 
         <Footer>
@@ -153,9 +196,10 @@ function App() {
         )}
 
         {isGeneratingDiagnosis && (
-          <DiagnosisLoading 
-            stage={loadingStage} 
+          <DiagnosisLoading
+            stage={loadingStage}
             message={loadingMessage}
+            banner={<FastPathBanner fastPath={fastPath} t={t} waiting />}
           />
         )}
 

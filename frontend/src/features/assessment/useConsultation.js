@@ -1,8 +1,15 @@
-import { useState } from 'react'
-import { errorDetail, getAudioStatus, getDoctorResponse } from '../../api/client.js'
+import { useCallback, useRef, useState } from 'react'
 import { apiUrl } from '../../config.js'
+import { startAssessment, toFailure, watchJob } from '../../api/v2.js'
 
-export function useConsultation({ language, computeMode, transcription, textInput, vitalSigns, medicalFiles, onAssessed }) {
+// What the worker sees while each server stage runs (names come from the job events).
+const STAGES = {
+  rules: { stage: 'analyzing', message: 'stage_rules' },
+  assessing: { stage: 'generating', message: 'stage_assessing' },
+  speaking: { stage: 'audio', message: 'stage_speaking' },
+}
+
+export function useConsultation({ language, t, transcription, textInput, vitalSigns, ensureCase, onAssessed }) {
   const [conversation, setConversation] = useState([]);
   const [isGeneratingDiagnosis, setIsGeneratingDiagnosis] = useState(false);
   const [loadingStage, setLoadingStage] = useState('analyzing');
@@ -10,188 +17,88 @@ export function useConsultation({ language, computeMode, transcription, textInpu
   const [specialistRecommendation, setSpecialistRecommendation] = useState(null);
   const [urgencyLevel, setUrgencyLevel] = useState(null);
   const [fairnessMetrics, setFairnessMetrics] = useState(null);
+  const [fastPath, setFastPath] = useState(null);
+  const work = useRef(null);
 
-  // Submit Consultation
-  // Poll for audio file readiness (optimized for speed)
-  const pollAudioStatus = async (filename, maxAttempts = 20) => {
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      try {
-        const response = await getAudioStatus(filename);
-        
-        if (response.data.ready) {
-          console.log(`🎵 Audio ready after ${attempt + 1} attempts, size: ${response.data.file_size} bytes`);
-          return true;
-        }
-        
-        console.log(`🎵 Audio not ready, attempt ${attempt + 1}/${maxAttempts}, status: ${response.data.status}`);
-        
-        // Faster polling - shorter wait times
-        const waitTime = attempt < 5 ? 500 : 800; // Start with 500ms, then 800ms
-        await new Promise(resolve => setTimeout(resolve, waitTime));
-      } catch (error) {
-        console.log(`🎵 Audio status check failed, attempt ${attempt + 1}:`, error.message);
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
-    }
-    
-    console.log('🎵 Audio polling timeout - proceeding anyway');
-    return false;
-  };
+  const addMessage = (message) =>
+    setConversation((prev) => [...prev, { ...message, timestamp: new Date().toLocaleTimeString() }]);
 
-  const handleSubmit = async () => {
-    // Check if we have either audio transcription or text input
-    let patientText = transcription || textInput;
-    if (!patientText) {
-      return;
-    }
-    
-    // Append vital signs if provided
-    if (vitalSigns.trim()) {
-      patientText += `\n\n[Vital Signs]: ${vitalSigns}`;
-    }
-    
+  const handleSubmit = useCallback(async () => {
+    // Typed and spoken text both count: nothing the worker entered is left out.
+    let patientText = [transcription, textInput].filter(Boolean).join('\n\n');
+    if (!patientText) return;
+    if (vitalSigns.trim()) patientText += `\n\n[Vital Signs]: ${vitalSigns}`;
+
+    work.current?.abort();
+    const controller = new AbortController();
+    work.current = controller;
+
     setIsGeneratingDiagnosis(true);
+    setFastPath(null);
     setLoadingStage('analyzing');
-    setLoadingMessage('Processing your symptoms and medical data...');
-    
+    setLoadingMessage(t.stage_rules);
+
     try {
-      // Stage 1: Analyzing
-      setLoadingStage('analyzing');
-      setLoadingMessage('AI Doctor is analyzing your symptoms and medical files...');
-      
-      // Process files
-      const imageDataList = [];
-      const pdfDataList = [];
-      
-      for (const file of medicalFiles) {
-        const reader = new FileReader();
-        const fileData = await new Promise((resolve) => {
-          reader.onload = () => resolve(reader.result.split(',')[1]);
-          reader.readAsDataURL(file);
-        });
-        
-        if (file.type.startsWith('image/')) {
-          imageDataList.push(fileData);
-        } else if (file.type === 'application/pdf') {
-          pdfDataList.push({ name: file.name, data: fileData });
-        }
+      const caseId = await ensureCase();
+      const started = await startAssessment(caseId, { symptoms: patientText, language }, t.network_error);
+
+      // The safety rules have answered: show an emergency now, whatever the full assessment does next.
+      setFastPath(started.fastPath);
+      if (started.fastPath?.urgency === 'high') setUrgencyLevel('high');
+
+      if (!started.jobId) {
+        // Queue full: the rules result above stands, the worker may try again in a moment.
+        addMessage({ type: 'error', content: started.queueFull.message });
+        return;
       }
 
-      // Stage 2: Generating diagnosis
-      setLoadingStage('generating');
-      setLoadingMessage('Generating comprehensive medical diagnosis...');
-
-      // Brief pause to show the stage change
-      await new Promise(resolve => setTimeout(resolve, 200));
-
-      // DEMO INTERCEPT: disabled — all queries now route to live Gemma4 backend
-      // const demoHit = matchDemoQuery(patientText, language);
-      // if (demoHit) { ... }
-
-      // Send to API
-      const response = await getDoctorResponse({
-        patient_text: patientText,
-        typed_text: textInput || null,
-        transcription_text: transcription || null,
-        language: language,
-        image_data: imageDataList,
-        pdf_data: pdfDataList,
-        image_count: imageDataList.length,
-        pdf_count: pdfDataList.length,
-        execution_mode: computeMode === 'auto' ? null : computeMode,
+      const job = await watchJob(started.jobId, language, {
+        signal: controller.signal,
+        onProgress: ({ stage }) => {
+          const shown = STAGES[stage];
+          if (!shown) return;
+          setLoadingStage(shown.stage);
+          setLoadingMessage(t[shown.message]);
+        },
       });
 
-      if (response.data?.doctor_response) {
-        // Extract specialist recommendation and urgency level
-        const specialistRec = response.data.specialist_recommendation || 'general';
-        const urgency = response.data.urgency_level || 'low';
-        const fairnessData = response.data.fairness_metrics || null;
-        
-        console.log('🔍 Raw API response specialist_recommendation:', response.data.specialist_recommendation);
-        console.log('🔍 Processed specialistRec:', specialistRec);
-        
-        setSpecialistRecommendation(specialistRec);
-        setUrgencyLevel(urgency);
-        setFairnessMetrics(fairnessData);
-        
-        console.log('🩺 Specialist recommendation:', specialistRec);
-        console.log('⚡ Urgency level:', urgency);
-        
-        // Stage 3: Waiting for audio
-        setLoadingStage('audio');
-        setLoadingMessage('Generating high-quality audio response...');
-        
-        let finalAudioUrl = null;
-        
-        if (response.data.audio_url) {
-          // Extract filename from URL for polling
-          const audioPath = response.data.audio_url.startsWith('/') 
-            ? response.data.audio_url 
-            : `/${response.data.audio_url}`;
-          const filename = audioPath.split('/').pop();
-          
-          console.log('🎵 Starting audio polling for:', filename);
-          
-          // Wait for audio to be fully generated
-          const audioReady = await pollAudioStatus(filename);
-          
-          if (audioReady) {
-            finalAudioUrl = apiUrl(audioPath);
-            console.log('🎵 Audio URL constructed:', finalAudioUrl);
-          } else {
-            console.log('⚠️ Audio polling timeout, but proceeding with URL');
-            finalAudioUrl = apiUrl(audioPath);
-          }
-        } else {
-          console.log('⚠️ No audio_url received from API');
-        }
-
-        // Stage 4: Finalizing
-        setLoadingStage('finalizing');
-        setLoadingMessage('Finalizing diagnosis presentation...');
-        
-        // Quick finalization
-        await new Promise(resolve => setTimeout(resolve, 300));
-
-        const doctorMessage = {
-          type: 'doctor',
-          content: response.data.doctor_response,
-          timestamp: new Date().toLocaleTimeString(),
-          audioUrl: finalAudioUrl,
-          autoPlay: true,
-          specialistRecommendation: specialistRec,
-          urgencyLevel: urgency,
-          fairnessMetrics: fairnessData
-        };
-        
-        setConversation(prev => [...prev, doctorMessage]);
-        
-        // Show find doctors button if specialist recommended (including general practitioners)
-        if (specialistRec && specialistRec.trim() !== '') {
-          console.log('🔘 Setting showFindDoctorsButton to true for specialist:', specialistRec);
-          onAssessed();
-        } else {
-          console.log('🔘 Not showing find doctors button - no specialist recommendation');
-        }
+      // A job that ran out of time or failed may still carry the rules-based result: show it, flagged.
+      const result = job.result;
+      if (!result?.doctor_response) {
+        throw toFailure(null, job.error?.message_localized || t.assessment_failed);
       }
-      
+
+      setLoadingStage('finalizing');
+      const urgency = result.urgency;
+      const specialist = result.specialist || 'general';
+      setSpecialistRecommendation(specialist);
+      setUrgencyLevel(urgency);
+      setFairnessMetrics(null); // quality metrics are for clinicians and administrators, not the worker's screen
+
+      addMessage({
+        type: 'doctor',
+        content: result.doctor_response,
+        audioUrl: result.audio_url ? apiUrl(result.audio_url) : null,
+        autoPlay: true,
+        specialistRecommendation: specialist,
+        urgencyLevel: urgency,
+        partial: job.status !== 'SUCCEEDED',
+      });
+      onAssessed();
     } catch (error) {
-      console.error('Consultation error:', error);
-      
-      const errorMessage = {
-        type: 'error',
-        // The server sends a localized, patient-safe explanation in `detail`.
-        content: errorDetail(error) || `Error: ${error.message}`,
-        timestamp: new Date().toLocaleTimeString()
-      };
-      
-      setConversation(prev => [...prev, errorMessage]);
+      if (controller.signal.aborted) return; // the visit ended
+      console.error('Consultation error:', error.code || error.name);
+      // The server's message is localized and safe to show; a failure is never shown as "low risk" (INV-3).
+      addMessage({ type: 'error', content: toFailure(error, t.network_error).message || t.assessment_failed });
     } finally {
-      setIsGeneratingDiagnosis(false);
-      setLoadingStage('analyzing');
-      setLoadingMessage('');
+      if (work.current === controller) {
+        work.current = null;
+        setIsGeneratingDiagnosis(false);
+        setLoadingStage('analyzing');
+        setLoadingMessage('');
+      }
     }
-  };
+  }, [ensureCase, language, onAssessed, t, textInput, transcription, vitalSigns]);
 
   const downloadAudio = async (audioUrl, timestamp) => {
     try {
@@ -208,12 +115,18 @@ export function useConsultation({ language, computeMode, transcription, textInpu
     }
   };
 
-  const reset = () => {
+  const reset = useCallback(() => {
+    work.current?.abort();
+    work.current = null;
+    setIsGeneratingDiagnosis(false);
+    setLoadingStage('analyzing');
+    setLoadingMessage('');
     setConversation([]);
     setSpecialistRecommendation(null);
     setUrgencyLevel(null);
     setFairnessMetrics(null);
-  };
+    setFastPath(null);
+  }, []);
 
   return {
     conversation,
@@ -223,6 +136,7 @@ export function useConsultation({ language, computeMode, transcription, textInpu
     specialistRecommendation,
     urgencyLevel,
     fairnessMetrics,
+    fastPath,
     handleSubmit,
     downloadAudio,
     reset,

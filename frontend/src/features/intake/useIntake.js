@@ -4,8 +4,11 @@ export function useIntake() {
   const [textInput, setTextInput] = useState('');
   const [vitalSigns, setVitalSigns] = useState('');
 
-  // As before the split, ending the visit clears the typed text but not the vital-sign field.
-  const reset = () => setTextInput('');
+  // Ending the visit clears everything the worker typed, vital signs included (PRIV-07).
+  const reset = () => {
+    setTextInput('');
+    setVitalSigns('');
+  };
 
   return { textInput, setTextInput, vitalSigns, setVitalSigns, reset };
 }

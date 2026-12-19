@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
-import { getApiHealth, getSttHealth } from '../../api/client.js'
+import { getReadiness } from '../../api/v2.js'
 
 export function useApiStatus(language) {
   const [apiStatus, setApiStatus] = useState('checking');
   const [computeMode, setComputeMode] = useState('auto'); // 'auto' | 'offline' | 'online'
   const [sttHealth, setSttHealth] = useState(null);
+  const [modelState, setModelState] = useState(null); // 'ready' | 'offline' | 'model_missing' | 'disabled'
 
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -32,26 +33,23 @@ export function useApiStatus(language) {
     let cancelled = false;
     let retryTimer = null;
 
-    const checkSttHealth = async () => {
-      try {
-        const response = await getSttHealth();
-        if (!cancelled) setSttHealth(response.data);
-      } catch (error) {
-        console.error('STT health check failed:', error);
-        if (!cancelled) setSttHealth({ ready: false, error: error.message });
-      }
-    };
-
+    // One readiness call answers for the server, the AI model and speech-to-text. `degraded` still triages:
+    // the safety rules need no model, so the app stays usable and says what is down.
     const checkApiConnection = async () => {
       try {
-        const response = await getApiHealth();
-        if (!cancelled && response.status === 200) {
+        const body = await getReadiness();
+        if (cancelled) return;
+        if (body?.status === 'ok' || body?.status === 'degraded') {
           setApiStatus('connected');
-          checkSttHealth();
+          setModelState(body.checks?.model?.state ?? null);
+          const stt = body.checks?.speech_to_text?.state;
+          setSttHealth({ ready: stt === 'loaded' || stt === 'not_loaded', state: stt });
+          return;
         }
+        throw new Error('server not ready');
       } catch (error) {
         if (cancelled) return;
-        console.error('API connection failed:', error);
+        console.error('API connection failed:', error.message);
         setApiStatus('error');
         retryTimer = setTimeout(checkApiConnection, 5000);
       }
@@ -64,5 +62,5 @@ export function useApiStatus(language) {
     };
   }, [language]);
 
-  return { apiStatus, sttHealth, isOnline, computeMode, setComputeMode };
+  return { apiStatus, sttHealth, modelState, isOnline, computeMode, setComputeMode };
 }

@@ -5,8 +5,9 @@ import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
+import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
 
-export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, medicalFiles, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
+export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
   return (
     <Panel>
       <PanelHeader>
@@ -18,6 +19,9 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, medi
       </PanelHeader>
 
       <PanelContent>
+        {/* What the safety rules found stays on screen, whatever happens to the full assessment (INV-1). */}
+        <FastPathBanner fastPath={fastPath} t={t} />
+
         {conversation.length === 0 ? (
           <WelcomeScreen>
             <FaStethoscope size={64} />
@@ -41,8 +45,8 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, medi
               <CheckItem style={{color: recordedAudio ? theme.success : theme.error}}>
                 {recordedAudio ? '✅' : '⏳'} {t.record_required}
               </CheckItem>
-              <CheckItem style={{color: medicalFiles.length > 0 ? theme.success : theme.error}}>
-                {medicalFiles.length > 0 ? '✅' : '⏳'} {t.files_required}
+              <CheckItem style={{color: fileCount > 0 ? theme.success : theme.error}}>
+                {fileCount > 0 ? '✅' : '⏳'} {t.files_required}
               </CheckItem>
             </CheckList>
           </WelcomeScreen>
@@ -66,6 +70,8 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, medi
                     {(message.fairnessMetrics || fairnessMetrics) && (
                       <FairnessMetrics fairnessMetrics={fairnessMetrics} message={message} />
                     )}
+
+                    {message.partial && <ErrorMessage>{t.assessment_partial}</ErrorMessage>}
 
                     <MessageContent>{message.content}</MessageContent>
 

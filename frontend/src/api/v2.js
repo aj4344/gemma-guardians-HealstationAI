@@ -1,0 +1,227 @@
+// HealStation API v2: cases, streaming uploads, assessments and jobs (FE-03).
+//
+// Rules this module keeps for the rest of the app:
+//  * every state-changing request carries an Idempotency-Key, so a retry over flaky Wi-Fi never duplicates;
+//  * every request names the app language (Accept-Language), so server messages arrive already localized;
+//  * errors are turned into one shape, `ApiFailure`, whose `message` is safe to show to the worker.
+import axios from 'axios'
+import { apiUrl } from '../config'
+
+const V2 = '/api/v2'
+
+const randomKey = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `k${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+
+const headersFor = (language, extra = {}) => ({ 'Accept-Language': language || 'en', ...extra })
+
+// ── errors ──────────────────────────────────────────────────────────────────────────────
+export class ApiFailure extends Error {
+  constructor({ code, message, retryable = false, retryAfter = null, status = null, data = null }) {
+    super(message)
+    this.name = 'ApiFailure'
+    this.code = code
+    this.retryable = retryable
+    this.retryAfter = retryAfter
+    this.status = status
+    this.data = data
+  }
+}
+
+// Turns whatever went wrong into an ApiFailure. `fallback` is the localized text for "we could not even
+// reach the server", which only the caller can provide in the right language.
+export const toFailure = (error, fallback) => {
+  if (error instanceof ApiFailure) return error
+  if (axios.isCancel?.(error) || error?.name === 'AbortError') {
+    return new ApiFailure({ code: 'CANCELLED', message: '', retryable: false })
+  }
+  const body = error?.response?.data
+  const envelope = body?.error
+  if (envelope?.code) {
+    return new ApiFailure({
+      code: envelope.code,
+      message: envelope.message_localized || fallback,
+      retryable: Boolean(envelope.retryable),
+      retryAfter: envelope.retry_after_s ?? null,
+      status: error.response.status,
+      data: body,
+    })
+  }
+  return new ApiFailure({ code: 'NETWORK_ERROR', message: fallback, retryable: true })
+}
+
+// ── health ──────────────────────────────────────────────────────────────────────────────
+export const getReadiness = async () => {
+  // 503 means "unavailable" but still carries a body; axios throws on it, so accept every status.
+  const response = await axios.get(apiUrl(`${V2}/health/ready`), { timeout: 10000, validateStatus: () => true })
+  return response.data
+}
+
+// ── cases ───────────────────────────────────────────────────────────────────────────────
+export const createCase = async (language, fallback) => {
+  try {
+    const { data } = await axios.post(
+      apiUrl(`${V2}/cases`),
+      { language },
+      { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 20000 },
+    )
+    return data.case_id
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// Ends the visit on the server: the case and everything attached to it are erased (crypto-shred).
+// `keepalive` lets the request finish while the page is closing; failures are not worth reporting.
+export const eraseCase = (caseId, { keepalive = false } = {}) =>
+  fetch(apiUrl(`${V2}/cases/${caseId}`), { method: 'DELETE', keepalive }).then(
+    (response) => response.ok || response.status === 404,
+    () => false,
+  )
+
+// ── attachments ─────────────────────────────────────────────────────────────────────────
+export const uploadAttachment = async (caseId, file, language, fallback, { onProgress, signal } = {}) => {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  try {
+    const { data } = await axios.post(apiUrl(`${V2}/cases/${caseId}/attachments`), form, {
+      headers: headersFor(language, { 'Idempotency-Key': randomKey() }),
+      timeout: 0, // large scans on a slow link; the user can cancel
+      signal,
+      onUploadProgress: (event) => {
+        if (onProgress && event.total) onProgress(event.loaded / event.total)
+      },
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+export const getAttachment = async (caseId, attachmentId, language, fallback, { signal } = {}) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/attachments/${attachmentId}`), {
+      headers: headersFor(language),
+      timeout: 15000,
+      signal,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+export const deleteAttachment = (caseId, attachmentId) =>
+  axios.delete(apiUrl(`${V2}/cases/${caseId}/attachments/${attachmentId}`), { timeout: 15000 }).then(
+    () => true,
+    (error) => error?.response?.status === 404,
+  )
+
+// ── voice ───────────────────────────────────────────────────────────────────────────────
+const AUDIO_EXTENSIONS = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav' }
+
+export const uploadRecording = async (caseId, blob, language, fallback, { signal } = {}) => {
+  const mime = (blob.type || 'audio/webm').split(';')[0]
+  const form = new FormData()
+  form.append('language', language) // the server reads this field before the recording
+  form.append('audio', new File([blob], `recording.${AUDIO_EXTENSIONS[mime] || 'webm'}`, { type: mime }))
+  try {
+    const { data } = await axios.post(apiUrl(`${V2}/cases/${caseId}/transcriptions`), form, {
+      headers: headersFor(language, { 'Idempotency-Key': randomKey() }),
+      timeout: 60000,
+      signal,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// ── assessment ──────────────────────────────────────────────────────────────────────────
+// Resolves with { fastPath, jobId, assessmentId }. When the queue is full the server still answers with the
+// fast-path result (the safety rules never wait for the queue); that comes back as `queueFull` so the
+// caller can show it at once and offer a retry.
+export const startAssessment = async (caseId, { symptoms, vitals, language }, fallback) => {
+  try {
+    const { data } = await axios.post(
+      apiUrl(`${V2}/cases/${caseId}/assess`),
+      { symptoms_confirmed: symptoms, vitals: vitals || undefined, language },
+      { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 30000 },
+    )
+    return { fastPath: data.fast_path, jobId: data.job_id, assessmentId: data.assessment_id, queueFull: null }
+  } catch (error) {
+    const failure = toFailure(error, fallback)
+    if (failure.code === 'QUEUE_FULL' && failure.data?.fast_path) {
+      return { fastPath: failure.data.fast_path, jobId: null, assessmentId: failure.data.assessment_id, queueFull: failure }
+    }
+    throw failure
+  }
+}
+
+// ── jobs ────────────────────────────────────────────────────────────────────────────────
+const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'TIMED_OUT', 'CANCELLED'])
+
+export const getJob = async (jobId, language, { signal } = {}) => {
+  const { data } = await axios.get(apiUrl(`${V2}/jobs/${jobId}`), { headers: headersFor(language), timeout: 15000, signal })
+  return data
+}
+
+// Reads a text/event-stream response and calls onEvent(name, data) for each event.
+const readEvents = async (response, onEvent) => {
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+    let boundary
+    while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+      const block = buffer.slice(0, boundary)
+      buffer = buffer.slice(boundary + 2)
+      let name = 'message'
+      const data = []
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) name = line.slice(6).trim()
+        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
+      }
+      if (data.length) onEvent(name, JSON.parse(data.join('\n')))
+    }
+  }
+}
+
+const sleep = (ms, signal) =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+  })
+
+// Follows one job to its end and resolves with the final job view (status, result, localized error).
+// Progress events (`stage`, `progress`) go to onProgress so the UI can name what is happening. Server-Sent
+// Events are used when the browser allows streaming; otherwise (or if the stream breaks) the job is polled.
+export const watchJob = async (jobId, language, { onProgress, signal } = {}) => {
+  try {
+    let final = null
+    const response = await fetch(apiUrl(`${V2}/jobs/${jobId}/events`), {
+      headers: headersFor(language, { Accept: 'text/event-stream' }),
+      signal,
+    })
+    if (response.ok && response.body) {
+      await readEvents(response, (name, data) => {
+        if (name === 'progress') onProgress?.(data)
+        else if (name === 'done') final = data
+      })
+    }
+    if (final) return final
+  } catch (error) {
+    if (signal?.aborted) throw error
+    // fall through to polling
+  }
+  for (;;) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const job = await getJob(jobId, language, { signal })
+    if (TERMINAL.has(job.status)) return job
+    onProgress?.(job)
+    await sleep(1000, signal)
+  }
+}

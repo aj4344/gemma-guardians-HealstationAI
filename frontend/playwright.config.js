@@ -20,9 +20,12 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
     // Use a browser that is already installed (CI runners and the build container) instead of downloading one.
-    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH }
-      : {},
+    // The fake microphone lets the voice flow record real audio without a device or a permission prompt.
+    launchOptions: {
+      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+      ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
+    },
+    permissions: ['microphone'],
   },
   webServer: {
     command: `${process.env.PYTHON || 'python'} api.py`,

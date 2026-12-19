@@ -44,3 +44,43 @@ flowchart TD
 ```
 
 The invariants this flow must keep are listed in PRD §5 (INV-1..INV-10).
+
+## Web app
+
+`frontend/src` is organised by what the worker is doing, not by technical layer. No file is longer than
+600 lines (`npm run check:size`, enforced in CI).
+
+| Path | Role |
+|---|---|
+| `App.jsx` | Composes the hooks and screens; owns only settings and modal state |
+| `api/v2.js` | The only place that talks to the server: case, uploads, assessment, jobs (SSE with polling fallback), one error shape |
+| `features/case/` | `useCase` (lazy case, erase on end/close), `useIdleTimeout`, doctor search, "End visit & erase" |
+| `features/intake/` | `useRecorder` (voice → transcript to confirm), typed text and vital signs |
+| `features/attachments/` | `useAttachments` (sequential streaming uploads, stages, retry/remove), file cards |
+| `features/assessment/` | `useConsultation` (assess → job → result), result panel, loading overlay |
+| `features/emergency/` | `FastPathBanner`: what the safety rules found, shown before the full assessment finishes |
+| `i18n/translations.js` | en/hi/mr strings (moves to `locales/*.json` with FE-02) |
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant UI as Web app
+    participant API as /api/v2
+    W->>UI: types, records or attaches a photo
+    UI->>API: POST /cases (first time only)
+    UI->>API: POST /attachments or /transcriptions (streamed)
+    API-->>UI: job events: validating → sanitizing → extracting
+    UI-->>W: transcript to read and correct; danger signs at once
+    W->>UI: Get assessment
+    UI->>API: POST /assess
+    API-->>UI: fast_path (rules, no model, no queue)
+    UI-->>W: emergency banner immediately
+    API-->>UI: job events → result
+    W->>UI: End visit & erase
+    UI->>API: DELETE /cases/{id} (crypto-shred)
+```
+
+Patient data lives only in component state: nothing is written to `localStorage`, `sessionStorage`,
+IndexedDB, cookies or caches (an end-to-end test checks this after a full visit), and the visit is erased
+from the screen and the server on **End visit & erase**, after 15 minutes without activity, and when the
+page is closed.
