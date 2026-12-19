@@ -77,6 +77,7 @@ class Runtime:
     ATTACHMENT_JOBS = {
         ("image", "attachment"): "process_image",
         ("pdf", "attachment"): "process_pdf",
+        ("dicom", "attachment"): "process_dicom",
         ("audio", "transcription"): "transcribe",
     }
 
@@ -84,10 +85,12 @@ class Runtime:
         from healstation.jobs.assessment import assessment_spec
         from healstation.jobs.attachments import image_spec, transcription_spec
         from healstation.jobs.documents import pdf_spec
+        from healstation.jobs.imaging import dicom_spec
 
         self.queue.register("assess", assessment_spec(self))
         self.queue.register("process_image", image_spec(self))
         self.queue.register("process_pdf", pdf_spec(self))
+        self.queue.register("process_dicom", dicom_spec(self))
         self.queue.register("transcribe", transcription_spec(self))
 
     def dispatch_attachment(self, attachment) -> str | None:

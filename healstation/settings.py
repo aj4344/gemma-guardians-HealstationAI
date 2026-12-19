@@ -49,6 +49,13 @@ class Settings:
     max_dicom_uncompressed_bytes: int = config.MAX_DICOM_UNCOMPRESSED_MB * MB
     max_zip_ratio: int = config.MAX_ZIP_RATIO
     max_key_slices: int = config.MAX_KEY_SLICES
+    max_dicom_file_bytes: int = config.MAX_DICOM_FILE_MB * MB
+    max_dicom_series: int = config.MAX_DICOM_SERIES
+    max_dicom_slice_pixels: int = config.MAX_DICOM_SLICE_PIXELS
+    dicom_key_image_edge_px: int = config.DICOM_KEY_IMAGE_EDGE_PX
+    dicom_worker_cpu_seconds: int = config.DICOM_WORKER_CPU_SECONDS
+    dicom_worker_memory_mb: int = config.DICOM_WORKER_MEMORY_MB
+    enable_imaging_assist: bool = config.ENABLE_IMAGING_ASSIST
     max_attachments_per_case: int = config.MAX_ATTACHMENTS_PER_CASE
     max_recordings_per_case: int = config.MAX_RECORDINGS_PER_CASE
 

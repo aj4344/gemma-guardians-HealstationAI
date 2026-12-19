@@ -125,6 +125,18 @@ MAX_DICOM_FILES = env_int("MAX_DICOM_FILES", 1000)
 MAX_DICOM_UNCOMPRESSED_MB = env_int("MAX_DICOM_UNCOMPRESSED_MB", 1024)
 MAX_ZIP_RATIO = env_int("MAX_ZIP_RATIO", 100)
 MAX_KEY_SLICES = env_int("MAX_KEY_SLICES", 16)
+# One DICOM file (a single upload, or one entry of a ZIP), uncompressed.
+MAX_DICOM_FILE_MB = env_int("MAX_DICOM_FILE_MB", 128)
+# Series kept from a study ZIP (the largest first); the rest are counted but not processed.
+MAX_DICOM_SERIES = env_int("MAX_DICOM_SERIES", 4)
+# Decoded pixels per slice, checked from the header before decoding (a 6000 x 6000 mammogram is 36 million).
+MAX_DICOM_SLICE_PIXELS = env_int("MAX_DICOM_SLICE_PIXELS", 40_000_000)
+DICOM_KEY_IMAGE_EDGE_PX = env_int("DICOM_KEY_IMAGE_EDGE_PX", 1024)
+# The DICOM reader runs in a child process with these limits (the same idea as the PDF parser).
+DICOM_WORKER_CPU_SECONDS = env_int("DICOM_WORKER_CPU_SECONDS", 150)
+DICOM_WORKER_MEMORY_MB = env_int("DICOM_WORKER_MEMORY_MB", 2560)
+# AI observations on photos and scans: off until the validation in QA-05 has been done (decision D3).
+ENABLE_IMAGING_ASSIST = env_bool("ENABLE_IMAGING_ASSIST", False)
 MAX_ATTACHMENTS_PER_CASE = env_int("MAX_ATTACHMENTS_PER_CASE", 10)
 MAX_RECORDINGS_PER_CASE = env_int("MAX_RECORDINGS_PER_CASE", 20)
 

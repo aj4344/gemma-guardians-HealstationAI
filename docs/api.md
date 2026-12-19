@@ -51,9 +51,24 @@ Create body (all optional): `{"language": "en|hi|mr", "age": 0-130, "sex": "fema
 ### Attachments
 
 `POST /api/v2/cases/{case_id}/attachments` — `multipart/form-data` with exactly one file part. Accepted:
-JPEG, PNG, WebP, HEIC photos and PDF reports (a DICOM file or a ZIP of a series is detected but refused with
-`415 UNSUPPORTED_TYPE` until imaging support lands). The type is detected from the bytes; the client's MIME type
-and extension must agree with it.
+JPEG, PNG, WebP, HEIC photos, PDF reports and scans (one `.dcm` file or a ZIP of a study). The type is detected
+from the bytes; the client's MIME type and extension must agree with it.
+
+A **scan** is read in a sandboxed child process (CPU, memory and file-size limits). A ZIP is never extracted to disk:
+entries are streamed from the encrypted upload and refused if the archive lists too many entries, expands past the
+size or compression-ratio limits (`ZIP_BOMB`), holds an absolute or `..` path or a symlink (`ZIP_PATH_TRAVERSAL`),
+or contains another archive (`UNSUPPORTED_TYPE`). Images are grouped by series; at most `MAX_KEY_SLICES` key images
+per series (evenly spaced, plus the most varied slices) and `MAX_DICOM_SERIES` series are kept. Everything stored is
+**de-identified first** (INV-7): the stored DICOM files are rebuilt from an allowlist of technical attributes, with
+new UIDs derived per case, no dates (acquisition time is kept only relative to the first image) and no private
+tags, and are checked against PRD Appendix C before they are written (`DICOM_DEID_FAILED` otherwise). Pictures that
+may carry text burned into the pixels (ultrasound, secondary capture, radiographs, or a header saying so) are read by
+OCR, the text is blanked and the result read again; if text may remain, or OCR is unavailable, the image is flagged
+`may_contain_identifying_text` and is kept out of exports. The status `summary` is `{type: "scan", series: [{index,
+modality, body_part, images_in_series, key_images}], files_read, skipped_non_image, skipped_unreadable,
+series_not_shown, images_cleaned, images_flagged}`. The original upload is deleted when processing ends. Processing
+can end `REJECTED` with `ZIP_BOMB`, `ZIP_PATH_TRAVERSAL`, `DICOM_UNSUPPORTED_SOP` (a report or other non-image),
+`DICOM_UNSUPPORTED_SYNTAX` (an unsupported compression), `IMAGE_TOO_LARGE`, `CORRUPT_FILE` or `DICOM_DEID_FAILED`.
 
 A PDF is parsed in a sandboxed child process and each page is read from its text layer, or by OCR when it is a
 scan. Its status `summary` is `{type: "report", pages, text_pages, ocr_pages, ocr_confidence,

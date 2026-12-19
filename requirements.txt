@@ -31,6 +31,10 @@ requests>=2.32.4           # >=2.32.4 fixes CVE-2024-47081 (.netrc credential le
 faster-whisper>=1.1
 av>=14                      # PyAV: decodes recordings to 16 kHz PCM in memory (ships its own FFmpeg)
 numpy>=1.26
+pydicom>=3.0.2              # DICOM parsing; runs only inside the sandboxed worker (IMGX-02)
+pylibjpeg>=2.0              # decoders for compressed DICOM transfer syntaxes (SPIKE-04)
+pylibjpeg-openjpeg>=2.3
+pylibjpeg-libjpeg>=2.3
 pypdf>=7.0                  # PDF text layer; runs only inside the sandboxed worker (PDF-01)
 pypdfium2>=4.30             # renders scanned pages for OCR; runs only inside the sandboxed worker
 pyyaml>=6.0                 # versioned clinical tables (critical lab values)

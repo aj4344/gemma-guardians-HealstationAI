@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from tests import dicom_helpers as dicom
 from tests.helpers import audio_bytes, jpeg_bytes, minimal_pdf, png_bytes
 
 
@@ -187,6 +188,23 @@ def wav_header_lies_about_size() -> bytes:
     )
 
 
+def dicom_zip_many_entries() -> bytes:
+    """A small, valid archive whose end record claims far more entries than any study has."""
+    data = bytearray(dicom.zip_of({"a.dcm": dicom.ct_slice(0, 1)}))
+    at = data.rfind(b"PK\x05\x06")
+    struct.pack_into("<HH", data, at + 8, 60000, 60000)
+    return bytes(data)
+
+
+def dicom_huge_geometry() -> bytes:
+    """A scan whose header says 30 000 x 30 000 pixels while carrying a few kilobytes of them."""
+    from pydicom import dcmread
+
+    ds = dcmread(io.BytesIO(dicom.ct_slice(0, 1)))
+    ds.Rows = ds.Columns = 30000
+    return dicom.write(ds)
+
+
 def corpus() -> list[Sample]:
     rng = np.random.default_rng(7)
     noise = bytes(rng.integers(0, 256, 100_000, dtype=np.uint8))
@@ -209,13 +227,6 @@ def corpus() -> list[Sample]:
         Sample("jpeg labelled pdf", jpeg_bytes(), "report.pdf", "application/pdf", gate=(415, "TYPE_MISMATCH")),
         Sample("jpeg with a .pdf name", jpeg_bytes(), "report.pdf", "image/jpeg", gate=(415, "TYPE_MISMATCH")),
         Sample("jpeg+pdf polyglot", jpeg_pdf_polyglot(), "photo.jpg", "image/jpeg", gate=(415, "POLYGLOT_FILE")),
-        Sample(
-            "zip (no processor yet)",
-            b"PK\x03\x04" + b"\x00" * 100,
-            "series.zip",
-            "application/zip",
-            gate=(415, "UNSUPPORTED_TYPE"),
-        ),
         Sample(
             "svg with script",
             b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>",
@@ -261,6 +272,67 @@ def corpus() -> list[Sample]:
             "image/webp",
             job=("IMAGE_TOO_LARGE", "CORRUPT_FILE"),
             note="newer Pillow reads the declared size, older Pillow fails on the missing image data: both reject it",
+        ),
+        # ── scans (DICOM) ────────────────────────────────────────────────────────────
+        Sample(
+            "zip that is not a zip", b"PK\x03\x04" + b"\x00" * 100, "series.zip", "application/zip", job="CORRUPT_FILE"
+        ),
+        Sample(
+            "dicom zip bomb (200 MB of zeros)",
+            dicom.zip_of({"a.dcm": b"\x00" * (200 << 20)}),
+            "series.zip",
+            "application/zip",
+            job="ZIP_BOMB",
+        ),
+        Sample(
+            "dicom zip claiming 60 000 entries",
+            dicom_zip_many_entries(),
+            "series.zip",
+            "application/zip",
+            job="ZIP_BOMB",
+        ),
+        Sample(
+            "dicom zip with a path that climbs out",
+            dicom.zip_of({"../../etc/cron.d/x.dcm": dicom.ct_slice(0, 1)}),
+            "series.zip",
+            "application/zip",
+            job="ZIP_PATH_TRAVERSAL",
+        ),
+        Sample(
+            "dicom zip holding another zip",
+            dicom.zip_of({"a.dcm": dicom.ct_slice(0, 1), "inner.zip": dicom.zip_of({"b.dcm": dicom.ct_slice(1, 2)})}),
+            "series.zip",
+            "application/zip",
+            job="UNSUPPORTED_TYPE",
+        ),
+        Sample(
+            "dicom zip with only a structured report",
+            dicom.zip_of({"report.dcm": dicom.structured_report()}),
+            "series.zip",
+            "application/zip",
+            job="DICOM_UNSUPPORTED_SOP",
+        ),
+        Sample(
+            "dicom header claiming 900 MP",
+            dicom_huge_geometry(),
+            "scan.dcm",
+            "application/dicom",
+            job="IMAGE_TOO_LARGE",
+        ),
+        Sample(
+            "dicom with its pixel data cut off",
+            dicom.ct_slice(0, 1)[:-3000],
+            "scan.dcm",
+            "application/dicom",
+            job=("CORRUPT_FILE", "DICOM_UNSUPPORTED_SYNTAX"),
+        ),
+        Sample(
+            "dicom with identifying text burned in",
+            dicom.xray(text="SENTINELNAME 4711", burned_in="YES"),
+            "scan.dcm",
+            "application/dicom",
+            job="READY",
+            note="accepted; the text is blanked, or the image is flagged and kept out of exports",
         ),
         Sample("pdf with a text layer", minimal_pdf(), "lab.pdf", "application/pdf", job="READY"),
         Sample(

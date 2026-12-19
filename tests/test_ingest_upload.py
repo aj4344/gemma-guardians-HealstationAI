@@ -244,7 +244,9 @@ def test_300mb_upload_streams_with_bounded_memory(runtime):
     [(zip_bytes({"a.dcm": b"x"}), "series.zip", "application/zip")],
 )
 def test_kinds_without_a_processor_are_refused_instead_of_left_waiting(client, runtime, data, filename, content_type):
-    """DICOM (Phase 3) must not be accepted just to sit in quarantine."""
+    """A kind nothing processes must not be accepted just to sit in quarantine (scans have a processor since Phase 3,
+    so this removes it to keep the rule itself under test)."""
+    runtime.attachments.processors.discard(("dicom", "attachment"))
     response = upload(client, new_case(client), data, filename=filename, content_type=content_type)
     assert response.status_code == 415 and response.json()["error"]["code"] == "UNSUPPORTED_TYPE"
     assert _all_files(runtime) == [] and _attachment_rows(runtime) == []

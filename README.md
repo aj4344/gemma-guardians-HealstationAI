@@ -150,9 +150,14 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   With the default `LOCAL_GEMMA_NUM_CTX=1024` no report text fits next to the instructions: raise it (4096 is a
   reasonable start) after measuring on your hardware.
 
+- **CT and X-ray scans** (one `.dcm` file or a ZIP of a study) are read in a sandbox, **de-identified before
+  anything else touches them** (names, IDs, dates, institution, private tags; text burned into the picture is
+  blanked or the image is flagged), reduced to a few key images per series and stored encrypted. The original
+  upload is deleted. See `docs/api.md` for limits and reason codes.
+
 **Not yet available** (see the [PRD](docs/PRD.md)): photos are re-encoded without metadata and attached to
-the visit, but **the AI does not look at them yet**; DICOM scans are refused with a clear message until their
-processing is built (PRD phase 3).
+the visit, and scans are de-identified and kept, but **the AI does not look at either** (`ENABLE_IMAGING_ASSIST`
+stays off until the validation in PRD QA-05 has been done).
 
 ## API
 
@@ -185,7 +190,7 @@ gemma-guardians-HealstationAI/
 ├── config.py               # every setting (env / .env)
 ├── healstation/            # the backend package
 │   ├── api/                #   FastAPI app factory, middleware, v1 (deprecated) and v2 routes
-│   ├── ingest/             #   streaming uploads, file-type detection, audio and image processing
+│   ├── ingest/             #   streaming uploads, file-type detection, audio, image, PDF and DICOM processing
 │   ├── jobs/               #   persistent job queue with per-resource worker pools
 │   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper
 │   ├── security/           #   log redaction

@@ -62,30 +62,23 @@ def _feed(process: subprocess.Popen, source: BinaryIO) -> None:
             pass
 
 
-def run_worker(
+def run_child(
+    worker: Path,
     mode: str,
+    args: dict,
     source: BinaryIO,
     *,
-    max_bytes: int,
-    cpu_seconds: int,
-    memory_mb: int,
     timeout: float,
-    extra: dict | None = None,
-    max_reply: int = MAX_TEXT_REPLY,
+    max_reply: int,
+    reject: type[Exception],
+    fail_code: str,
 ) -> WorkerReply:
-    """Send ``source`` to the worker and return its reply, or raise PdfRejected."""
-    args = {
-        "max_bytes": max_bytes,
-        "cpu_seconds": cpu_seconds,
-        "memory_mb": memory_mb,
-        "max_stream_mb": 64,
-        "max_chars_per_page": 200_000,
-        **(extra or {}),
-    }
+    """Run ``worker`` (a self-contained script) as a limited child: ``source`` goes in on stdin, one JSON header
+    line (plus optional bytes) comes back. ``reject(code)`` is raised for anything but a clean answer."""
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONIOENCODING": "utf-8"}
-    with tempfile.TemporaryDirectory(prefix="hs-pdf-") as empty:
-        process = subprocess.Popen(  # noqa: S603 - our own interpreter and worker file; the PDF goes in on stdin
-            [sys.executable, "-I", str(WORKER), mode, json.dumps(args)],
+    with tempfile.TemporaryDirectory(prefix="hs-child-") as empty:
+        process = subprocess.Popen(  # noqa: S603 - our own interpreter and worker file; the file goes in on stdin
+            [sys.executable, "-I", str(worker), mode, json.dumps(args)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -115,7 +108,7 @@ def run_worker(
         except subprocess.TimeoutExpired:
             _kill(process)
             process.wait()
-            raise PdfRejected("PDF_UNREADABLE") from None
+            raise reject(fail_code) from None
         finally:
             _kill(process)  # nothing the worker started may outlive it
             reader.join(timeout=5)
@@ -123,12 +116,37 @@ def run_worker(
             process.stdout.close()
 
     if overflow or process.returncode != 0 or not reply:
-        raise PdfRejected("PDF_UNREADABLE")
+        raise reject(fail_code)
     header_line, _, payload = bytes(reply).partition(b"\n")
     try:
         header = json.loads(header_line)
     except ValueError:
-        raise PdfRejected("PDF_UNREADABLE") from None
+        raise reject(fail_code) from None
     if not header.get("ok"):
-        raise PdfRejected(header.get("code") or "PDF_UNREADABLE")
+        raise reject(header.get("code") or fail_code)
     return WorkerReply(header, payload)
+
+
+def run_worker(
+    mode: str,
+    source: BinaryIO,
+    *,
+    max_bytes: int,
+    cpu_seconds: int,
+    memory_mb: int,
+    timeout: float,
+    extra: dict | None = None,
+    max_reply: int = MAX_TEXT_REPLY,
+) -> WorkerReply:
+    """Send ``source`` to the PDF worker and return its reply, or raise PdfRejected."""
+    args = {
+        "max_bytes": max_bytes,
+        "cpu_seconds": cpu_seconds,
+        "memory_mb": memory_mb,
+        "max_stream_mb": 64,
+        "max_chars_per_page": 200_000,
+        **(extra or {}),
+    }
+    return run_child(
+        WORKER, mode, args, source, timeout=timeout, max_reply=max_reply, reject=PdfRejected, fail_code="PDF_UNREADABLE"
+    )
