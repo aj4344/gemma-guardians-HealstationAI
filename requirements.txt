@@ -11,6 +11,9 @@ python-multipart>=0.0.18   # >=0.0.18 fixes CVE-2024-53981 (multipart DoS)
 python-dotenv>=1.0
 pydantic>=2.7,<3
 
+# ── Live job progress (RES-06) ────────────────────────────
+sse-starlette>=2.1
+
 # ── Encrypted case store (ADR-001) ────────────────────────
 sqlalchemy>=2.0.30,<3
 alembic>=1.13

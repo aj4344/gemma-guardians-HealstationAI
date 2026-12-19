@@ -65,7 +65,10 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title="HealStation AI — Emergency Triage API",
-        description="Offline clinical triage powered by Gemma 4 (gemma4:e2b) via Ollama.",
+        description=(
+            "Offline clinical triage powered by Gemma 4 (gemma4:e2b) via Ollama. "
+            "Use **/api/v2**; the original **/api** endpoints are deprecated and will be removed in 1.1."
+        ),
         version=__version__,
         lifespan=lifespan,
     )

@@ -6,7 +6,7 @@ import tempfile
 from typing import Any
 
 import requests
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -43,7 +43,16 @@ from healstation.triage.localization import (
 from healstation.triage.model_client import LOCAL_GEMMA_CHAT_URL
 
 logger = logging.getLogger("healstation")
-router = APIRouter()
+
+
+def _announce_deprecation(response: Response) -> None:
+    """Every v1 response says it is deprecated and where the replacement lives."""
+    response.headers["Deprecation"] = "true"
+    response.headers["Link"] = '</api/v2/cases>; rel="successor-version"'
+
+
+# v1 keeps working until the web app has moved to /api/v2, and is removed in 1.1 (PRD API-01).
+router = APIRouter(deprecated=True, tags=["v1 (deprecated)"], dependencies=[Depends(_announce_deprecation)])
 
 
 # Models for request/response

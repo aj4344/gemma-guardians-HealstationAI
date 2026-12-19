@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter
 
-from healstation.api.v2 import assess, attachments, cases, jobs, transcriptions
+from healstation.api.v2 import assess, attachments, cases, health, jobs, transcriptions
 
 router = APIRouter()
+router.include_router(health.router)
 router.include_router(cases.router)
 router.include_router(attachments.router)
 router.include_router(assess.router)

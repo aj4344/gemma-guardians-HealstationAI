@@ -114,12 +114,48 @@ When no rule fires, `fast_path.urgency` is `null` with `status: "no_emergency_ru
 
 `GET /api/v2/cases/{case_id}/assessments` lists a case's assessments with their fast-path and full results.
 
+### Live progress (Server-Sent Events)
+
+`GET /api/v2/jobs/{job_id}/events` streams one job's progress as `text/event-stream`:
+
+```
+event: progress
+data: {"job_id": "…", "status": "RUNNING", "stage": "assessing", "progress": 0.3}
+
+event: done
+data: { …same body as GET /api/v2/jobs/{job_id}, including result or error… }
+```
+
+A `progress` event is sent at once and again whenever status, stage or progress changes; a single `done` ends the
+stream (so does `timeout` after 15 minutes). Stage names are `rules`, `assessing`, `speaking` for an assessment and
+`validating`, `sanitizing`, `extracting` for an upload — show them to the worker instead of a bare spinner. Where
+SSE is not usable, poll `GET /api/v2/jobs/{job_id}` every second or two.
+
 ### Jobs
 
 `GET /api/v2/jobs/{job_id}` → `{status: QUEUED|RUNNING|SUCCEEDED|FAILED|TIMED_OUT|CANCELLED, stage,
 progress, error?, result?}`. A job that runs out of time ends `TIMED_OUT`; its `result` is the partial
 (rules-based) result with `"partial": true`. Jobs interrupted by a restart are retried once, then fail
 with `JOB_INTERRUPTED`.
+
+## Health
+
+| Path | Meaning |
+|---|---|
+| `GET /api/v2/health/live` | The process is up (`200 {"status": "ok"}`). For container supervisors; touches nothing else. |
+| `GET /api/v2/health/ready` | `ok`, `degraded` (still triages) or `unavailable` (`503`), with a check per part. |
+
+`ready` reports `database`, `queue` (`ok`/`busy`, depth and limit), `model` (`ready`, `offline`, `model_missing`,
+`disabled`), `speech_to_text` (`loaded`/`not_loaded`/`disabled`) and `storage` (`ok`/`full`, remaining MB). It is
+`degraded` when the AI model is offline or missing, the queue is at least 80 % full, or storage is full — the
+emergency safety rules keep answering in every one of those cases, and the response says so
+(`"emergency_rules": "available"`, `"ai_model": "offline"`). Nothing in either response is patient data.
+
+## Versions
+
+`/api/v2` is the API to build on. The original `/api/...` endpoints (below) still work, are marked `deprecated`
+in `/openapi.json`, answer with `Deprecation: true` and a `Link: </api/v2/cases>; rel="successor-version"` header,
+and will be removed in release 1.1 once the web app has moved to v2.
 
 ## Version 1 (deprecated)
 
