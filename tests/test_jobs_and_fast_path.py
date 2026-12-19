@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 import api
 from healstation.jobs import queue as queue_module
-from healstation.jobs.queue import FAILED, JobError, JobQueue, JobSpec, QueueFull
+from healstation.jobs.queue import FAILED, JobCancelled, JobError, JobQueue, JobSpec, QueueFull
 from healstation.speech import response_audio
 from healstation.store.models import Job
 from healstation.triage import fast_path, model_client
@@ -269,4 +269,108 @@ def test_the_first_outcome_wins_a_late_success_after_a_timeout_is_ignored(runtim
         assert queue.depth() == 0
     finally:
         release.set()
+        queue.stop()
+
+
+def _wait_until(predicate, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_ending_a_visit_frees_the_slots_of_its_queued_and_running_jobs(runtime, caplog):
+    """The leak the load test found: erase deleted the job rows, so their slots were never freed and
+    the queue filled up for good."""
+    case, other = runtime.cases.create(), runtime.cases.create()
+    gate, started = threading.Event(), threading.Event()
+
+    def handler(ctx):
+        started.set()
+        gate.wait(10)
+        ctx.check()  # a running job of an erased case is told to stop
+        return {"ok": True}
+
+    queue = JobQueue(runtime.cases, {"llm": 1}, max_depth=5)
+    queue.register("probe", JobSpec(resource="llm", handler=handler, timeout_s=lambda p: 20))
+    runtime.cases.before_erase.append(queue.cancel_case)
+    queue.start()
+    try:
+        queue.submit("probe", case.id, {})  # running (and blocked)
+        assert started.wait(5)
+        for _ in range(3):
+            queue.submit("probe", case.id, {})  # queued behind it
+        survivor = queue.submit("probe", other.id, {})
+        assert queue.depth() == 5
+
+        runtime.cases.erase(case.id)
+        gate.set()
+        assert _wait_until(lambda: queue.depth() == 0), f"depth stuck at {queue.depth()}"
+        assert queue.wait(survivor).status == "SUCCEEDED"
+        # The queue is genuinely usable again, not just reporting zero.
+        for _ in range(5):
+            queue.submit("probe", other.id, {})
+    finally:
+        gate.set()
+        queue.stop()
+    assert "Job failed" not in caplog.text
+
+
+def test_a_job_whose_case_vanishes_mid_run_is_cancelled_quietly_not_failed(runtime, caplog):
+    case = runtime.cases.create()
+    gate, started = threading.Event(), threading.Event()
+
+    def handler(ctx):
+        started.set()
+        gate.wait(10)
+        raise RuntimeError("row vanished underneath me")  # what a handler sees when its case is gone
+
+    queue = JobQueue(runtime.cases, {"llm": 1}, max_depth=5)
+    queue.register("probe", JobSpec(resource="llm", handler=handler, timeout_s=lambda p: 20))
+    queue.start()
+    try:
+        queue.submit("probe", case.id, {})
+        assert started.wait(5)
+        runtime.cases.erase(case.id)
+        gate.set()
+        assert _wait_until(lambda: queue.depth() == 0)
+    finally:
+        gate.set()
+        queue.stop()
+    assert "Job failed" not in caplog.text and "StaleDataError" not in caplog.text
+
+
+def test_depth_always_returns_to_zero_whatever_happens_to_the_jobs(runtime):
+    """Random mixes of finished, failed, timed-out and erased jobs never leave a slot behind."""
+    import random
+
+    rng = random.Random(11)
+    outcomes = {"ok": lambda ctx: {"ok": 1}, "fail": None, "slow": None}
+
+    def handler(ctx):
+        kind = ctx.payload["kind"]
+        if kind == "fail":
+            raise JobError("CORRUPT_FILE")
+        if kind == "slow":
+            while not ctx.cancelled:
+                time.sleep(0.01)
+            raise JobCancelled()
+        return {"ok": 1}
+
+    queue = JobQueue(runtime.cases, {"llm": 2}, max_depth=1000)
+    queue.register("probe", JobSpec(resource="llm", handler=handler, timeout_s=lambda p: 0.4))
+    runtime.cases.before_erase.append(queue.cancel_case)
+    queue.start()
+    try:
+        cases = [runtime.cases.create() for _ in range(8)]
+        for _ in range(120):
+            case = rng.choice(cases)
+            queue.submit("probe", case.id, {"kind": rng.choice(list(outcomes))})
+            if rng.random() < 0.08:
+                runtime.cases.erase(case.id)
+                cases[cases.index(case)] = runtime.cases.create()
+        assert _wait_until(lambda: queue.depth() == 0, timeout=20), f"depth stuck at {queue.depth()}"
+    finally:
         queue.stop()

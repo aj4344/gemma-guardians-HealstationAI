@@ -11,7 +11,17 @@ from sqlalchemy import select
 import api
 from healstation.ingest.filetypes import TypeRejected, check_tail, detect
 from healstation.store.models import Attachment
-from tests.helpers import BOUNDARY, jpeg_bytes, minimal_pdf, multipart_parts, new_case, png_bytes, run_asgi, upload
+from tests.helpers import (
+    BOUNDARY,
+    jpeg_bytes,
+    minimal_pdf,
+    multipart_parts,
+    new_case,
+    png_bytes,
+    run_asgi,
+    upload,
+    zip_bytes,
+)
 
 MB = 1024 * 1024
 
@@ -199,6 +209,8 @@ def test_300mb_upload_streams_with_bounded_memory(runtime):
     """ING-01: a 300 MB series upload keeps memory growth far below 50 MB."""
     from fastapi.testclient import TestClient
 
+    # This test is about the receive path. DICOM has no processor until Phase 3, so declare it accepted here.
+    runtime.attachments.processors.add(("dicom", "attachment"))
     case_id = new_case(TestClient(api.app))
     head, tail = multipart_parts("series.zip", "application/zip")
     block = bytes(range(256)) * 4096  # 1 MiB, reused: the test itself allocates nothing per chunk
@@ -225,6 +237,17 @@ def test_300mb_upload_streams_with_bounded_memory(runtime):
     assert peak < 16 * MB, f"Python allocations peaked at {peak / MB:.1f} MB"
     assert rss_growth_mb < 50, f"RSS grew {rss_growth_mb:.1f} MB"
     assert runtime.blobs.usage_bytes() > 300 * MB
+
+
+@pytest.mark.parametrize(
+    "data, filename, content_type",
+    [(minimal_pdf(), "report.pdf", "application/pdf"), (zip_bytes({"a.dcm": b"x"}), "series.zip", "application/zip")],
+)
+def test_kinds_without_a_processor_are_refused_instead_of_left_waiting(client, runtime, data, filename, content_type):
+    """PDF (Phase 2) and DICOM (Phase 3) must not be accepted just to sit in quarantine."""
+    response = upload(client, new_case(client), data, filename=filename, content_type=content_type)
+    assert response.status_code == 415 and response.json()["error"]["code"] == "UNSUPPORTED_TYPE"
+    assert _all_files(runtime) == [] and _attachment_rows(runtime) == []
 
 
 def test_detect_and_tail_checks():

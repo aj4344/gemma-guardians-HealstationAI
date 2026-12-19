@@ -44,15 +44,21 @@ def readiness(runtime: Runtime) -> tuple[str, dict]:
     busy = limit == 0 or depth / limit >= BUSY_FRACTION
     checks["queue"] = {"state": "busy" if busy else "ok", "depth": depth, "limit": limit}
 
-    model = model_health.check()
+    try:
+        model = model_health.check()
+    except Exception:
+        model = {"state": "offline", "model": "unknown"}
     checks["model"] = model
     model_ok = model["state"] in ("ready", "disabled")
 
     if not ENABLE_LOCAL_STT:
         checks["speech_to_text"] = {"state": "disabled"}
     else:
-        loaded = stt._get_local_stt_model.cache_info().currsize > 0
-        checks["speech_to_text"] = {"state": "loaded" if loaded else "not_loaded"}
+        try:
+            loaded = stt._get_local_stt_model.cache_info().currsize > 0
+            checks["speech_to_text"] = {"state": "loaded" if loaded else "not_loaded"}
+        except Exception:  # a probe must answer even when one check cannot
+            checks["speech_to_text"] = {"state": "unknown"}
 
     try:
         remaining = runtime.storage.remaining_bytes()
@@ -62,7 +68,7 @@ def readiness(runtime: Runtime) -> tuple[str, dict]:
             "remaining_mb": max(0, remaining // MB),
             "disk_free_mb": free // MB,
         }
-    except OSError:
+    except Exception:
         checks["storage"] = {"state": "unavailable"}
 
     if status != "unavailable" and (busy or not model_ok or checks["storage"]["state"] != "ok"):

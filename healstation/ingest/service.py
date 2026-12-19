@@ -39,8 +39,8 @@ REJECTED = "REJECTED"
 STAGES = (RECEIVING, QUARANTINED, VALIDATING, SANITIZING, EXTRACTING, READY, REJECTED)
 ACTIVE_STAGES = {RECEIVING, QUARANTINED, VALIDATING, SANITIZING, EXTRACTING}
 
-ATTACHMENT_KINDS = {"image", "pdf", "dicom"}
-TRANSCRIPTION_KINDS = {"audio"}
+# Kinds a processor exists for are set by the runtime (it knows which jobs are registered), so
+# an upload is never accepted only to sit in quarantine with nothing to process it.
 
 
 @dataclass
@@ -154,6 +154,8 @@ class AttachmentService:
         self.cases = cases
         self.settings = settings
         self.storage = storage
+        # (kind, purpose) pairs that have a processing job; set by the runtime.
+        self.processors: set[tuple[str, str]] = set()
         # Called with the attachment row once an upload is quarantined (starts processing).
         self.on_quarantined: Callable[[Attachment], Any] | None = None
 
@@ -183,7 +185,7 @@ class AttachmentService:
 
     def sink(self, case_id: str, purpose: str, declared_length: int | None) -> QuarantineSink:
         self.check_capacity(case_id, purpose)
-        allowed = TRANSCRIPTION_KINDS if purpose == "transcription" else ATTACHMENT_KINDS
+        allowed = {kind for kind, accepted_purpose in self.processors if accepted_purpose == purpose}
         return QuarantineSink(self, case_id, purpose, allowed, declared_length)
 
     def complete(self, sink: QuarantineSink, options: dict | None = None) -> UploadOutcome:

@@ -65,8 +65,10 @@ class Runtime:
         self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)
         self._stop_event = threading.Event()
         self._maintenance: threading.Thread | None = None
+        self.cases.before_erase.append(self.queue.cancel_case)
         self._register_jobs()
         self.attachments.on_quarantined = self.dispatch_attachment
+        self.attachments.processors = set(self.ATTACHMENT_JOBS)
         self._started = False
 
     # (attachment kind, purpose) → job type that processes it

@@ -48,6 +48,7 @@ class _Receiver:
         self.sink = sink
         self.fields: dict[str, str] = {}
         self.files_seen = 0
+        self.file_completed = False
         self.file_bytes = 0
         self._header_field = bytearray()
         self._header_value = bytearray()
@@ -122,6 +123,7 @@ class _Receiver:
             if not self._begun:
                 self._start_file()
             self.sink.finish()
+            self.file_completed = True
         else:
             self.fields[self._part_name] = bytes(self._field_value).decode("utf-8", "replace")
 
@@ -155,6 +157,10 @@ async def receive_single_file(request: Request, sink: UploadSink) -> dict[str, s
         await anyio.to_thread.run_sync(parser.finalize)
         if receiver.files_seen == 0:
             raise ApiError("NO_FILE")
+        if not receiver.file_completed:
+            # The body ended inside the file part: a dropped connection or a buggy client.
+            # Whatever arrived is not the file; it must never be treated as one.
+            raise ApiError("BAD_REQUEST")
         finished = True
     except ClientDisconnect:
         raise ApiError("BAD_REQUEST") from None

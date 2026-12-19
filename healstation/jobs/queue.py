@@ -21,12 +21,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from healstation.security.context import reset_request_id, sensitive_scope, set_request_id
 from healstation.store.cases import CaseStore, new_id
 from healstation.store.keys import CaseKeyMissing, FieldSealer
-from healstation.store.models import Job, utcnow
+from healstation.store.models import Case, Job, utcnow
 
 logger = logging.getLogger("healstation.jobs")
 
@@ -114,7 +114,9 @@ class JobQueue:
         self._running: dict[str, tuple[JobContext, JobSpec]] = {}
         self._finalizing: set[str] = set()
         self._lock = threading.Lock()
-        self._depth = 0
+        # Ids of unfinished jobs. Its size is the queue depth; releasing is idempotent, so no exit path
+        # (a finish, a cancel, a job whose case was erased) can leak or double-free a slot.
+        self._counted: set[str] = set()
         self._durations: dict[str, deque[float]] = {}
         self._stop = threading.Event()
         self._watchdog: threading.Thread | None = None
@@ -136,7 +138,7 @@ class JobQueue:
             )
         queued = self._recover()
         with self._lock:
-            self._depth = self._count_unfinished()
+            self._counted = self._unfinished_ids()
         for job_id, resource in queued:
             self._dispatch(job_id, resource)
         self._watchdog = threading.Thread(target=self._watch, name="hs-job-watchdog", daemon=True)
@@ -169,14 +171,18 @@ class JobQueue:
             queued = session.scalars(select(Job).where(Job.status == QUEUED).order_by(Job.created_at)).all()
             return [(job.id, job.resource) for job in queued]
 
-    def _count_unfinished(self) -> int:
+    def _unfinished_ids(self) -> set[str]:
         with self.db.session() as session:
-            return session.scalar(select(func.count()).select_from(Job).where(Job.status.in_((QUEUED, RUNNING))))
+            return set(session.scalars(select(Job.id).where(Job.status.in_((QUEUED, RUNNING)))).all())
+
+    def _release(self, job_id: str) -> None:
+        with self._lock:
+            self._counted.discard(job_id)
 
     # ── submitting ───────────────────────────────────────────────────────────
     def depth(self) -> int:
         with self._lock:
-            return self._depth
+            return len(self._counted)
 
     def retry_after(self, resource: str) -> int:
         recent = self._durations.get(resource)
@@ -187,13 +193,13 @@ class JobQueue:
 
     def submit(self, job_type: str, case_id: str | None, payload: dict, ref_id: str | None = None) -> str:
         spec = self.specs[job_type]
+        job_id = new_id()
         with self._lock:
-            full = self._depth >= self.max_depth
+            full = len(self._counted) >= self.max_depth
             if not full:
-                self._depth += 1
+                self._counted.add(job_id)
         if full:
             raise QueueFull(self.retry_after(spec.resource))
-        job_id = new_id()
         try:
             sealer = self._sealer(case_id)
             with self.db.session() as session:
@@ -212,8 +218,7 @@ class JobQueue:
                     )
                 )
         except Exception:
-            with self._lock:
-                self._depth -= 1
+            self._release(job_id)
             raise
         self._dispatch(job_id, spec.resource)
         return job_id
@@ -230,10 +235,31 @@ class JobQueue:
 
     # ── running ──────────────────────────────────────────────────────────────
     def _run(self, job_id: str) -> None:
+        try:
+            self._run_job(job_id)
+        finally:
+            self._release(job_id)  # whatever happened above, this job no longer holds a slot
+
+    def _case_gone(self, case_id: str | None) -> bool:
+        """The visit was ended (the case erased) while the job was waiting or running."""
+        if case_id is None:
+            return True
+        with self.db.session() as session:
+            case = session.get(Case, case_id)
+            return case is None or case.status != "open"
+
+    def cancel_case(self, case_id: str) -> None:
+        """Tell running jobs of a case that is being erased to stop at their next step."""
+        with self._lock:
+            running = [ctx for ctx, _spec in self._running.values() if ctx.case_id == case_id]
+        for ctx in running:
+            ctx.cancel_event.set()
+
+    def _run_job(self, job_id: str) -> None:
         with self.db.session() as session:
             job = session.get(Job, job_id)
             if job is None or job.status != QUEUED:
-                return
+                return  # erased with its case, or already ended
             spec = self.specs.get(job.type)
             if spec is None:
                 return
@@ -264,8 +290,11 @@ class JobQueue:
         except CaseKeyMissing:
             self._finish(job_id, CANCELLED, error_code="NOT_FOUND")
         except Exception as error:
-            logger.error("Job failed", extra={"hs": {"job_type": job.type, "error_type": type(error).__name__}})
-            self._finish(job_id, FAILED, error_code="JOB_FAILED")
+            if self._case_gone(case_id):
+                self._finish(job_id, CANCELLED, error_code="NOT_FOUND")  # a normal outcome, not a failure
+            else:
+                logger.error("Job failed", extra={"hs": {"job_type": job.type, "error_type": type(error).__name__}})
+                self._finish(job_id, FAILED, error_code="JOB_FAILED")
         finally:
             reset_request_id(tag_token)
             with self._lock:
@@ -300,9 +329,8 @@ class JobQueue:
                 if status == SUCCEEDED:
                     row.progress = 1.0
                     row.stage = "done"
-            with self._lock:
-                self._depth = max(0, self._depth - 1)
         finally:
+            self._release(job_id)
             with self._lock:
                 self._finalizing.discard(job_id)
         logger.info("Job finished", extra={"hs": {"job_type": job.type, "status": status, "reason_code": error_code}})

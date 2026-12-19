@@ -71,6 +71,8 @@ class CaseStore:
         self.blobs = blobs
         self.settings = settings
         self.clock = clock
+        # Called with the case id before it is erased (the job queue stops that case's running jobs).
+        self.before_erase: list[Callable[[str], None]] = []
 
     def create(
         self,
@@ -141,6 +143,8 @@ class CaseStore:
         The key goes first and is committed before anything else, so a crash
         part-way leaves only unreadable ciphertext for the sweeper to remove.
         """
+        for hook in self.before_erase:
+            hook(case_id)
         with self.db.session() as session:
             case = session.get(Case, case_id)
             if case is None or case.status == "erased":

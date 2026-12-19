@@ -28,7 +28,7 @@ def _query() -> dict:
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=TIMEOUT_SECONDS)
         response.raise_for_status()
         names = {str(entry.get("name", "")) for entry in response.json().get("models", [])}
-    except (requests.RequestException, ValueError):
+    except (requests.RequestException, ValueError, AttributeError, TypeError):
         return {"state": "offline", "model": LOCAL_GEMMA_MODEL}
     available = LOCAL_GEMMA_MODEL in names or f"{LOCAL_GEMMA_MODEL}:latest" in names
     return {"state": "ready" if available else "model_missing", "model": LOCAL_GEMMA_MODEL}

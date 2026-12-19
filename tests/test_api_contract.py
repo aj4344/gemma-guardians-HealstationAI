@@ -196,6 +196,30 @@ def test_ready_is_unavailable_when_the_database_is_gone(client, runtime, monkeyp
     assert "disk error" not in response.text
 
 
+def test_ready_always_answers_even_when_a_check_misbehaves(client, monkeypatch):
+    """A probe that 500s because one sub-check broke is worse than useless."""
+    monkeypatch.setattr(stt, "_get_local_stt_model", lambda: None)  # no cache_info(): used to raise
+    monkeypatch.setattr(model_health, "check", lambda **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    response = client.get("/api/v2/health/ready")
+    body = response.json()
+    assert response.status_code == 200
+    assert body["checks"]["speech_to_text"]["state"] == "unknown" and body["ai_model"] == "offline"
+    assert body["status"] == "degraded" and "boom" not in response.text
+
+
+def test_odd_answers_from_ollama_count_as_offline_not_as_errors(client, monkeypatch):
+    class _Odd:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return ["not", "a", "dict"]
+
+    model_health.reset()
+    monkeypatch.setattr(model_health.requests, "get", lambda url, timeout: _Odd())
+    assert client.get("/api/v2/health/ready").json()["checks"]["model"]["state"] == "offline"
+
+
 def test_model_check_is_cached_and_never_loads_the_model(client, monkeypatch):
     calls = []
 

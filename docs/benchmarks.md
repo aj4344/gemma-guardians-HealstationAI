@@ -21,6 +21,26 @@ setting or changing any performance budget, and add a row here.
 
 Raw output: [`spikes/spike01_baseline_results.json`](spikes/spike01_baseline_results.json).
 
+## Phase 1 load test (2026-12-19, build container)
+
+`scripts/load_test.py` against a real, separate `python api.py` process: 20 virtual tablets (twice the 10 of a PHC
+hub) for 30 s, each looping create case → photo / voice note / hostile file → assess → follow job → erase.
+No Ollama and no Whisper weights, so assessments take the rules path and voice jobs end `STT_UNAVAILABLE`:
+this measures the plumbing (uploads, queue, store, encryption, cleanup), not the models.
+
+| Measure | Result | PRD budget |
+|---|---|---|
+| Requests / unacceptable responses / transport errors | 5,715 / 0 / 0 | no 5xx except 429/503/507 with `Retry-After` |
+| 429 responses without `Retry-After` | 0 (174 refusals, 120 of them for assessments that still returned the fast path) | 0 |
+| Emergency fast path (`POST …/assess`), p50 / p95 / max | 48 / 162 / 1,176 ms | p95 < 300 ms |
+| `create_case`, `erase` p95 | 208 / 144 ms | — |
+| Photo upload p95 / voice upload p95 | 267 / 321 ms | 202 p95 < 1 s |
+| API process RSS idle → peak | 114 → 196 MB | ≤ 1.5 GB excluding Ollama |
+| Case files left on disk after the visits ended | 0 (data directory 4.7 MB) | 0 |
+
+The same scenario runs in CI (`tests/test_load.py`, 8 s, against a uvicorn thread) together with a burst of 60
+simultaneous assessments (queue never above 20) and the hostile-file corpus.
+
 ## What still has to be measured on reference hardware
 
 1. `scripts/benchmark_baseline.py --runs 50` with Ollama running `gemma4:e2b`
