@@ -153,3 +153,24 @@ class IdempotencyKey(Base):
     response_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     response_plain: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AuditEvent(Base):
+    """One entry of the append-only audit log (IAM-05). Never holds clinical content: every field
+    is a short token validated in ``security/audit.py``. Each row's ``hash`` covers the previous
+    row's hash, so a changed or removed past entry is detectable."""
+
+    __tablename__ = "audit_events"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    actor: Mapped[str] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(24))
+    action: Mapped[str] = mapped_column(String(48), index=True)
+    object_ref: Mapped[str | None] = mapped_column(String(96))
+    outcome: Mapped[str] = mapped_column(String(16))
+    detail_json: Mapped[str | None] = mapped_column(Text)
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64), unique=True)

@@ -32,6 +32,9 @@ class KeyService:
         # Sub-key for duplicate detection: content digests cannot be matched
         # against a known file on another installation (ING-07).
         self._digest_key = derive_key(kek, "healstation/attachment-digest/v1")
+        # Sub-key that signs the audit log's hash chain (IAM-05). Without the KEK nobody can
+        # rewrite the log and produce a chain that still verifies.
+        self.audit_key = derive_key(kek, "healstation/audit/v1")
 
     def create_case_key(self, session: Session, case_id: str) -> bytes:
         key = new_key()

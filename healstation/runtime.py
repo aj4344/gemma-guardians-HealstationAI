@@ -17,6 +17,7 @@ from healstation.evaluation.imaging import signoff_recorded
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.labs.service import CaseLabs
+from healstation.security.audit import AuditLog
 from healstation.settings import Settings
 from healstation.speech import response_audio
 from healstation.store.assessments import AssessmentStore
@@ -57,6 +58,7 @@ class Runtime:
         self.db = Database(self.settings.db_path)
         self.db.migrate()
         self.keys = KeyService(kek)
+        self.audit = AuditLog(self.db, self.keys.audit_key, clock=clock)
         self.blobs = BlobStore(self.settings.data_dir)
         self.cases = CaseStore(self.db, self.keys, self.blobs, self.settings, clock=clock)
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
