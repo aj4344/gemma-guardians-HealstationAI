@@ -300,3 +300,28 @@ def test_the_labs_endpoint_marks_critical_results(client, runtime, today):
     assert flags == {"potassium": True, "sodium": False}
     assert body["critical_labs"]["status"] == "draft_unreviewed"
     assert "⚠" in body["summary"]["text"]
+
+
+def test_the_explanation_leads_with_the_alert_when_a_report_raised_the_result(client, runtime, monkeypatch, today):
+    """A critical value makes the result HIGH; the text under it must not say the patient can wait."""
+    case_id, _ = _report_ready(client, runtime, LAB_LINES)
+    monkeypatch.setattr(model_client, "run_local_gemma_triage", lambda *a, **k: None)
+    for language, marker in (
+        ("en", "Emergency safety alert"),
+        ("hi", "आपातकालीन सुरक्षा चेतावनी"),
+        ("mr", "आपत्कालीन चेतावणी"),
+    ):
+        body = client.post(
+            f"/api/v2/cases/{case_id}/assess", json={"symptoms_confirmed": "mild cough", "language": language}
+        ).json()
+        result = runtime.queue.result(runtime.queue.wait(body["job_id"], timeout=60))
+        assert result["urgency"] == "high" and result["doctor_response"].startswith(marker)
+        assert "108" in result["doctor_response"].split("\n\n")[0]
+
+
+def test_no_alert_is_added_when_the_assessment_already_says_high(client, runtime, monkeypatch, today):
+    case_id, _ = _report_ready(client, runtime, LAB_LINES)
+    monkeypatch.setattr(model_client, "run_local_gemma_triage", lambda *a, **k: None)
+    body = client.post(f"/api/v2/cases/{case_id}/assess", json={"symptoms_confirmed": "crushing chest pain"}).json()
+    result = runtime.queue.result(runtime.queue.wait(body["job_id"], timeout=60))
+    assert result["doctor_response"].count("Emergency safety alert") == 1

@@ -320,3 +320,23 @@ def test_the_lab_table_is_encrypted_at_rest_and_erased_with_the_case(client, run
     assert not any(b"Potassium" in path.read_bytes() or b"7.1" in path.read_bytes() for path in database)
     assert client.delete(f"/api/v2/cases/{case_id}").status_code == 204
     assert client.get(f"/api/v2/cases/{case_id}/attachments/{attachment_id}/labs").status_code == 404
+
+
+def test_the_labs_endpoint_names_each_test_in_the_requested_language(client, runtime):
+    from tests.helpers import new_case, text_pdf, upload
+
+    case_id = new_case(client)
+    response = upload(
+        client,
+        case_id,
+        text_pdf(["Potassium 4.1 mmol/L 3.5 - 5.1"]),
+        filename="lab.pdf",
+        content_type="application/pdf",
+    )
+    runtime.queue.wait(response.json()["job_id"], timeout=60)
+    url = f"/api/v2/cases/{case_id}/attachments/{response.json()['attachment_id']}/labs"
+    names = {
+        lang: client.get(url, headers={"Accept-Language": lang}).json()["results"][0]["name"]
+        for lang in ("en", "hi", "mr")
+    }
+    assert names["en"] == "Potassium" and names["hi"] != names["en"] and names["mr"] != names["en"]

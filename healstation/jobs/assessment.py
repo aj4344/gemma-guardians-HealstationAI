@@ -11,7 +11,7 @@ from healstation.jobs.queue import JobContext, JobSpec, payload_strings
 from healstation.labs import critical
 from healstation.speech import response_audio
 from healstation.triage import fast_path as fast_rules
-from healstation.triage import guardrails, pipeline, schema, toxin
+from healstation.triage import guardrails, model_health, pipeline, schema, toxin
 from healstation.triage.fast_path import max_urgency
 from healstation.triage.prompts import GEMMA_SYSTEM_PROMPT, PROMPT_VERSION
 from healstation.triage.vitals import format_vitals_for_prompt
@@ -31,7 +31,7 @@ def versions() -> dict[str, Any]:
             "toxin": toxin.RULES_VERSION,
             "critical_labs": critical.table_version(),
         },
-        "model": {"tag": LOCAL_GEMMA_MODEL},
+        "model": {"tag": LOCAL_GEMMA_MODEL, "digest": (model_health.last() or {}).get("digest")},
     }
 
 
@@ -54,6 +54,21 @@ def merge_reasons(fast_path: dict, outcome: pipeline.TriageOutcome, symptom_sour
     return merged
 
 
+def _with_escalation_alert(text: str, fast_path: dict, triage_urgency: str, language: str) -> str:
+    """The explanation must not contradict the urgency. When a critical report value raised the result to HIGH
+    but the assessment's own text says otherwise, the emergency alert goes first (the pipeline already does this
+    for symptoms and vitals, which it can see; it cannot see reports)."""
+    if (
+        fast_path.get("urgency") != "high"
+        or triage_urgency == "high"
+        or "critical_labs" not in fast_path.get("rules_fired", [])
+    ):
+        return text
+    flag = {"apply_guardrail": True, "matched_categories": ["critical_labs"], "confidence": 0.95}
+    alert = guardrails.compose_guardrail_response_text(flag, {"urgency": "high"}, language)
+    return f"{alert}\n\n{text}"
+
+
 def build_result(
     outcome: pipeline.TriageOutcome,
     fast_path: dict,
@@ -61,6 +76,7 @@ def build_result(
     model_status: str,
     symptom_sources: list[str] | None = None,
     context: dict | None = None,
+    language: str = "en",
 ) -> dict[str, Any]:
     triage = outcome.triage_data
     # INV-2: whatever any rule decided is the floor; the assessment can only raise it.
@@ -73,7 +89,7 @@ def build_result(
         "specialist": triage["specialist"],
         "confidence": triage["confidence"],
         "triage_source": outcome.triage_source,
-        "doctor_response": outcome.doctor_text,
+        "doctor_response": _with_escalation_alert(outcome.doctor_text, fast_path, triage["urgency"], language),
         "emergency_action_block": outcome.emergency_action_block or fast_path.get("emergency_action_block"),
         "fast_path_urgency": fast_path.get("urgency"),
         "model_status": model_status,
@@ -81,6 +97,20 @@ def build_result(
         "context_truncated": (context or {}).get("truncated", []),
         "versions": versions(),
     }
+
+
+def current_model_state() -> str:
+    """ready | offline | model_missing | disabled — answered from a short-lived cache, within about 1.5 s (RES-07)."""
+    try:
+        return model_health.check()["state"]
+    except Exception:
+        return "offline"
+
+
+_model_state = current_model_state  # the job calls this name; tests replace it
+
+
+MODEL_STATUS_OF_STATE = {"offline": "unavailable", "model_missing": "unavailable", "disabled": "disabled"}
 
 
 def _model_status(outcome: pipeline.TriageOutcome) -> str:
@@ -154,28 +184,46 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
             "respiratory_rate": p["vitals"].get("respiratory_rate"),
         }
         ctx.progress("rules", 0.1)
+        model_state = _model_state()  # RES-07: a model that is not there is not waited for
         sources = p.get("symptom_sources") or ["typed"]
         fast = _fast_path_now(runtime, ctx.case_id, p, sources)
         rules_only = pipeline.assess_symptoms(p["symptoms"], p["language"], **common, use_model=False)
         documents, context = _context_for_model(runtime, ctx.case_id, p, fast, sources)
         ctx.save_partial(
-            build_result(rules_only, fast, model_status="pending", symptom_sources=sources, context=context)
+            build_result(
+                rules_only,
+                fast,
+                model_status="pending" if model_state == "ready" else MODEL_STATUS_OF_STATE[model_state],
+                symptom_sources=sources,
+                context=context,
+                language=p["language"],
+            )
         )
         ctx.check()
 
-        ctx.progress("assessing", 0.3)
-        outcome = pipeline.assess_symptoms(
-            p["symptoms"],
-            p["language"],
-            **common,
-            use_model=True,
-            model_timeout=max(1.0, ctx.remaining()),
-            documents=documents,
-        )
+        if model_state == "ready":
+            ctx.progress("assessing", 0.3)
+            outcome = pipeline.assess_symptoms(
+                p["symptoms"],
+                p["language"],
+                **common,
+                use_model=True,
+                model_timeout=max(1.0, ctx.remaining()),
+                documents=documents,
+            )
+            model_status = _model_status(outcome)
+        else:
+            outcome, model_status = rules_only, MODEL_STATUS_OF_STATE[model_state]
         ctx.check()
         result = build_result(
-            outcome, fast, model_status=_model_status(outcome), symptom_sources=sources, context=context
+            outcome,
+            fast,
+            model_status=model_status,
+            symptom_sources=sources,
+            context=context,
+            language=p["language"],
         )
+        result["model_state"] = model_state
 
         if response_audio.LOCAL_TTS_ENABLED:
             ctx.progress("speaking", 0.9)

@@ -10,6 +10,7 @@ from healstation.api.errors import ApiError, localized, request_language
 from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import ID_PATTERN, load_case
 from healstation.ingest.multipart import receive_single_file
+from healstation.labs.catalogue import name_in
 from healstation.labs.critical import annotate
 from healstation.labs.summary import build_summary
 from healstation.runtime import Runtime, get_runtime
@@ -137,4 +138,6 @@ def get_labs(case_id: str, attachment_id: str, request: Request, runtime: Runtim
     report = annotate(tables[0]["content"])
     pages = (runtime.attachments.summary(case_id, attachment) or {}).get("pages")
     summary = build_summary(report, request_language(request), runtime.settings.lab_result_max_age_days, pages=pages)
-    return {"attachment_id": attachment.id, **report, "summary": summary}
+    language = request_language(request)
+    results = [{**row, "name": name_in(row["key"], language)} for row in report["results"]]
+    return {"attachment_id": attachment.id, **report, "results": results, "summary": summary}

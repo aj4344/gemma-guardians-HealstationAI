@@ -16,6 +16,12 @@ def isolate_api(monkeypatch, tmp_path):
 
     monkeypatch.setattr(requests, "post", _no_network)
 
+    # Assessments consult the model's availability first (RES-07). Tests stub the model itself, so treat it as
+    # up; the degraded-mode tests set their own state.
+    from healstation.jobs import assessment
+
+    monkeypatch.setattr(assessment, "_model_state", lambda: "ready")
+
 
 @pytest.fixture
 def runtime(tmp_path):

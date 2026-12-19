@@ -23,15 +23,20 @@ _cached: tuple[float, dict] | None = None
 
 def _query() -> dict:
     if not ENABLE_LOCAL_TRIAGE:
-        return {"state": "disabled", "model": LOCAL_GEMMA_MODEL}
+        return {"state": "disabled", "model": LOCAL_GEMMA_MODEL, "digest": None}
     try:
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=TIMEOUT_SECONDS)
         response.raise_for_status()
-        names = {str(entry.get("name", "")) for entry in response.json().get("models", [])}
+        entries = {str(entry.get("name", "")): entry for entry in response.json().get("models", [])}
     except (requests.RequestException, ValueError, AttributeError, TypeError):
-        return {"state": "offline", "model": LOCAL_GEMMA_MODEL}
-    available = LOCAL_GEMMA_MODEL in names or f"{LOCAL_GEMMA_MODEL}:latest" in names
-    return {"state": "ready" if available else "model_missing", "model": LOCAL_GEMMA_MODEL}
+        return {"state": "offline", "model": LOCAL_GEMMA_MODEL, "digest": None}
+    entry = entries.get(LOCAL_GEMMA_MODEL) or entries.get(f"{LOCAL_GEMMA_MODEL}:latest")
+    digest = entry.get("digest") if entry else None
+    return {
+        "state": "ready" if entry else "model_missing",
+        "model": LOCAL_GEMMA_MODEL,
+        "digest": digest if isinstance(digest, str) else None,  # as Ollama reports it; never filled in by us (INV-8)
+    }
 
 
 def check(*, force: bool = False) -> dict:
@@ -44,6 +49,12 @@ def check(*, force: bool = False) -> dict:
         result = _query()
         _cached = (now, result)
         return result
+
+
+def last() -> dict | None:
+    """The most recent answer, however old, without asking Ollama — for stamping what produced a result (QA-06)."""
+    with _lock:
+        return _cached[1] if _cached else None
 
 
 def reset() -> None:

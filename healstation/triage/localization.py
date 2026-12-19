@@ -59,6 +59,91 @@ def enforce_doctor_response_language(doctor_response: str, language: str) -> str
     return f"{prefix}{doctor_response}"
 
 
+# What the worker is told when the rules-based classifier decided (model offline, unsure or unusable). The
+# classifier's own explanation is English-only, so in Hindi and Marathi these fixed texts stand in for it. They
+# say plainly that the AI assessment is missing and never describe a result as reassuring (INV-3).
+# NOTE: needs review by native-speaking clinicians before field use.
+RULES_ONLY_CONTENT = {
+    "hi": {
+        "high": {
+            "doctor_response": "सुरक्षा नियमों के आधार पर यह स्थिति उच्च तात्कालिकता की है। AI मॉडल से पूरा आकलन उपलब्ध नहीं है। "
+            "तुरंत नज़दीकी अस्पताल जाएँ या 108 पर कॉल करें।",
+            "actions": [
+                "तुरंत 108 पर कॉल करें या नज़दीकी अस्पताल पहुँचें",
+                "मरीज़ को अकेला न छोड़ें और उसकी साँस व होश पर नज़र रखें",
+                "लक्षण बिगड़ने पर तुरंत चिकित्सक को बताएँ",
+            ],
+        },
+        "medium": {
+            "doctor_response": "सुरक्षा नियमों के आधार पर यह स्थिति मध्यम तात्कालिकता की है। AI मॉडल से पूरा आकलन उपलब्ध नहीं है। "
+            "24–48 घंटों में किसी स्वास्थ्य कार्यकर्ता या डॉक्टर से जाँच कराएँ। साँस की तकलीफ़, सीने में दर्द, बेहोशी या तेज़ "
+            "रक्तस्राव हो तो तुरंत 108 पर कॉल करें।",
+            "actions": [
+                "24–48 घंटों में किसी डॉक्टर या स्वास्थ्य केंद्र में जाँच कराएँ",
+                "लक्षणों पर नज़र रखें, पर्याप्त तरल पदार्थ दें और आराम करने दें",
+                "लक्षण बिगड़ें तो तुरंत 108 पर कॉल करें",
+            ],
+        },
+        "low": {
+            "doctor_response": "सुरक्षा नियमों को कोई आपातकालीन संकेत नहीं मिला, पर AI मॉडल से पूरा आकलन उपलब्ध नहीं है। इसे पूरी जाँच न "
+            "समझें। लक्षण बने रहें या बढ़ें तो किसी स्वास्थ्य कार्यकर्ता या डॉक्टर को दिखाएँ, और गंभीर लक्षण हों तो तुरंत 108 पर कॉल करें।",
+            "actions": [
+                "लक्षणों पर नज़र रखें और आराम करें",
+                "लक्षण बने रहें या बढ़ें तो किसी स्वास्थ्य कार्यकर्ता या डॉक्टर को दिखाएँ",
+                "गंभीर लक्षण हों तो तुरंत 108 पर कॉल करें",
+            ],
+        },
+        "reason": "सुरक्षा नियमों के आधार पर आकलन: {urgency}",
+    },
+    "mr": {
+        "high": {
+            "doctor_response": "सुरक्षा नियमांनुसार ही स्थिती उच्च तातडीची आहे. AI मॉडेलकडून पूर्ण मूल्यांकन उपलब्ध नाही. "
+            "ताबडतोब जवळच्या रुग्णालयात जा किंवा 108 वर कॉल करा.",
+            "actions": [
+                "ताबडतोब 108 वर कॉल करा किंवा जवळच्या रुग्णालयात पोहोचा",
+                "रुग्णाला एकटे सोडू नका आणि त्याचा श्वास व शुद्ध यावर लक्ष ठेवा",
+                "लक्षणे वाढल्यास ताबडतोब डॉक्टरांना सांगा",
+            ],
+        },
+        "medium": {
+            "doctor_response": "सुरक्षा नियमांनुसार ही स्थिती मध्यम तातडीची आहे. AI मॉडेलकडून पूर्ण मूल्यांकन उपलब्ध नाही. "
+            "24–48 तासांत आरोग्य कर्मचारी किंवा डॉक्टरांकडून तपासणी करून घ्या. श्वास घेण्यास त्रास, छातीत दुखणे, बेशुद्धी किंवा "
+            "तीव्र रक्तस्राव झाल्यास ताबडतोब 108 वर कॉल करा.",
+            "actions": [
+                "24–48 तासांत डॉक्टर किंवा आरोग्य केंद्रात तपासणी करून घ्या",
+                "लक्षणांवर लक्ष ठेवा, पुरेसे द्रव द्या आणि विश्रांती घेऊ द्या",
+                "लक्षणे वाढल्यास ताबडतोब 108 वर कॉल करा",
+            ],
+        },
+        "low": {
+            "doctor_response": "सुरक्षा नियमांना कोणतेही आपत्कालीन चिन्ह आढळले नाही, पण AI मॉडेलकडून पूर्ण मूल्यांकन उपलब्ध नाही. "
+            "याला पूर्ण तपासणी समजू नका. लक्षणे कायम राहिल्यास किंवा वाढल्यास आरोग्य कर्मचारी किंवा डॉक्टरांना दाखवा, आणि गंभीर "
+            "लक्षणे असल्यास ताबडतोब 108 वर कॉल करा.",
+            "actions": [
+                "लक्षणांवर लक्ष ठेवा आणि विश्रांती घ्या",
+                "लक्षणे कायम राहिल्यास किंवा वाढल्यास आरोग्य कर्मचारी किंवा डॉक्टरांना दाखवा",
+                "गंभीर लक्षणे असल्यास ताबडतोब 108 वर कॉल करा",
+            ],
+        },
+        "reason": "सुरक्षा नियमांनुसार मूल्यांकन: {urgency}",
+    },
+}
+
+
+def rules_only_content(language: str, urgency: str) -> dict | None:
+    """Localized doctor text, actions and reason for a rules-classifier result; None for English."""
+    lang = normalize_language(language)
+    table = RULES_ONLY_CONTENT.get(lang)
+    if table is None or urgency not in table:
+        return None
+    entry = table[urgency]
+    return {
+        "doctor_response": entry["doctor_response"],
+        "actions": list(entry["actions"]),
+        "reasons": [table["reason"].format(urgency=localize_urgency_label(lang, urgency))],
+    }
+
+
 def localize_urgency_label(language: str, urgency: str) -> str:
     mapping = {
         "en": {"high": "high", "medium": "medium", "low": "low"},

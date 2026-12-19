@@ -16,6 +16,7 @@ from healstation.triage.localization import (
     UNASSESSED_MESSAGES,
     enforce_doctor_response_language,
     localized_message,
+    rules_only_content,
 )
 
 logger = logging.getLogger("healstation")
@@ -122,6 +123,11 @@ def assess_symptoms(
 
             if triage_source == "local_gemma":
                 logger.info("Gemma 4 selected for offline-first triage.")
+            elif triage_source == "emergency_fallback":
+                # The classifier explains itself in English only; Hindi and Marathi get fixed, reviewed-for-meaning texts.
+                localized = rules_only_content(language, triage_data["urgency"])
+                if localized:
+                    triage_data = {**triage_data, **localized}
 
             # SAFETY FLOOR: critical vital signs always mean HIGH urgency,
             # whatever the model or the keyword classifier concluded.
@@ -155,6 +161,8 @@ def assess_symptoms(
                 doctor_text = str(local_triage_raw.get("doctor_response", "")).strip()
             elif triage_source == "unassessed":
                 doctor_text = localized_message(UNASSESSED_MESSAGES, language)
+            elif triage_source == "emergency_fallback" and triage_data.get("doctor_response"):
+                doctor_text = str(triage_data["doctor_response"]).strip()
             elif emergency_triage_raw:
                 doctor_text = str(emergency_triage_raw.get("doctor_response", "")).strip()
 
