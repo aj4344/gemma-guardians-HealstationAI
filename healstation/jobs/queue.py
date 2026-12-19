@@ -112,6 +112,7 @@ class JobQueue:
         self.specs: dict[str, JobSpec] = {}
         self._executors: dict[str, ThreadPoolExecutor] = {}
         self._running: dict[str, tuple[JobContext, JobSpec]] = {}
+        self._finalizing: set[str] = set()
         self._lock = threading.Lock()
         self._depth = 0
         self._durations: dict[str, deque[float]] = {}
@@ -272,26 +273,39 @@ class JobQueue:
             self._durations.setdefault(spec.resource, deque(maxlen=20)).append(time.monotonic() - started)
 
     def _finish(self, job_id: str, status: str, *, result: dict | None = None, error_code: str | None = None) -> bool:
-        """Record a terminal state once; later outcomes (a late result after a timeout) are ignored."""
-        with self.db.session() as session:
-            job = session.get(Job, job_id)
-            if job is None or job.status in TERMINAL:
-                return False
-            if result is not None:
-                job.result_enc = self._sealer(job.case_id).seal_json("jobs.result", job_id, result)
-            job_type = job.type
-            job.status = status
-            job.error_code = error_code
-            job.finished_at = self.clock()
-            if status == SUCCEEDED:
-                job.progress = 1.0
-                job.stage = "done"
-            failed_job = job if status != SUCCEEDED else None
+        """Record a terminal state once; later outcomes (a late result after a timeout) are ignored.
+
+        The failure hook (reject the upload, keep the partial result) runs *before* the terminal
+        status is committed, so whoever sees a finished job also sees its side effects complete.
+        """
         with self._lock:
-            self._depth = max(0, self._depth - 1)
-        if failed_job is not None and error_code != "NOT_FOUND":
-            self._notify_failure(failed_job, error_code or "JOB_FAILED")
-        logger.info("Job finished", extra={"hs": {"job_type": job_type, "status": status, "reason_code": error_code}})
+            if job_id in self._finalizing:
+                return False  # another outcome (a timeout, a cancel, the handler) got here first
+            self._finalizing.add(job_id)
+        try:
+            with self.db.session() as session:
+                job = session.get(Job, job_id)
+                if job is None or job.status in TERMINAL:
+                    return False
+                session.expunge(job)
+            if status != SUCCEEDED and error_code != "NOT_FOUND":
+                self._notify_failure(job, error_code or "JOB_FAILED")
+            with self.db.session() as session:
+                row = session.get(Job, job_id)
+                if result is not None:
+                    row.result_enc = self._sealer(row.case_id).seal_json("jobs.result", job_id, result)
+                row.status = status
+                row.error_code = error_code
+                row.finished_at = self.clock()
+                if status == SUCCEEDED:
+                    row.progress = 1.0
+                    row.stage = "done"
+            with self._lock:
+                self._depth = max(0, self._depth - 1)
+        finally:
+            with self._lock:
+                self._finalizing.discard(job_id)
+        logger.info("Job finished", extra={"hs": {"job_type": job.type, "status": status, "reason_code": error_code}})
         return True
 
     def _notify_failure(self, job: Job, code: str) -> None:

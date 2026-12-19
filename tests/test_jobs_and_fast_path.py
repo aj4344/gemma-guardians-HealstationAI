@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 import api
 from healstation.jobs import queue as queue_module
-from healstation.jobs.queue import FAILED, JobQueue, JobSpec, QueueFull
+from healstation.jobs.queue import FAILED, JobError, JobQueue, JobSpec, QueueFull
 from healstation.speech import response_audio
 from healstation.store.models import Job
 from healstation.triage import fast_path, model_client
@@ -207,3 +207,66 @@ def test_job_payloads_are_encrypted(client, runtime, busy_model):
     runtime.db.dispose()
     assert secret.encode() not in runtime.db.path.read_bytes()
     assert queue_module.TERMINAL >= {"SUCCEEDED", "FAILED"}
+
+
+def test_a_finished_job_is_never_visible_before_its_failure_hook_ran(runtime):
+    """Whoever sees FAILED must also see the hook's effects (e.g. the upload already rejected)."""
+    case = runtime.cases.create()
+    seen_while_hook_ran = []
+    hook_may_finish = threading.Event()
+
+    def hook(job, payload, code):
+        seen_while_hook_ran.append(runtime.queue.get(job.id).status)
+        hook_may_finish.wait(5)
+
+    def handler(ctx):
+        raise JobError("CORRUPT_FILE")
+
+    queue = JobQueue(runtime.cases, {"llm": 1}, max_depth=5)
+    queue.register("probe", JobSpec(resource="llm", handler=handler, timeout_s=lambda p: 10, on_failure=hook))
+    queue.start()
+    try:
+        job_id = queue.submit("probe", case.id, {})
+        deadline = time.monotonic() + 5
+        while not seen_while_hook_ran and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert seen_while_hook_ran == ["RUNNING"]
+        assert queue.get(job_id).status == "RUNNING"  # the hook is still working
+        hook_may_finish.set()
+        finished = queue.wait(job_id)
+        assert finished.status == "FAILED" and finished.error_code == "CORRUPT_FILE"
+    finally:
+        hook_may_finish.set()
+        queue.stop()
+
+
+def test_the_first_outcome_wins_a_late_success_after_a_timeout_is_ignored(runtime):
+    case = runtime.cases.create()
+    release = threading.Event()
+    hook_calls = []
+
+    def handler(ctx):
+        release.wait(10)
+        return {"late": True}
+
+    queue = JobQueue(runtime.cases, {"llm": 1}, max_depth=5)
+    queue.register(
+        "probe",
+        JobSpec(
+            resource="llm", handler=handler, timeout_s=lambda p: 0.5, on_failure=lambda *a: hook_calls.append(a[2])
+        ),
+    )
+    queue.start()
+    try:
+        job_id = queue.submit("probe", case.id, {})
+        assert queue.wait(job_id, timeout=5).status == "TIMED_OUT"
+        release.set()  # the handler now finishes, too late
+        time.sleep(0.4)
+        final = queue.get(job_id)
+        assert final.status == "TIMED_OUT" and final.error_code == "JOB_TIMED_OUT"
+        assert queue.result(final) is None
+        assert hook_calls == ["JOB_TIMED_OUT"]
+        assert queue.depth() == 0
+    finally:
+        release.set()
+        queue.stop()
