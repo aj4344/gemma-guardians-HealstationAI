@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Response
+import anyio
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from healstation.api.errors import ApiError
+from healstation.api.idempotency import Idempotent
 from healstation.runtime import Runtime, get_runtime
 from healstation.security.context import mark_sensitive
 from healstation.store.cases import CaseNotFound, normalize_abha_number
+from healstation.store.idempotency import fingerprint_of
 from healstation.store.models import Case
 
 router = APIRouter(prefix="/api/v2/cases", tags=["cases"])
@@ -61,19 +65,30 @@ class CaseView(CaseCreated):
 
 
 @router.post("", status_code=201, response_model=CaseCreated)
-def create_case(body: CaseCreate | None = None, runtime: Runtime = Depends(get_runtime)):
+async def create_case(request: Request, body: CaseCreate | None = None, runtime: Runtime = Depends(get_runtime)):
     body = body or CaseCreate()
     mark_sensitive(body.area)
-    case = runtime.cases.create(
-        language=body.language, age=body.age, sex=body.sex, area=body.area, abha_number=body.abha_number
-    )
-    return CaseCreated(
+    idem = await Idempotent.begin(request, runtime, "cases.create", fingerprint_of(body.model_dump()))
+    if idem.replay:
+        return idem.replay
+    try:
+        case = await anyio.to_thread.run_sync(
+            lambda: runtime.cases.create(
+                language=body.language, age=body.age, sex=body.sex, area=body.area, abha_number=body.abha_number
+            )
+        )
+    except BaseException:
+        await idem.abandon()
+        raise
+    created = CaseCreated(
         case_id=case.id,
         pseudonym=case.pseudonym,
         language=case.language,
         created_at=case.created_at,
         expires_at=case.expires_at,
     )
+    await idem.complete(201, json.loads(created.model_dump_json()))
+    return created
 
 
 @router.get("/{case_id}", response_model=CaseView)

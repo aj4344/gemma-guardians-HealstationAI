@@ -22,6 +22,7 @@ from healstation.store.blobs import BlobStore
 from healstation.store.cases import CaseStore
 from healstation.store.crypto import KekSettings, load_kek
 from healstation.store.db import Database
+from healstation.store.idempotency import IdempotencyStore
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
 from healstation.store.retention import Sweeper
@@ -58,6 +59,7 @@ class Runtime:
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
+        self.idempotency = IdempotencyStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
         self.malware_scanner = None
         self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from healstation.api.errors import ApiError, localized, request_language
+from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import ID_PATTERN, load_case
 from healstation.ingest.multipart import receive_single_file
 from healstation.runtime import Runtime, get_runtime
@@ -63,14 +64,33 @@ async def receive_upload(request: Request, runtime: Runtime, case_id: str, purpo
     return outcome, fields
 
 
+async def idempotent_upload(request: Request, runtime: Runtime, case_id: str, purpose: str, options_from=None):
+    """Receive one upload, honouring ``Idempotency-Key``: a retry returns the first result.
+
+    No request fingerprint is compared for uploads (the multipart boundary differs on every
+    attempt), so a client must send a fresh key for each file it uploads.
+    """
+    await anyio.to_thread.run_sync(load_case, runtime, case_id)
+    idem = await Idempotent.begin(request, runtime, f"{case_id}.{purpose}", "", case_id)
+    if idem.replay:
+        return idem.replay
+    try:
+        outcome, _fields = await receive_upload(request, runtime, case_id, purpose, options_from)
+        view = await anyio.to_thread.run_sync(
+            lambda: attachment_view(runtime, outcome.attachment, request_language(request), duplicate=outcome.duplicate)
+        )
+    except BaseException:
+        await idem.abandon()
+        raise
+    status_code = 200 if outcome.duplicate else 202
+    await idem.complete(status_code, view)
+    return JSONResponse(status_code=status_code, content=view)
+
+
 @router.post("/{case_id}/attachments", status_code=202)
 async def upload_attachment(case_id: str, request: Request, runtime: Runtime = Depends(get_runtime)):
     """Upload one file (multipart field `file`): a photo, a PDF, a DICOM file or a ZIP of a series."""
-    outcome, _fields = await receive_upload(request, runtime, case_id, "attachment")
-    view = await anyio.to_thread.run_sync(
-        lambda: attachment_view(runtime, outcome.attachment, request_language(request), duplicate=outcome.duplicate)
-    )
-    return JSONResponse(status_code=200 if outcome.duplicate else 202, content=view)
+    return await idempotent_upload(request, runtime, case_id, "attachment")
 
 
 def _load_attachment(runtime: Runtime, case_id: str, attachment_id: str) -> Attachment:

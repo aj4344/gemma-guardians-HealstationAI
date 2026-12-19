@@ -5,15 +5,18 @@ from __future__ import annotations
 import hashlib
 import json
 
+import anyio
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from healstation.api.errors import envelope, request_language
+from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import Language, load_case
 from healstation.jobs.queue import QueueFull
 from healstation.runtime import Runtime, get_runtime
 from healstation.security.context import mark_sensitive
+from healstation.store.idempotency import fingerprint_of
 from healstation.triage import fast_path
 from healstation.triage.vitals import parse_vital_signs_from_text
 
@@ -43,16 +46,39 @@ def _merged_vitals(body: AssessRequest) -> dict:
 
 
 @router.post("/{case_id}/assess")
-def assess(case_id: str, body: AssessRequest, request: Request, runtime: Runtime = Depends(get_runtime)):
+async def assess(case_id: str, body: AssessRequest, request: Request, runtime: Runtime = Depends(get_runtime)):
     """Run the safety rules now and queue the full assessment.
 
     The fast path never waits for the queue: when the queue is full the
     response is 429 with ``Retry-After`` and still carries the fast-path result.
+    A retry with the same ``Idempotency-Key`` returns the first response instead of
+    starting another assessment.
     """
-    case = load_case(runtime, case_id)
+    case = await anyio.to_thread.run_sync(load_case, runtime, case_id)
     mark_sensitive(body.symptoms_confirmed)
     language = body.language or case.language
     vitals = _merged_vitals(body)
+    idem = await Idempotent.begin(
+        request, runtime, f"{case_id}.assess", fingerprint_of(body.symptoms_confirmed, vitals, language), case_id
+    )
+    if idem.replay:
+        return idem.replay
+    try:
+        status_code, content, headers = await anyio.to_thread.run_sync(
+            _start_assessment, runtime, case, body, language, vitals, request_language(request)
+        )
+    except BaseException:
+        await idem.abandon()
+        raise
+    if status_code == 429:
+        await idem.abandon()  # refused as retryable: the retry must really run
+    else:
+        await idem.complete(status_code, content)
+    return JSONResponse(status_code=status_code, content=content, headers=headers)
+
+
+def _start_assessment(runtime, case, body, language, vitals, response_language):
+    case_id = case.id
     fast = fast_path.evaluate(body.symptoms_confirmed, language, vitals)
 
     digest = hashlib.sha256(
@@ -71,11 +97,11 @@ def assess(case_id: str, body: AssessRequest, request: Request, runtime: Runtime
     try:
         job_id = runtime.queue.submit("assess", case_id, payload, ref_id=assessment_id)
     except QueueFull as full:
-        content = envelope("QUEUE_FULL", request_language(request), full.retry_after_s)
+        content = envelope("QUEUE_FULL", response_language, full.retry_after_s)
         content.update(fast_path=fast, job_id=None, assessment_id=assessment_id)
-        return JSONResponse(status_code=429, content=content, headers={"Retry-After": str(full.retry_after_s)})
+        return 429, content, {"Retry-After": str(full.retry_after_s)}
     runtime.assessments.attach_job(assessment_id, job_id)
-    return {"assessment_id": assessment_id, "fast_path": fast, "job_id": job_id}
+    return 200, {"assessment_id": assessment_id, "fast_path": fast, "job_id": job_id}, None
 
 
 @router.get("/{case_id}/assessments")

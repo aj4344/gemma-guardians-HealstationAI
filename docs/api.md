@@ -19,6 +19,24 @@ language from `Accept-Language` (`en`, `hi` or `mr`):
 
 Every response carries `X-Request-ID`; every `/api` response is `Cache-Control: no-store`.
 
+### Retrying safely: `Idempotency-Key`
+
+Send `Idempotency-Key: <8–64 characters of A–Z a–z 0–9 _ ->` (a fresh random value per action) on any POST that
+creates something: a case, an assessment, an upload. If the connection drops and you send the same request
+again with the same key, you get the **first response back** (`Idempotent-Replay: true`) instead of a second
+case, assessment or file.
+
+| Situation | Result |
+|---|---|
+| Same key, same request | the stored response, `Idempotent-Replay: true` |
+| Same key, different request body | `409 IDEMPOTENCY_CONFLICT` |
+| Same key while the first request is still running | `409 REQUEST_IN_PROGRESS` with `Retry-After` — wait, do not resend |
+| First request failed, or was refused as retryable (`429`) | the key is released; the retry runs normally |
+| Malformed key | `400 INVALID_IDEMPOTENCY_KEY` |
+
+Keys are scoped to their case and expire after a day or with the case. For uploads the request body is not
+compared (its multipart boundary changes on every attempt), so use a **new key for each different file**.
+
 ### Cases
 
 | Method | Path | Result |

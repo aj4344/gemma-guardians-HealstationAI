@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import anyio
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
 
 from config import ENABLE_LOCAL_STT
-from healstation.api.errors import ApiError, request_language
-from healstation.api.v2.attachments import attachment_view, receive_upload
+from healstation.api.errors import ApiError
+from healstation.api.v2.attachments import idempotent_upload
 from healstation.runtime import Runtime, get_runtime
 from healstation.triage.localization import normalize_language
 
@@ -25,14 +23,10 @@ async def transcribe(case_id: str, request: Request, runtime: Runtime = Depends(
     """
     if not ENABLE_LOCAL_STT:
         raise ApiError("STT_UNAVAILABLE")
-    outcome, _fields = await receive_upload(
+    return await idempotent_upload(
         request,
         runtime,
         case_id,
         "transcription",
         options_from=lambda fields: {"language": normalize_language(fields.get("language"))},
     )
-    view = await anyio.to_thread.run_sync(
-        lambda: attachment_view(runtime, outcome.attachment, request_language(request), duplicate=outcome.duplicate)
-    )
-    return JSONResponse(status_code=200 if outcome.duplicate else 202, content=view)

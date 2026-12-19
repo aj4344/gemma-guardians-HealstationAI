@@ -63,6 +63,7 @@ REASON_CODES: dict[str, ReasonCode] = {
     "TOO_MANY_ATTACHMENTS": ReasonCode(409),
     "INVALID_IDEMPOTENCY_KEY": ReasonCode(400),
     "IDEMPOTENCY_CONFLICT": ReasonCode(409),
+    "REQUEST_IN_PROGRESS": ReasonCode(409, retryable=True),
     "NOT_FOUND": ReasonCode(404),
     "METHOD_NOT_ALLOWED": ReasonCode(405),
     "STT_UNAVAILABLE": ReasonCode(503, retryable=True),
