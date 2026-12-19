@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import io
 import json
 from typing import TYPE_CHECKING
 
-from healstation.ingest import filetypes
+from PIL import Image
+
+from healstation.ingest import filetypes, ocr, photos
 from healstation.ingest.audio import AudioRejected, decode_to_pcm, transcribe_pcm
 from healstation.ingest.filetypes import TAIL_BYTES, TypeRejected, check_tail
 from healstation.ingest.images import ImageRejected, sanitize_image
+from healstation.ingest.pdf.extract import PageText
 from healstation.ingest.service import EXTRACTING, READY, SANITIZING, VALIDATING
 from healstation.jobs.queue import JobCancelled, JobContext, JobError, JobSpec
+from healstation.labs.parser import parse_report
 from healstation.security.context import mark_sensitive
 from healstation.store.models import Attachment
 from healstation.triage import fast_path
@@ -95,6 +100,8 @@ def reject_on_failure(runtime: Runtime):
 
 
 def image_spec(runtime: Runtime) -> JobSpec:
+    settings = runtime.settings
+
     def run(ctx: JobContext) -> dict:
         job = AttachmentJob(runtime, ctx)
         job.validate()
@@ -102,9 +109,7 @@ def image_spec(runtime: Runtime) -> JobSpec:
         try:
             with job.reader() as reader:
                 clean = sanitize_image(
-                    reader,
-                    max_pixels=runtime.settings.max_image_pixels,
-                    max_edge=runtime.settings.image_max_edge_px,
+                    reader, max_pixels=settings.max_image_pixels, max_edge=settings.image_max_edge_px
                 )
         except ImageRejected as rejected:
             raise JobError(rejected.code) from None
@@ -114,10 +119,54 @@ def image_spec(runtime: Runtime) -> JobSpec:
             content={"format": clean.format, "width": clean.width, "height": clean.height},
             data=clean.data,
         )
-        job.stage(EXTRACTING, 0.7)
-        return job.finish({"type": "photo", "format": clean.format, "width": clean.width, "height": clean.height})
 
-    return JobSpec(resource="ocr", handler=run, timeout_s=lambda p: 60, on_failure=reject_on_failure(runtime))
+        job.stage(EXTRACTING, 0.5)
+        summary = {"type": "photo", "format": clean.format, "width": clean.width, "height": clean.height}
+        with Image.open(io.BytesIO(clean.data)) as picture:
+            picture.load()
+            issues = photos.quality_issues(picture, (clean.original_width, clean.original_height))
+            ctx.check()
+            reading = photos.read_photo(picture, settings)
+        summary["photo_kind"] = reading.kind
+        if issues:
+            summary["quality_issues"] = issues
+        if reading.kind == photos.DOCUMENT:
+            summary.update(read_document_photo(runtime, job, reading.page))
+        return job.finish(summary)
+
+    return JobSpec(
+        resource="ocr",
+        handler=run,
+        timeout_s=lambda p: 3 * settings.timeout_ocr_page_s + 30,
+        on_failure=reject_on_failure(runtime),
+    )
+
+
+def read_document_photo(runtime: Runtime, job: AttachmentJob, page: ocr.OcrPage) -> dict:
+    """A photo of a report is read like a scanned PDF page: the lab table feeds the assessment (IMG-03)."""
+    text = PageText(1, page.text.strip(), "ocr", page.confidence)
+    mark_sensitive(text.text)
+    labs = parse_report([text], low_confidence=ocr.LOW_CONFIDENCE)
+    runtime.attachments.add_derivative(job.attachment, "lab_table", content=labs.as_dict())
+    runtime.attachments.add_derivative(
+        job.attachment,
+        "text",
+        content={
+            "pages": [{"number": 1, "text": text.text, "source": "ocr", "confidence": page.confidence, "status": "ok"}]
+        },
+    )
+    return {
+        "pages": 1,
+        "text_pages": 0,
+        "ocr_pages": 1,
+        "ocr_confidence": round(page.confidence, 1),
+        "low_confidence_pages": [1] if page.confidence < ocr.LOW_CONFIDENCE else [],
+        "not_processed_pages": [],
+        "empty_pages": [],
+        "lab_values": len(labs.results),
+        "abnormal_values": sum(1 for r in labs.results if r.flag in {"high", "low", "abnormal"}),
+        "report_date": labs.report_date,
+    }
 
 
 def transcription_spec(runtime: Runtime) -> JobSpec:

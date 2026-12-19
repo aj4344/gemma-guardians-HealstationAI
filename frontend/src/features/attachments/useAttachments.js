@@ -67,7 +67,7 @@ export function useAttachments({ language, t, ensureCase, currentCaseId }) {
         if (status.stage === 'REJECTED') {
           patch(id, { state: 'rejected', code: status.reason_code, message: status.message_localized || t.upload_rejected })
         } else {
-          patch(id, { state: 'ready', stage: 'READY' })
+          patch(id, { state: 'ready', stage: 'READY', advice: status.quality_messages || [] })
         }
       } catch (error) {
         if (signal.aborted) return // removed or the visit ended: nothing to report
@@ -124,6 +124,7 @@ export function useAttachments({ language, t, ensureCase, currentCaseId }) {
         attachmentId: null,
         code: null,
         message: null,
+        advice: [],
       }))
       setItems((all) => [...all, ...added])
       added.forEach((item) => enqueue(item.id))

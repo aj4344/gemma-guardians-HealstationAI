@@ -6,7 +6,7 @@ import anyio
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
-from healstation.api.errors import ApiError, localized, request_language
+from healstation.api.errors import ApiError, localized, quality_advice, request_language
 from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import ID_PATTERN, load_case
 from healstation.ingest.multipart import receive_single_file
@@ -45,6 +45,8 @@ def attachment_view(runtime: Runtime, attachment: Attachment, language: str, *, 
     summary = runtime.attachments.summary(attachment.case_id, attachment)
     if summary:
         view["summary"] = summary
+        if summary.get("quality_issues"):
+            view["quality_messages"] = quality_advice(summary["quality_issues"], language)
     if duplicate:
         view["duplicate"] = True
     return view

@@ -92,6 +92,10 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       - run: pip install --require-hashes -r requirements.lock
+      - name: Install OCR (photos of reports are read by Tesseract)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar
       - uses: actions/setup-node@v4
         with:
           node-version: 22

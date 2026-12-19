@@ -15,16 +15,20 @@ if TYPE_CHECKING:
     from healstation.settings import Settings
 
 
+# A report arrives as a PDF or as a photo of the paper; either can hold lab values.
+REPORT_KINDS = ("pdf", "image")
+
+
 class CaseLabs:
     def __init__(self, attachments: AttachmentService, settings: Settings) -> None:
         self.attachments = attachments
         self.settings = settings
 
     def reports(self, case_id: str) -> list[dict]:
-        """The lab tables of the case's finished PDF reports, newest upload last."""
+        """The lab tables of the case's finished reports (PDFs and photos of reports), newest upload last."""
         reports = []
         for attachment in self.attachments.list(case_id, purpose="attachment"):
-            if attachment.kind != "pdf" or attachment.stage != "READY":
+            if attachment.kind not in REPORT_KINDS or attachment.stage != "READY":
                 continue
             for table in self.attachments.derivatives(case_id, attachment.id, type_="lab_table"):
                 summary = self.attachments.summary(case_id, attachment) or {}
@@ -42,7 +46,7 @@ class CaseLabs:
         return sum(
             1
             for a in self.attachments.list(case_id, purpose="attachment")
-            if a.kind == "pdf" and a.stage in ACTIVE_STAGES
+            if a.kind in REPORT_KINDS and a.stage in ACTIVE_STAGES
         )
 
     def critical_findings(self, case_id: str, today: date | None = None) -> list[Finding]:

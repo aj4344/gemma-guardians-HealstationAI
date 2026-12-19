@@ -88,6 +88,9 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
                 <FileName>{item.name}</FileName>
                 <FileSize>{item.size}</FileSize>
                 <FileStatus $state={item.state} role="status">{statusText(item, t)}</FileStatus>
+                {item.state === 'ready' && item.advice?.length > 0 && (
+                  <FileProblem as="p" $advice role="status" data-testid="photo-advice">{item.advice.join(' ')}</FileProblem>
+                )}
                 {(item.state === 'rejected' || item.state === 'failed') && item.message && (
                   <FileProblem role="alert">{item.message}</FileProblem>
                 )}

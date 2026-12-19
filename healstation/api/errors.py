@@ -17,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from healstation.api.messages import ERROR_MESSAGES
+from healstation.api.messages import ERROR_MESSAGES, QUALITY_MESSAGES
 from healstation.security.context import current_request_id
 
 LANGUAGES = ("en", "hi", "mr")
@@ -103,6 +103,11 @@ def request_language(request: Request) -> str:
         if tag in LANGUAGES:
             return tag
     return "en"
+
+
+def quality_advice(codes: list[str], language: str) -> list[str]:
+    """Localized advice for the photo-quality codes (IMG-04); unknown codes are ignored."""
+    return [(QUALITY_MESSAGES[c].get(language) or QUALITY_MESSAGES[c]["en"]) for c in codes if c in QUALITY_MESSAGES]
 
 
 def localized(code: str, language: str) -> str:

@@ -75,6 +75,17 @@ scan. Its status `summary` is `{type: "report", pages, text_pages, ocr_pages, oc
 low_confidence_pages, not_processed_pages, empty_pages}`. Processing can end `REJECTED` with `PDF_ENCRYPTED`,
 `PDF_TOO_MANY_PAGES` or `PDF_UNREADABLE`.
 
+A **photo** is re-encoded without any metadata (EXIF, GPS, XMP) and checked for quality; the original is deleted.
+It is then sorted into a *document* (a photographed lab report or prescription: many words read by OCR at good
+confidence) or a *clinical* photo (a wound, rash or eye). A document is read like a one-page PDF: its lab values enter
+the visit with the source `report:<attachment_id>:p1`, a critical value raises the assessment, and the summary has
+the PDF keys above (`pages: 1`, `ocr_pages: 1`, `ocr_confidence`, `lab_values`, `abnormal_values`, `report_date`, …).
+A clinical photo is **not analysed** while `ENABLE_IMAGING_ASSIST` is off. Every photo's summary also carries
+`photo_kind` (`document`, `clinical` or `unknown` when OCR is unavailable) and `quality_issues`, a subset of `blurry`,
+`too_dark`, `too_bright` and `low_resolution`; the status response adds `quality_messages`, one localized sentence
+per issue ("The photo looks blurry — hold the phone still and take it again."), in the language of the visit. Poor
+photos are still kept: the advice is for the worker, it never blocks an upload.
+
 - `202` `{attachment_id, kind, stage: "QUARANTINED", ...}` — processing continues in the background.
 - `200` with `"duplicate": true` — the same file was already attached to this case.
 - `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_TYPE | TYPE_MISMATCH | POLYGLOT_FILE`, `409 TOO_MANY_ATTACHMENTS`,
@@ -318,8 +329,9 @@ Vitals can be sent as fields (`heart_rate`, `bp_systolic`, `bp_diastolic`, `spo2
 `temperature` in °C) or typed in the text as `BP: 140/90, Heart Rate: 85, Temp: 101°F, Oxygen: 96%`.
 Critical vitals always produce `urgency: "high"`.
 
-Uploaded images and PDFs are accepted (max 8) but **not yet analysed** by the triage
-pipeline; they are only counted in `consensus_explanation`.
+Base64 `image_data` / `pdf_data` sent to this v1 endpoint are accepted (max 8) but **not analysed**; they are
+only counted in `consensus_explanation`. Send files to the v2 attachment endpoint instead: PDF reports and photos of
+reports are read for their lab values, scans are de-identified and viewable (see *Attachments* above).
 
 ### 4. Audio Playback / Status Endpoints
 ```

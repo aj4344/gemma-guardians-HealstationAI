@@ -226,3 +226,28 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "mr": "पूर्ण मूल्यांकनापूर्वी रुग्णाची संमती नोंदवा. आपत्कालीन तपासणी तरीही चालते.",
     },
 }
+
+
+# Advice about a photo that was accepted but may be hard to use (IMG-04). Shown beside the file, not as an error.
+QUALITY_MESSAGES: dict[str, dict[str, str]] = {
+    "blurry": {
+        "en": "The photo looks blurry. Hold the phone steady and take it again in daylight.",
+        "hi": "फ़ोटो धुंधली लग रही है। फ़ोन को स्थिर रखें और दिन की रोशनी में दोबारा लें।",
+        "mr": "फोटो धूसर दिसतो आहे. फोन स्थिर धरा आणि दिवसाच्या प्रकाशात पुन्हा घ्या.",
+    },
+    "too_dark": {
+        "en": "The photo is too dark. Take it again with more light.",
+        "hi": "फ़ोटो बहुत अंधेरी है। ज़्यादा रोशनी में दोबारा लें।",
+        "mr": "फोटो खूप अंधारा आहे. जास्त प्रकाशात पुन्हा घ्या.",
+    },
+    "too_bright": {
+        "en": "The photo is too bright. Move away from direct light or the flash and take it again.",
+        "hi": "फ़ोटो बहुत चमकीली है। सीधी रोशनी या फ़्लैश से हटकर दोबारा लें।",
+        "mr": "फोटो खूप तेजस्वी आहे. थेट प्रकाश किंवा फ्लॅशपासून दूर जाऊन पुन्हा घ्या.",
+    },
+    "low_resolution": {
+        "en": "The photo is very small. Take it again from closer, at full size.",
+        "hi": "फ़ोटो बहुत छोटी है। पास से, पूरे आकार में दोबारा लें।",
+        "mr": "फोटो खूप लहान आहे. जवळून, पूर्ण आकारात पुन्हा घ्या.",
+    },
+}

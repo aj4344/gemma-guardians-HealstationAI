@@ -61,7 +61,12 @@ def test_exif_gps_is_stripped_and_orientation_applied(client, runtime):
     assert b"Ramesh" in original
     case_id, view, job = process(client, runtime, original)
     assert job.status == "SUCCEEDED" and view["stage"] == "READY"
-    assert view["summary"] == {"type": "photo", "format": "jpeg", "width": 40, "height": 80}
+    assert {k: v for k, v in view["summary"].items() if k in {"type", "format", "width", "height"}} == {
+        "type": "photo",
+        "format": "jpeg",
+        "width": 40,
+        "height": 80,
+    }
 
     _derivative, data = _sanitized(runtime, case_id)
     image = Image.open(io.BytesIO(data))

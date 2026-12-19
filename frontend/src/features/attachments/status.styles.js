@@ -15,7 +15,7 @@ export const FileProblem = styled.span`
   margin-top: 0.25rem;
   font-size: 0.8rem;
   line-height: 1.35;
-  color: ${(props) => (props.$info ? 'inherit' : '#b91c1c')};
+  color: ${(props) => (props.$advice ? '#b45309' : props.$info ? 'inherit' : '#b91c1c')};
   ${(props) => props.$info && 'opacity: 0.85; margin: 0.5rem 0 0;'}
 `
 

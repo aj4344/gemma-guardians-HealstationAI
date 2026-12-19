@@ -52,7 +52,7 @@ test.describe('attachments', () => {
     const card = page.locator('[data-state]', { hasText: 'wound.png' })
     await expect(card).toHaveAttribute('data-state', 'ready')
     await expect(card.getByText(/Attached/)).toBeVisible()
-    await expect(page.getByText(/does not read them yet/)).toBeVisible() // honest about what the AI does with photos
+    await expect(page.getByText(/Photos of the patient are attached/)).toBeVisible() // honest about what the AI does with photos
     expect(await attachmentsOf(request, cases[0])).toHaveLength(1)
 
     await page.getByRole('button', { name: /Remove: wound\.png/ }).click()

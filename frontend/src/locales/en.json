@@ -81,7 +81,7 @@
   "transcription_failed": "The recording could not be turned into text. Type the symptoms instead.",
   "network_error": "Could not reach the HealStation server. Check that it is running, then try again. In an emergency call 108.",
   "assessment_failed": "The assessment could not be completed. This is NOT a sign that nothing is wrong. If the person is seriously unwell, call 108.",
-  "files_not_analysed": "Photos are attached to this visit. The AI does not read them yet, so describe what they show in the text.",
+  "files_not_analysed": "Photos of the patient are attached to this visit; the AI does not look at them yet, so describe what they show in the text. Photos of lab reports are read for their values.",
   "take_photo": "Take a photo",
   "upload_stage_uploading": "Uploading…",
   "upload_stage_validating": "Checking the file…",

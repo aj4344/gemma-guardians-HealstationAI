@@ -155,9 +155,13 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   blanked or the image is flagged), reduced to a few key images per series and stored encrypted. The original
   upload is deleted. See `docs/api.md` for limits and reason codes.
 
-**Not yet available** (see the [PRD](docs/PRD.md)): photos are re-encoded without metadata and attached to
-the visit, and scans are de-identified and kept, but **the AI does not look at either** (`ENABLE_IMAGING_ASSIST`
-stays off until the validation in PRD QA-05 has been done).
+- **Photos** are re-encoded without metadata and checked for blur, darkness and low resolution — the worker gets
+  advice in their language ("take it again in daylight"). A photo of a **lab report** is read like a PDF (OCR, then
+  the same lab table and critical-value rules); a photo of a **patient** (wound, rash, eye) is kept with the visit.
+
+**Not yet available** (see the [PRD](docs/PRD.md)): **the AI does not look at scans or clinical photos**
+(`ENABLE_IMAGING_ASSIST` stays off until the validation in PRD QA-05 has been done). The photo/report classifier was
+checked on synthetic images only; its accuracy on real phone photos is not yet measured.
 
 ## API
 
