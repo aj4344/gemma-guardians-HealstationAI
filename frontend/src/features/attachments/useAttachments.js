@@ -7,6 +7,7 @@ const PROCESSING_TIMEOUT_MS = 3 * 60 * 1000
 
 const newId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 const isImage = (file) => file.type.startsWith('image/')
+const isScan = (file) => /\.(dcm|dicom|zip)$/i.test(file.name) || /dicom|zip/i.test(file.type)
 const sizeLabel = (file) => `${(file.size / 1024 / 1024).toFixed(2)} MB`
 
 const wait = (ms, signal) =>
@@ -116,6 +117,7 @@ export function useAttachments({ language, t, ensureCase, currentCaseId }) {
         name: file.name,
         size: sizeLabel(file),
         previewUrl: isImage(file) ? URL.createObjectURL(file) : null,
+        isScan: isScan(file),
         state: 'uploading',
         progress: 0,
         stage: null,
@@ -177,6 +179,11 @@ export function useAttachments({ language, t, ensureCase, currentCaseId }) {
 
   const busy = items.some((item) => item.state === 'uploading' || item.state === 'processing')
   const readyCount = items.filter((item) => item.state === 'ready').length
+  // Changes whenever the set of finished scans changes, so the viewer knows when to look again.
+  const scanKey = items
+    .filter((item) => item.state === 'ready' && item.isScan)
+    .map((item) => item.attachmentId)
+    .join(',')
 
-  return { items, busy, readyCount, addFiles, removeItem, retryItem, reset }
+  return { items, busy, readyCount, scanKey, addFiles, removeItem, retryItem, reset }
 }

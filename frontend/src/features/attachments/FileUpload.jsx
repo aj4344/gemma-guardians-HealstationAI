@@ -1,4 +1,4 @@
-import { FaUpload, FaFilePdf, FaCamera, FaRedo } from 'react-icons/fa'
+import { FaUpload, FaFilePdf, FaCamera, FaRedo, FaXRay } from 'react-icons/fa'
 import { Section, SectionDesc, SectionTitle } from '../../components/layout.styles.js'
 import { FileCard, FileGrid, FileInfo, FileName, FilePreview, FileSize, RemoveButton, UploadArea, UploadZone } from './styles.js'
 import { FileProblem, FileStatus, RetryButton } from './status.styles.js'
@@ -37,7 +37,7 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
         <UploadZone>
           <input
             type="file"
-            accept="image/*,application/pdf"
+            accept="image/*,application/pdf,application/dicom,application/zip,.dcm,.dicom,.zip"
             multiple
             onChange={pick}
             id="file-upload"
@@ -46,6 +46,7 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
           <label htmlFor="file-upload">
             <FaUpload size={32} />
             <span>{t.upload_medical_files}</span>
+            <small>{t.upload_kinds_hint}</small>
             <small>{t.files_count.replace('{count}', items.length).replace('{max}', MAX_FILES)}</small>
           </label>
         </UploadZone>
@@ -77,6 +78,8 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
               <FilePreview>
                 {item.previewUrl ? (
                   <img src={item.previewUrl} alt="" />
+                ) : item.isScan ? (
+                  <FaXRay size={32} color="#2563eb" />
                 ) : (
                   <FaFilePdf size={32} color="#dc3545" />
                 )}

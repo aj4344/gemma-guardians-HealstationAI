@@ -121,6 +121,21 @@ export const getLabs = async (caseId, attachmentId, language, { signal } = {}) =
   return data
 }
 
+// De-identified scans of the visit (IMGX-06): the series with their slices and the windows each one offers.
+export const listImaging = async (caseId, language, { signal } = {}) => {
+  const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/imaging`), {
+    headers: headersFor(language),
+    timeout: 15000,
+    signal,
+  })
+  return data
+}
+
+// Pictures and the export are plain GETs the browser can use directly (an <img> source, a download link).
+export const sliceUrl = (caseId, seriesId, n, preset) =>
+  apiUrl(`${V2}/cases/${caseId}/imaging/${seriesId}/slices/${n}${preset ? `?window=${encodeURIComponent(preset)}` : ''}`)
+export const exportUrl = (caseId, seriesId) => apiUrl(`${V2}/cases/${caseId}/imaging/${seriesId}/export`)
+
 export const deleteAttachment = (caseId, attachmentId) =>
   axios.delete(apiUrl(`${V2}/cases/${caseId}/attachments/${attachmentId}`), { timeout: 15000 }).then(
     () => true,

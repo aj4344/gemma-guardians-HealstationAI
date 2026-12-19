@@ -80,6 +80,25 @@ low_confidence_pages, not_processed_pages, empty_pages}`. Processing can end `RE
 - `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_TYPE | TYPE_MISMATCH | POLYGLOT_FILE`, `409 TOO_MANY_ATTACHMENTS`,
   `507 STORAGE_FULL`, `400 EMPTY_FILE | NO_FILE | MULTIPLE_FILES` — nothing is kept.
 
+### Imaging (viewer and export)
+
+Everything here serves **de-identified** images only (INV-7). A case can only reach its own series; a malformed or
+foreign series id is `404 NOT_FOUND`, and so is a case that was erased while the request ran.
+
+- `GET /api/v2/cases/{case_id}/imaging` → `{series: [{series_id, attachment_id, modality, body_part,
+  images_in_series, kind: "gray"|"rgb", presets, default_preset, pixel_spacing, slice_thickness, flagged_images,
+  exportable_images, slices: [{n, position, relative_s, may_contain_identifying_text, text_removed}]}]}`.
+  `series_id` is `<attachment_id>-<k>`. `relative_s` is seconds since the study's first image (dates are never kept).
+- `GET /api/v2/cases/{case_id}/imaging/{series_id}/slices/{n}?window=<preset>` → `image/png`, 8-bit, rendered from
+  the stored 16-bit values through the chosen window. Presets: `auto` (the scanner's window, else the middle 98 % of
+  the values) and `full` for every grey image; for CT also `brain` (40/80), `subdural` (75/215), `lung` (−600/1500),
+  `bone` (400/1800) and `soft` (50/400). Or `center` and `width` together (`400 BAD_REQUEST` if invalid or unknown).
+  Colour images (ultrasound) are returned as stored. Header `X-Image-Flagged: true` marks an image that may still
+  carry identifying text: it can be looked at but is never exported.
+- `GET /api/v2/cases/{case_id}/imaging/{series_id}/export` → `application/zip` with `README.txt` and the
+  de-identified DICOM files (`IM0001.dcm`, …) of that series, without flagged images (`404` if none can be
+  exported). An explicit, user-triggered export (INV-5); the audit event arrives with the audit log (PRIV-08).
+
 `GET /api/v2/cases/{case_id}/attachments[/{attachment_id}]` returns `stage` (`RECEIVING`, `QUARANTINED`,
 `VALIDATING`, `SANITIZING`, `EXTRACTING`, `READY` or `REJECTED`), `progress`, `reason_code` with a localized
 message when rejected, and a de-identified `summary`. The original filename is never returned.

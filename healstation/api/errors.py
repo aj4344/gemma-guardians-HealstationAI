@@ -140,6 +140,12 @@ _STATUS_CODES = {400: "BAD_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404:
 def unhandled_response(request: Request, error: BaseException) -> JSONResponse:
     """Log an unexpected exception (redacted by the log record factory) and answer 500
     without any exception text."""
+    from healstation.store.keys import CaseKeyMissing
+
+    if isinstance(error, CaseKeyMissing) and _is_v2(request):
+        # The visit was erased while this request was running (a viewer still fetching pictures, say): the case
+        # is gone, which is what NOT_FOUND says. Not a server fault.
+        return error_response(request, "NOT_FOUND")
     logging.getLogger("healstation.api").error("Unhandled error", exc_info=error)
     if not _is_v2(request):
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
