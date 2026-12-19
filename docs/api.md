@@ -70,6 +70,29 @@ low_confidence_pages, not_processed_pages, empty_pages}`. Processing can end `RE
 message when rejected, and a de-identified `summary`. The original filename is never returned.
 `DELETE` removes the upload and everything derived from it.
 
+`GET /api/v2/cases/{case_id}/attachments/{attachment_id}/labs` — for a PDF report, what the rules parser read
+from it (`404` for anything else or while still processing):
+
+```json
+{"attachment_id": "…", "report_date": "2026-03-14", "date_source": "reported", "skipped": 0,
+ "results": [{"key": "potassium", "test": "Potassium", "value": 7.1, "value_text": "7.1", "unit": "mmol/L",
+              "ref_low": 3.5, "ref_high": 5.1, "ref_text": "3.5–5.1", "flag": "high",
+              "flag_source": "report_range", "page": 1, "source_text": "Potassium 7.1 mmol/L 3.5 - 5.1",
+              "canonical_value": 7.1, "canonical_unit": "mmol/L", "unit_assumed": false,
+              "verify": false, "ocr": false}],
+ "summary": {"text": "Lab report dated 2026-03-14. Abnormal: …", "words": 45, "age_days": 6,
+             "old_result": false, "abnormal": 1, "values": 1}}
+```
+
+Only tests in the built-in catalogue are read (`healstation/labs/catalogue.py`); a value is returned only when a
+known test name starts its line and a number follows, and `source_text` is the line it came from.
+`flag` is the report's own marker or, failing that, its printed reference range; it is `null` when the report
+gives neither (it is never guessed). `value`/`unit` are as printed; `canonical_*` are converted (mg/dL,
+mmol/L, g/dL, /µL…) and absent when the unit cannot be converted. `unit_assumed` means the report printed no
+unit; `verify` means the number came from a low-confidence scan and should be checked by a person. The
+`summary` is written in the request language (`Accept-Language`), lists abnormal results first and keeps every
+number as printed; an `old_result` is older than `LAB_RESULT_MAX_AGE_DAYS`.
+
 ### Voice input
 
 `POST /api/v2/cases/{case_id}/transcriptions` — multipart: optional field `language` (`en|hi|mr`), then the

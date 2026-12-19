@@ -152,7 +152,8 @@ The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The
 | Method | Path | Description |
 |---|---|---|
 | POST, DELETE | `/api/v2/cases`, `/api/v2/cases/{id}` | Start a visit; end it and erase everything |
-| POST | `/api/v2/cases/{id}/attachments` | Stream one photo (multipart); status at `GET .../attachments/{att}` |
+| POST | `/api/v2/cases/{id}/attachments` | Stream one photo or PDF report (multipart); status at `GET .../attachments/{att}` |
+| GET | `/api/v2/cases/{id}/attachments/{att}/labs` | Lab values read from a PDF report, with sources and a short summary |
 | POST | `/api/v2/cases/{id}/transcriptions` | Voice recording → transcript to confirm |
 | POST | `/api/v2/cases/{id}/assess` | Safety rules answer at once; full assessment runs as a job |
 | GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |

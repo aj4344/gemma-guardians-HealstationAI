@@ -10,6 +10,7 @@ from healstation.api.errors import ApiError, localized, request_language
 from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import ID_PATTERN, load_case
 from healstation.ingest.multipart import receive_single_file
+from healstation.labs.summary import build_summary
 from healstation.runtime import Runtime, get_runtime
 from healstation.security.context import mark_sensitive
 from healstation.store.models import Attachment
@@ -123,3 +124,16 @@ def delete_attachment(case_id: str, attachment_id: str, runtime: Runtime = Depen
     attachment = _load_attachment(runtime, case_id, attachment_id)
     runtime.attachments.delete(attachment)
     return Response(status_code=204)
+
+
+@router.get("/{case_id}/attachments/{attachment_id}/labs")
+def get_labs(case_id: str, attachment_id: str, request: Request, runtime: Runtime = Depends(get_runtime)):
+    """What was read from a report: the values with their sources and a short summary, abnormal first (PDF-03/05)."""
+    attachment = _load_attachment(runtime, case_id, attachment_id)
+    tables = runtime.attachments.derivatives(case_id, attachment.id, type_="lab_table")
+    if not tables:
+        raise ApiError("NOT_FOUND")
+    report = tables[0]["content"]
+    pages = (runtime.attachments.summary(case_id, attachment) or {}).get("pages")
+    summary = build_summary(report, request_language(request), runtime.settings.lab_result_max_age_days, pages=pages)
+    return {"attachment_id": attachment.id, **report, "summary": summary}

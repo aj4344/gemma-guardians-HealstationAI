@@ -51,6 +51,36 @@ def minimal_pdf(text: str = "Haemoglobin 9.5 g/dL") -> bytes:
     return out.getvalue()
 
 
+def text_pdf(lines: list[str]) -> bytes:
+    """A one-page PDF whose text layer holds ``lines``, one per row."""
+
+    def esc(line: str) -> str:
+        return line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    rows = "\n".join(f"({esc(line)}) Tj T*" for line in lines)
+    content = f"BT /F1 10 Tf 14 TL 40 760 Td\n{rows}\nET".encode("latin-1")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % number + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for offset in offsets:
+        out.write(b"%010d 00000 n \n" % offset)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref))
+    return out.getvalue()
+
+
 def scanned_pdf(pages: list[list[str]], dpi: int = 200) -> bytes:
     """A PDF with no text layer: each page is a photograph of printed lines (a scan)."""
     from PIL import Image, ImageDraw, ImageFont

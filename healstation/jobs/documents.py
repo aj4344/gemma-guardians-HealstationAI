@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from healstation.ingest import ocr
 from healstation.ingest.pdf.extract import extract_document
 from healstation.ingest.pdf.sandbox import PdfRejected
 from healstation.ingest.service import EXTRACTING, SANITIZING
 from healstation.jobs.attachments import AttachmentJob, reject_on_failure
 from healstation.jobs.queue import JobContext, JobError, JobSpec
+from healstation.labs.parser import parse_report
 from healstation.security.context import mark_sensitive
 
 if TYPE_CHECKING:
@@ -33,6 +35,10 @@ def pdf_spec(runtime: Runtime) -> JobSpec:
         for page in document.pages:
             mark_sensitive(page.text)
 
+        job.stage(EXTRACTING, 0.8)
+        labs = parse_report(document.pages, low_confidence=ocr.LOW_CONFIDENCE)
+        runtime.attachments.add_derivative(job.attachment, "lab_table", content=labs.as_dict())
+
         job.stage(EXTRACTING, 0.9)
         runtime.attachments.add_derivative(
             job.attachment,
@@ -50,7 +56,15 @@ def pdf_spec(runtime: Runtime) -> JobSpec:
                 ]
             },
         )
-        return job.finish({"type": "report", **document.summary()})
+        return job.finish(
+            {
+                "type": "report",
+                **document.summary(),
+                "lab_values": len(labs.results),
+                "abnormal_values": sum(1 for r in labs.results if r.flag in {"high", "low", "abnormal"}),
+                "report_date": labs.report_date,
+            }
+        )
 
     def timeout(_payload: dict) -> float:
         parse = settings.pdf_parser_cpu_seconds * 2 + 10
