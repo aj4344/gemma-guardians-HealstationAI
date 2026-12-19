@@ -32,7 +32,7 @@ Safety comes first and does not depend on the model:
 
 1. **Toxin fast lane** — poisoning and chemical exposure are recognised before anything else.
 2. **Red-flag guardrail** — chest pain, stroke signs, breathing distress, severe bleeding, unconsciousness,
-   seizures, anaphylaxis and self-harm risk are detected by deterministic rules in all three languages.
+   seizures, snakebite, anaphylaxis and self-harm risk are detected by deterministic rules in all three languages.
 3. **Critical vital signs** — a critical reading always means HIGH urgency.
 4. **Gemma 4** assesses everything else; when it is unavailable or unsure, a rules-based classifier
    (HEART, BE-FAST and trauma scoring) takes over. A model can raise urgency but never lower what a safety
@@ -190,10 +190,14 @@ gemma-guardians-HealstationAI/
 │   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper
 │   ├── security/           #   log redaction
 │   ├── triage/             #   safety rules, Gemma client, prompts, fallback, localization
+│   ├── labs/               #   lab-report parsing, unit normalisation, critical-value floor
+│   ├── fusion/             #   clinical context with provenance, prompt budget
+│   ├── evaluation/         #   vignette loader, safety metrics, release gate (QA-01..03)
 │   ├── speech/             #   speech-to-text, text-to-speech, response audio files
 │   ├── directory/          #   static specialist directory
 │   └── assets/fonts/       #   Noto Sans / Noto Sans Devanagari (OFL)
 ├── emergency_triage/       # HEART / BE-FAST / trauma scoring, hospital routing, fairness metrics
+├── eval/                   # labelled vignettes (unreviewed seed set); reports are git-ignored
 ├── tests/                  # pytest suite
 ├── scripts/                # benchmarks, spikes, lockfile tool, manual smoke tests
 ├── docs/                   # PRD, ADRs, architecture, API, benchmarks, spike results
@@ -243,6 +247,11 @@ ruff check . && ruff format --check . # lint and format (same as CI)
 cd frontend && npm run lint && npm run build
 sh scripts/lock_deps.sh               # after changing requirements*.txt
 ```
+
+Clinical safety is measured, not assumed: `python scripts/eval_triage.py` runs labelled vignettes through the
+full pipeline and applies the release gate (under-triage, sensitivity for HIGH, per-language parity). The shipped
+vignettes are an **unreviewed seed set**, so the gate reports `NOT_EVALUABLE` until clinicians review a full set.
+See [docs/evaluation.md](docs/evaluation.md).
 
 CI runs the backend suite on Python 3.10 and 3.13, lint, dependency audits (`pip-audit`, `npm audit`),
 secret scanning (`gitleaks`) and the frontend build on every pull request.
