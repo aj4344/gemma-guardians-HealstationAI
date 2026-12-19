@@ -85,7 +85,7 @@ async def assess(case_id: str, body: AssessRequest, request: Request, runtime: R
 
 def _start_assessment(runtime, case, body, language, vitals, response_language):
     case_id = case.id
-    pending = runtime.labs.pending(case_id)
+    pending = runtime.labs.pending(case_id) + runtime.vision.pending(case_id)
     # Critical values already read from this case's reports count before any model runs (PDF-04, INV-1).
     fast = fast_path.evaluate(
         body.symptoms_confirmed,
@@ -93,6 +93,7 @@ def _start_assessment(runtime, case, body, language, vitals, response_language):
         vitals,
         lab_findings=runtime.labs.critical_findings(case_id),
         symptom_sources=body.symptom_sources,
+        image_findings=runtime.vision.escalations(case_id),
     )
 
     digest = hashlib.sha256(

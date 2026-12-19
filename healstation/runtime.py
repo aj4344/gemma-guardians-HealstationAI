@@ -13,6 +13,7 @@ from datetime import datetime
 
 from fastapi import Request
 
+from healstation.evaluation.imaging import signoff_recorded
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.labs.service import CaseLabs
@@ -27,6 +28,7 @@ from healstation.store.idempotency import IdempotencyStore
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
 from healstation.store.retention import Sweeper
+from healstation.vision.service import CaseVision
 
 logger = logging.getLogger("healstation")
 
@@ -61,6 +63,7 @@ class Runtime:
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
         self.labs = CaseLabs(self.attachments, self.settings)
+        self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
         self.malware_scanner = None
@@ -86,12 +89,14 @@ class Runtime:
         from healstation.jobs.attachments import image_spec, transcription_spec
         from healstation.jobs.documents import pdf_spec
         from healstation.jobs.imaging import dicom_spec
+        from healstation.jobs.vision import assist_spec
 
         self.queue.register("assess", assessment_spec(self))
         self.queue.register("process_image", image_spec(self))
         self.queue.register("process_pdf", pdf_spec(self))
         self.queue.register("process_dicom", dicom_spec(self))
         self.queue.register("transcribe", transcription_spec(self))
+        self.queue.register("vision_assist", assist_spec(self))
 
     def dispatch_attachment(self, attachment) -> str | None:
         """Start processing a quarantined upload. When the queue is full it stays
@@ -109,9 +114,33 @@ class Runtime:
         attachment.job_id = job_id
         return job_id
 
+    def dispatch_assist(self, case_id: str, attachment_id: str) -> None:
+        """Queue the model's reading of a finished photo or scan, when the assist is on (IMGX-08).
+
+        With the assist off this does nothing at all: no job, no model call. The assist is optional, so a full
+        queue or any error here never affects the upload, which is already READY."""
+        if not self.vision.enabled:
+            return
+        try:
+            attachment = self.attachments.get(case_id, attachment_id)
+            if attachment is None or not self.vision.candidates(attachment):
+                return
+            self.vision.set_state(attachment, "queued")
+            try:
+                self.queue.submit("vision_assist", case_id, {"attachment_id": attachment_id}, ref_id=attachment_id)
+            except QueueFull:
+                self.vision.set_state(attachment, "not_started")
+        except Exception as error:  # e.g. the case was erased meanwhile
+            logger.warning("Picture reading not started", extra={"hs": {"error_type": type(error).__name__}})
+
     def start(self) -> None:
         if self._started:
             return
+        if self.vision.enabled and not signoff_recorded():
+            logger.warning(
+                "ENABLE_IMAGING_ASSIST is on, but the validation required by PRD QA-05 has not been signed off "
+                "(eval/imaging/README.md). Its observations are unvalidated."
+            )
         # Nothing can still be writing at startup: remove what a crash left behind first (ING-09).
         self.sweeper.sweep(startup=True)
         self.queue.start()

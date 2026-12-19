@@ -159,9 +159,12 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   advice in their language ("take it again in daylight"). A photo of a **lab report** is read like a PDF (OCR, then
   the same lab table and critical-value rules); a photo of a **patient** (wound, rash, eye) is kept with the visit.
 
-**Not yet available** (see the [PRD](docs/PRD.md)): **the AI does not look at scans or clinical photos**
-(`ENABLE_IMAGING_ASSIST` stays off until the validation in PRD QA-05 has been done). The photo/report classifier was
-checked on synthetic images only; its accuracy on real phone photos is not yet measured.
+**Not yet available** (see the [PRD](docs/PRD.md)): **by default the AI does not look at scans or clinical photos.**
+The code that lets it describe a picture and raise a warning exists (`ENABLE_IMAGING_ASSIST`, off) but has only been
+tested against a stub: it stays off until the validation plan in [`eval/imaging/`](eval/imaging/README.md) (PRD QA-05)
+has been carried out and signed off. Switched on, it can only *raise* an urgency, and everything it says is shown as
+"AI observations — not a diagnosis — requires clinician/radiologist review". The photo/report classifier was checked
+on synthetic images only; its accuracy on real phone photos is not yet measured.
 
 ## API
 

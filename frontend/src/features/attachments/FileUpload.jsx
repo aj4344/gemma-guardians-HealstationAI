@@ -3,6 +3,7 @@ import { Section, SectionDesc, SectionTitle } from '../../components/layout.styl
 import { FileCard, FileGrid, FileInfo, FileName, FilePreview, FileSize, RemoveButton, UploadArea, UploadZone } from './styles.js'
 import { FileProblem, FileStatus, RetryButton } from './status.styles.js'
 import { Status } from '../intake/styles.js'
+import { AssistNotes } from '../imaging/AssistNotes.jsx'
 import { MAX_FILES } from './useAttachments.js'
 
 const STAGE_LABEL = {
@@ -21,7 +22,7 @@ const statusText = (item, t) => {
   return `⚠️ ${t.upload_failed}`
 }
 
-export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem, t, theme }) {
+export function FileUpload({ addFiles, assist, items, readyCount, removeItem, retryItem, t, theme }) {
   const full = items.length >= MAX_FILES
   const pick = (event) => {
     addFiles(event.target.files)
@@ -69,7 +70,7 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
         </Status>
       </UploadArea>
 
-      {items.length > 0 && <FileProblem as="p" $info>{t.files_not_analysed}</FileProblem>}
+      {items.length > 0 && <FileProblem as="p" $info>{assist?.enabled ? t.files_assisted : t.files_not_analysed}</FileProblem>}
 
       {items.length > 0 && (
         <FileGrid>
@@ -91,6 +92,7 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
                 {item.state === 'ready' && item.advice?.length > 0 && (
                   <FileProblem as="p" $advice role="status" data-testid="photo-advice">{item.advice.join(' ')}</FileProblem>
                 )}
+                {item.state === 'ready' && <AssistNotes assist={assist} source={`image:${item.attachmentId}`} />}
                 {(item.state === 'rejected' || item.state === 'failed') && item.message && (
                   <FileProblem role="alert">{item.message}</FileProblem>
                 )}

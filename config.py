@@ -137,6 +137,10 @@ DICOM_WORKER_CPU_SECONDS = env_int("DICOM_WORKER_CPU_SECONDS", 150)
 DICOM_WORKER_MEMORY_MB = env_int("DICOM_WORKER_MEMORY_MB", 2560)
 # AI observations on photos and scans: off until the validation in QA-05 has been done (decision D3).
 ENABLE_IMAGING_ASSIST = env_bool("ENABLE_IMAGING_ASSIST", False)
+# At most this many pictures per upload are shown to the model (a CT study has hundreds of slices).
+IMAGING_ASSIST_MAX_IMAGES = env_int("IMAGING_ASSIST_MAX_IMAGES", 4)
+# Longest side of a picture sent to the model. Smaller is faster on a CPU; not yet measured (SPIKE-02).
+IMAGING_ASSIST_IMAGE_EDGE_PX = env_int("IMAGING_ASSIST_IMAGE_EDGE_PX", 896)
 MAX_ATTACHMENTS_PER_CASE = env_int("MAX_ATTACHMENTS_PER_CASE", 10)
 MAX_RECORDINGS_PER_CASE = env_int("MAX_RECORDINGS_PER_CASE", 20)
 
@@ -149,6 +153,8 @@ POOL_PDF = env_int("POOL_PDF", 2)
 POOL_IMAGING = env_int("POOL_IMAGING", 1)
 TIMEOUT_OCR_PAGE_S = env_int("TIMEOUT_OCR_PAGE_S", 20)
 TIMEOUT_IMAGING_S = env_int("TIMEOUT_IMAGING_S", 180)
+# The whole of one upload's picture reading (all its pictures), and the share one picture may take.
+TIMEOUT_IMAGING_ASSIST_S = env_int("TIMEOUT_IMAGING_ASSIST_S", 240)
 # Speech-to-text gets 2 x the recording's duration + 30 s.
 
 # ── Storage budget (RES-05) ───────────────────────────────────────────────────

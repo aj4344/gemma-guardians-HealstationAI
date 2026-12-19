@@ -186,5 +186,11 @@ export function useAttachments({ language, t, ensureCase, currentCaseId }) {
     .map((item) => item.attachmentId)
     .join(',')
 
-  return { items, busy, readyCount, scanKey, addFiles, removeItem, retryItem, reset }
+  // Changes whenever the set of finished uploads changes: the AI's reading of pictures is looked up again.
+  const readyKey = items
+    .filter((item) => item.state === 'ready')
+    .map((item) => item.attachmentId)
+    .join(',')
+
+  return { items, busy, readyCount, scanKey, readyKey, addFiles, removeItem, retryItem, reset }
 }

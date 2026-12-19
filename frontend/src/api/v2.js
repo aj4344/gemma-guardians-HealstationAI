@@ -131,6 +131,16 @@ export const listImaging = async (caseId, language, { signal } = {}) => {
   return data
 }
 
+// What the AI said about the visit's pictures (IMGX-08): always answers, with `enabled: false` while the assist is off.
+export const getAssist = async (caseId, language, { signal } = {}) => {
+  const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/assist`), {
+    headers: headersFor(language),
+    timeout: 15000,
+    signal,
+  })
+  return data
+}
+
 // Pictures and the export are plain GETs the browser can use directly (an <img> source, a download link).
 export const sliceUrl = (caseId, seriesId, n, preset) =>
   apiUrl(`${V2}/cases/${caseId}/imaging/${seriesId}/slices/${n}${preset ? `?window=${encodeURIComponent(preset)}` : ''}`)

@@ -15,6 +15,9 @@ from healstation.triage import guardrails, model_health, pipeline, schema, toxin
 from healstation.triage.fast_path import max_urgency
 from healstation.triage.prompts import GEMMA_SYSTEM_PROMPT, PROMPT_VERSION
 from healstation.triage.vitals import format_vitals_for_prompt
+from healstation.vision import flags as image_flags
+from healstation.vision import prompts as vision_prompts
+from healstation.vision import schema as vision_schema
 
 if TYPE_CHECKING:
     from healstation.runtime import Runtime
@@ -30,6 +33,11 @@ def versions() -> dict[str, Any]:
             "red_flags": guardrails.RULES_VERSION,
             "toxin": toxin.RULES_VERSION,
             "critical_labs": critical.table_version(),
+            "image_flags": image_flags.RULES_VERSION,
+        },
+        "imaging_assist": {
+            "prompt": vision_prompts.PROMPT_VERSION,
+            "schema": vision_schema.SCHEMA_VERSION,
         },
         "model": {"tag": LOCAL_GEMMA_MODEL, "digest": (model_health.last() or {}).get("digest")},
     }
@@ -148,6 +156,7 @@ def _context_for_model(runtime: Runtime, case_id: str, payload: dict, fast: dict
         fast_path=fast,
         reports=runtime.labs.reports(case_id),
         max_age_days=runtime.settings.lab_result_max_age_days,
+        picture_notes=runtime.vision.observations(case_id),
     )
     if not any(item.kind in {"labs_abnormal", "documents", "labs_normal", "images"} for item in context.items):
         return None, {"sources": context.sources(), "truncated": []}
@@ -172,6 +181,7 @@ def _fast_path_now(runtime: Runtime, case_id: str, payload: dict, sources: list[
         payload["vitals"],
         lab_findings=runtime.labs.critical_findings(case_id),
         symptom_sources=sources,
+        image_findings=runtime.vision.escalations(case_id),
     )
     rank = fast_rules.URGENCY_RANK
     return later if rank[later["urgency"]] >= rank[earlier["urgency"]] else earlier

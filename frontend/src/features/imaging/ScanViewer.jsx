@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { exportUrl, sliceUrl } from '../../api/v2.js'
 import { Section, SectionDesc, SectionTitle } from '../../components/layout.styles.js'
 import { Caption, Controls, DownloadLink, Frame, StepButton, ViewerCard, ViewerHeading, WindowButton, WindowRow } from './styles.js'
+import { AssistNotes, AssistPending } from './AssistNotes.jsx'
 import { useImaging } from './useImaging.js'
 
 const fill = (text, values) => Object.entries(values).reduce((out, [key, value]) => out.replace(`{${key}}`, value), text)
 
-function Series({ caseId, series, t }) {
+function Series({ assist, caseId, series, t }) {
   const [index, setIndex] = useState(0)
   const [preset, setPreset] = useState(series.default_preset)
   const total = series.slices.length
@@ -76,6 +77,8 @@ function Series({ caseId, series, t }) {
       {slice.may_contain_identifying_text && <Caption $warn role="alert">{t.scan_flagged}</Caption>}
       {series.flagged_images > 0 && <Caption $warn>{fill(t.scan_flagged_count, { count: series.flagged_images })}</Caption>}
 
+      <AssistNotes assist={assist} source={`dicom:${series.series_id}`} />
+
       {series.exportable_images > 0 && (
         <DownloadLink href={exportUrl(caseId, series.series_id)} download>
           {t.scan_export}
@@ -87,15 +90,16 @@ function Series({ caseId, series, t }) {
 
 // De-identified CT / X-ray images of this visit with window presets and scrolling (IMGX-06). Everything shown has
 // been de-identified on the server; nothing is cached or stored in the browser.
-export function ScanViewer({ caseId, language, scanKey, t }) {
+export function ScanViewer({ assist, caseId, language, scanKey, t }) {
   const series = useImaging({ caseId, scanKey, language })
   if (!series.length) return null
   return (
     <Section>
       <SectionTitle>{t.scan_title}</SectionTitle>
       <SectionDesc>{t.scan_desc}</SectionDesc>
+      <AssistPending assist={assist} t={t} />
       {series.map((entry) => (
-        <Series key={entry.series_id} caseId={caseId} series={entry} t={t} />
+        <Series key={entry.series_id} assist={assist} caseId={caseId} series={entry} t={t} />
       ))}
     </Section>
   )

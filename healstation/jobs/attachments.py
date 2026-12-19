@@ -132,7 +132,9 @@ def image_spec(runtime: Runtime) -> JobSpec:
             summary["quality_issues"] = issues
         if reading.kind == photos.DOCUMENT:
             summary.update(read_document_photo(runtime, job, reading.page))
-        return job.finish(summary)
+        result = job.finish(summary)
+        runtime.dispatch_assist(ctx.case_id, job.attachment.id)  # IMGX-09; a no-op while the assist is off
+        return result
 
     return JobSpec(
         resource="ocr",

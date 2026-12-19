@@ -76,7 +76,9 @@ def dicom_spec(runtime: Runtime) -> JobSpec:
                     },
                     data=image.dicom,
                 )
-        return job.finish(processed.summary())
+        result = job.finish(processed.summary())
+        runtime.dispatch_assist(ctx.case_id, job.attachment.id)  # IMGX-08; a no-op while the assist is off
+        return result
 
     return JobSpec(
         resource="imaging",

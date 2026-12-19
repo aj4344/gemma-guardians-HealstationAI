@@ -47,3 +47,31 @@ def client(runtime):
     import api
 
     return TestClient(api.app)
+
+
+@pytest.fixture
+def on_runtime(tmp_path):
+    """Like ``runtime``, with the imaging assist switched on (IMGX-08)."""
+    import api
+    from healstation.runtime import Runtime
+    from healstation.settings import Settings
+    from healstation.store.crypto import new_key
+
+    settings = Settings(
+        data_dir=tmp_path / "data", kek_use_keyring=False, kek_auto_create=False, enable_imaging_assist=True
+    )
+    rt = Runtime(settings, kek=new_key())
+    rt.start()
+    api.app.state.runtime = rt
+    yield rt
+    rt.stop()
+    api.app.state.runtime = None
+
+
+@pytest.fixture
+def on_client(on_runtime):
+    from fastapi.testclient import TestClient
+
+    import api
+
+    return TestClient(api.app)

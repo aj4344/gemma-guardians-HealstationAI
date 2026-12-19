@@ -26,6 +26,7 @@ import { VoiceInput } from './features/intake/VoiceInput.jsx'
 import { TextInput } from './features/intake/TextInput.jsx'
 import { FileUpload } from './features/attachments/FileUpload.jsx'
 import { ScanViewer } from './features/imaging/ScanViewer.jsx'
+import { useAssist } from './features/imaging/useAssist.js'
 import { SubmitSection } from './features/assessment/SubmitSection.jsx'
 import { ResultPanel } from './features/assessment/ResultPanel.jsx'
 import { FindDoctorsButton, FindDoctorsButtonContainer, FindDoctorsDescription } from './features/case/styles.js'
@@ -52,6 +53,7 @@ function App() {
   const recorder = useRecorder({ language, t, ensureCase });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
   const files = useAttachments({ language, t, ensureCase, currentCaseId });
+  const assist = useAssist({ caseId, readyKey: files.readyKey, language });
   const {
     showLocationPrompt,
     userLocation,
@@ -165,8 +167,8 @@ function App() {
                 transcription={recorder.transcription}
               />
               <TextInput isGeneratingDiagnosis={isGeneratingDiagnosis} setTextInput={setTextInput} setVitalSigns={setVitalSigns} t={t} textInput={textInput} theme={theme} vitalSigns={vitalSigns} />
-              <FileUpload addFiles={files.addFiles} items={files.items} readyCount={files.readyCount} removeItem={files.removeItem} retryItem={files.retryItem} t={t} theme={theme} />
-              <ScanViewer caseId={caseId} language={language} scanKey={files.scanKey} t={t} />
+              <FileUpload addFiles={files.addFiles} assist={assist} items={files.items} readyCount={files.readyCount} removeItem={files.removeItem} retryItem={files.retryItem} t={t} theme={theme} />
+              <ScanViewer assist={assist} caseId={caseId} language={language} scanKey={files.scanKey} t={t} />
               <SubmitSection confirmed={recorder.confirmed} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
               {hasVisitData && <EndVisitButton onClick={resetConsultation} t={t} />}
             </PanelContent>

@@ -91,6 +91,35 @@ photos are still kept: the advice is for the worker, it never blocks an upload.
 - `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_TYPE | TYPE_MISMATCH | POLYGLOT_FILE`, `409 TOO_MANY_ATTACHMENTS`,
   `507 STORAGE_FULL`, `400 EMPTY_FILE | NO_FILE | MULTIPLE_FILES` — nothing is kept.
 
+### Picture reading by the AI (`ENABLE_IMAGING_ASSIST`, off by default)
+
+Neither the model nor this product has been validated for reading CT, X-ray or clinical photos (PRD QA-05; SPIKE-02
+is open), so this is **off**: with it off no job is queued and no model call is ever made for a picture. Switched on
+(and logged as unvalidated at start-up), each finished clinical photo and each finished scan is read by a job on the
+model's queue: a photo goes as one picture; a scan as at most `IMAGING_ASSIST_MAX_IMAGES` evenly spread, already
+de-identified key images in their default window, at most `IMAGING_ASSIST_IMAGE_EDGE_PX` on the longest side. Never
+sent: an image that may carry identifying text, a photographed report (those are OCR'd and parsed), a photo whose kind
+could not be told.
+
+The model may only describe and flag. Its reply is `{observations[], urgent_flags[], quality_issues[], confidence}`
+(`healstation/vision/schema.py`); an unfamiliar flag becomes `other`, an unusable reply is corrected once and then
+dropped — no observation, never "looks fine". A flag can only **raise** the assessment (INV-2): `possible_bleed`,
+`possible_pneumothorax` and `mass_effect` → HIGH, `possible_fracture` and `other` → MEDIUM (a draft table awaiting
+clinician approval, `healstation/vision/flags.py`). The reason cites `image:<attachment id>` or `dicom:<series id>`
+and ends with the label of INV-10.
+
+- `GET /api/v2/cases/{case_id}/assist` → `{enabled, validated, label, pending, items: [{source, attachment_id, kind:
+  "photo"|"scan", observations[], urgent_flags: [{flag, text, urgency}], quality_issues[], confidence, label}]}`.
+  `label` is always "AI observations — not a diagnosis — requires clinician/radiologist review" in the language of the
+  request. `pending` counts uploads still being read (an assessment started now will not include them; `pending_reports`
+  of the assess response includes them). `validated` is true only once `eval/imaging/signoff.json` exists. With the
+  assist off it answers `{enabled: false, items: []}`.
+- An attachment's `summary.assist` is `queued`, `done`, `partial`, `unavailable` (model down or no usable reply) or
+  `not_started` (the queue was full). The upload itself is READY either way.
+- Observation text is model output about a patient: it is kept encrypted with the case, scrubbed from logs (INV-4)
+  and deleted with the upload. The assessment's `versions.imaging_assist` and `versions.rules.image_flags` name the
+  prompt, schema and flag table that produced it.
+
 ### Imaging (viewer and export)
 
 Everything here serves **de-identified** images only (INV-7). A case can only reach its own series; a malformed or

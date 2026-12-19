@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to signoff.json ONLY after the validation report has been reviewed. The presence of a complete signoff.json is what the product reports as 'validated'; it does not turn the assist on.",
+  "product_owner": "",
+  "clinician": "",
+  "report": "path to the committed validation report under eval/imaging/",
+  "date": "YYYY-MM-DD"
+}

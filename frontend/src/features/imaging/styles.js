@@ -99,3 +99,36 @@ export const DownloadLink = styled.a`
   text-decoration: none;
   align-self: flex-start;
 `
+
+// The AI's observations on a picture: set apart from everything the system knows for certain, and always labelled.
+export const AssistBox = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  border: 1px dashed #b45309;
+  border-radius: 8px;
+  background: ${(props) => props.theme.cardBg};
+`
+
+export const AssistLabel = styled.strong`
+  font-size: 0.85rem;
+  color: #b45309;
+`
+
+export const AssistLine = styled.span`
+  display: block;
+  font-size: 0.9rem;
+  color: ${(props) => props.theme.text};
+`
+
+export const AssistFlag = styled.span`
+  display: inline-block;
+  margin: 0 0.4rem 0.4rem 0;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: ${(props) => (props.$high ? '#991b1b' : '#92400e')};
+  background: ${(props) => (props.$high ? '#fee2e2' : '#fef3c7')};
+`

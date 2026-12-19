@@ -56,6 +56,8 @@ class Settings:
     dicom_worker_cpu_seconds: int = config.DICOM_WORKER_CPU_SECONDS
     dicom_worker_memory_mb: int = config.DICOM_WORKER_MEMORY_MB
     enable_imaging_assist: bool = config.ENABLE_IMAGING_ASSIST
+    imaging_assist_max_images: int = config.IMAGING_ASSIST_MAX_IMAGES
+    imaging_assist_image_edge_px: int = config.IMAGING_ASSIST_IMAGE_EDGE_PX
     max_attachments_per_case: int = config.MAX_ATTACHMENTS_PER_CASE
     max_recordings_per_case: int = config.MAX_RECORDINGS_PER_CASE
 
@@ -72,6 +74,7 @@ class Settings:
     timeout_llm_s: float = config.TIMEOUT_LLM_S
     timeout_ocr_page_s: float = config.TIMEOUT_OCR_PAGE_S
     timeout_imaging_s: float = config.TIMEOUT_IMAGING_S
+    timeout_imaging_assist_s: float = config.TIMEOUT_IMAGING_ASSIST_S
 
     storage_quota_bytes: int = int(config.CASE_STORAGE_QUOTA_GB * 1024 * MB)
     min_free_disk_bytes: int = int(config.MIN_FREE_DISK_GB * 1024 * MB)

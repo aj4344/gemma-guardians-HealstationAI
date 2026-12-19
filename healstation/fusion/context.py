@@ -75,6 +75,14 @@ def _lab_line(result: dict, language: str) -> str:
     return f"{text} ({', '.join(notes)})" if notes else text
 
 
+def picture_note(note: dict) -> str:
+    """What the picture-reading step said about one picture, marked as an unverified AI observation (INV-10)."""
+    parts = list(note.get("observations") or [])
+    if note.get("urgent_flags"):
+        parts.append("AI warning flags: " + ", ".join(note["urgent_flags"]))
+    return "AI observation of a picture (unverified, not a diagnosis): " + "; ".join(parts) if parts else ""
+
+
 def build_context(
     *,
     symptoms: str,
@@ -86,6 +94,7 @@ def build_context(
     fast_path: dict,
     reports: list[dict],
     max_age_days: int,
+    picture_notes: list[dict] | None = None,
 ) -> ClinicalContext:
     language = normalize_language(language)
     context = ClinicalContext(language, age, sex)
@@ -106,6 +115,8 @@ def build_context(
     for report in reports:
         summary = build_summary(report, language, max_age_days, pages=report.get("pages"))
         context.add("documents", summary["text"], [f"report:{report['attachment_id']}"])
+    for note in picture_notes or []:
+        context.add("images", picture_note(note), [note["source"]])
     if normal:
         lines = [_lab_line(result, language) for _id, result in normal[:MAX_LAB_LINES]]
         context.add("labs_normal", "Within range: " + "; ".join(lines), sorted({f"report:{i}" for i, _ in normal}))

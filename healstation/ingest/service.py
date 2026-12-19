@@ -337,6 +337,20 @@ class AttachmentService:
             )
         return derivative_id
 
+    def delete_derivatives(self, attachment: Attachment, type_: str) -> None:
+        """Remove what one kind of derivative of an upload holds (rows and files), e.g. before it is made again."""
+        with self.cases.db.session() as session:
+            rows = list(
+                session.scalars(
+                    select(Derivative).where(Derivative.attachment_id == attachment.id, Derivative.type == type_)
+                )
+            )
+            blob_ids = [row.blob_id for row in rows if row.blob_id]
+            for row in rows:
+                session.delete(row)
+        for blob_id in blob_ids:
+            self.cases.blobs.delete(attachment.case_id, blob_id)
+
     def derivatives(self, case_id: str, attachment_id: str | None = None, type_: str | None = None) -> list[dict]:
         sealer = self.cases.sealer(case_id)
         with self.cases.db.session() as session:

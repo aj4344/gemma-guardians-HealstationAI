@@ -34,10 +34,13 @@ def evaluate(
     vital_signs: dict[str, Any] | None = None,
     lab_findings: list | None = None,
     symptom_sources: Sequence[str] = ("typed",),
+    image_findings: list | None = None,
 ) -> dict[str, Any]:
     """The deterministic safety rules over everything known so far.
 
     ``lab_findings``: critical results already read from the case's reports (``labs.critical.Finding``).
+    ``image_findings``: warnings the AI raised on a photo or scan (``vision.flags.Escalation``); only present when
+    the imaging assist is on. Each can raise the result and is labelled as an AI observation (INV-2, INV-10).
     ``symptom_sources``: where the symptom text came from (``typed`` and/or ``transcript``); each reason
     cites the source it was derived from (FUS-03).
     """
@@ -84,6 +87,17 @@ def evaluate(
             flag = {"apply_guardrail": True, "matched_categories": ["critical_labs"], "confidence": 0.95}
             block = guardrails.build_emergency_action_block(flag, language)
             block["type"] = "critical_labs"
+
+    if image_findings:
+        # IMGX-08: an AI warning on a picture raises the result (HIGH or MEDIUM by flag) and never lowers it.
+        rules_fired.append("image_assist")
+        urgency = max_urgency(urgency, *(f.urgency for f in image_findings))
+        for finding in image_findings:
+            cite([finding.reason(language)], [finding.source])
+        if block is None and any(f.urgency == "high" for f in image_findings):
+            flag = {"apply_guardrail": True, "matched_categories": ["image_assist"], "confidence": 0.7}
+            block = guardrails.build_emergency_action_block(flag, language)
+            block["type"] = "image_assist"
 
     result: dict[str, Any] = {
         "urgency": urgency,
