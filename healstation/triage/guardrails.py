@@ -17,7 +17,7 @@ from healstation.triage.localization import (
 )
 
 # Version of the keyword and pattern tables below (QA-06).
-RULES_VERSION = "red-flags-v1"
+RULES_VERSION = "red-flags-v2"
 
 
 # ── Red-flag guardrail ────────────────────────────────────────────────────────
@@ -307,28 +307,35 @@ EXPLICIT_CRITICAL_KEYWORDS = {
 _SEP = r"[^\w.,;:!?\n।]+"
 
 
+# Natural speech puts words between the body part and the symptom ("very severe and sudden pain
+# in the middle of my chest", "सीने में बहुत तेज दर्द"). The gaps below allow up to five words (seven for "pain … chest" in English), but
+# never across a clause boundary, so "knee pain, chest is clear" does not match.
+_DEV = r"[^\s.,;:!?।|]"  # a Devanagari (or any) word character that is not clause punctuation
+_DEV_GAP = rf"(?:{_DEV}+\s+){{0,5}}?"
+_BODY_PART = r"(?:दिल|सीने|छाती|हृदय)"
+_PAIN_WORD = r"(?:दर्द|दबाव|जकड़न|भारीपन|वेदना|दुख|दडपण)"
+
 _RED_FLAG_PATTERNS: dict[str, list["re.Pattern[str]"]] = {
     "cardiac": [
-        # "pain in my heart", "pressure on the chest"
+        # "pain in my heart", "pressure on the chest", "pain in the middle of my chest"
         re.compile(
-            rf"\b(?:pain|ache|pressure|tightness|heaviness|discomfort)\b(?:{_SEP}\w+){{0,3}}?{_SEP}(?:heart|chest)\b"
+            rf"\b(?:pain|ache|pressure|tightness|heaviness|discomfort)\b(?:{_SEP}\w+){{0,7}}?{_SEP}(?:heart|chest)\b"
         ),
-        # "my chest hurts", "heart is aching"
+        # "my chest hurts", "heart is aching", "chest has been hurting very badly"
         re.compile(
-            rf"\b(?:heart|chest)\b(?:{_SEP}\w+){{0,2}}?{_SEP}(?:pain|pains|ache|aches|aching|pressure|tightness|heaviness|discomfort|hurts?|hurting)\b"
+            rf"\b(?:heart|chest)\b(?:{_SEP}\w+){{0,4}}?{_SEP}(?:pain|pains|ache|aches|aching|pressure|tightness|heaviness|discomfort|hurts?|hurting)\b"
         ),
-        re.compile(r"(?:दिल|सीने|छाती|हृदय)\S*\s+(?:\S+\s+){0,2}?(?:दर्द|दबाव|जकड़न|भारीपन|वेदना|दुख|दडपण)"),
-        re.compile(r"(?:दर्द|वेदना)\s+(?:\S+\s+){0,2}?(?:दिल|सीने|छाती|हृदय)"),
+        re.compile(rf"{_BODY_PART}{_DEV}*\s+{_DEV_GAP}{_PAIN_WORD}"),
+        re.compile(rf"(?:दर्द|वेदना|दडपण){_DEV}*\s+{_DEV_GAP}{_BODY_PART}"),
     ],
     "breathing_distress": [
         re.compile(
-            rf"\b(?:can'?t|cannot|unable to|hard to|difficult to|struggling to|trouble)\b(?:{_SEP}\w+){{0,2}}?{_SEP}(?:breathe|breathing)\b"
+            rf"\b(?:can'?t|cannot|unable to|hard to|difficult to|struggling to|trouble)\b(?:{_SEP}\w+){{0,3}}?{_SEP}(?:breathe|breathing)\b"
         ),
-        re.compile(r"सांस\S*\s+(?:\S+\s+){0,3}?(?:तकलीफ|दिक्कत|फूल|नहीं ले|रुक)"),
-        re.compile(r"श्वास\S*\s+(?:\S+\s+){0,3}?(?:त्रास|अडचण|येत नाही|कोंड|बंद)"),
+        re.compile(rf"सांस{_DEV}*\s+{_DEV_GAP}(?:तकलीफ|दिक्कत|फूल|नहीं ले|रुक)"),
+        re.compile(rf"श्वास{_DEV}*\s+{_DEV_GAP}(?:त्रास|अडचण|येत नाही|कोंड|बंद)"),
     ],
 }
-
 
 UNCERTAINTY_MARKERS = (
     "maybe",
