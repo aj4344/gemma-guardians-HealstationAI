@@ -14,6 +14,7 @@ and PyAV read straight from an encrypted blob without plaintext on disk.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import shutil
@@ -98,6 +99,12 @@ class BlobWriter(io.RawIOBase):
         os.replace(self._partial, self.path)
         self._finished = True
         super().close()
+
+    def __del__(self) -> None:
+        # IOBase.__del__ would call close() and commit whatever was written so far.
+        # A writer dropped without close() is an interrupted upload: discard it.
+        with contextlib.suppress(Exception):
+            self.abort()
 
     def abort(self) -> None:
         """Discard everything written so far; leaves no file behind."""

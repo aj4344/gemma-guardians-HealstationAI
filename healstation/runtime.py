@@ -16,6 +16,7 @@ from fastapi import Request
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.settings import Settings
+from healstation.speech import response_audio
 from healstation.store.assessments import AssessmentStore
 from healstation.store.blobs import BlobStore
 from healstation.store.cases import CaseStore
@@ -23,6 +24,7 @@ from healstation.store.crypto import KekSettings, load_kek
 from healstation.store.db import Database
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
+from healstation.store.retention import Sweeper
 
 logger = logging.getLogger("healstation")
 
@@ -58,6 +60,9 @@ class Runtime:
         self.assessments = AssessmentStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
         self.malware_scanner = None
+        self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)
+        self._stop_event = threading.Event()
+        self._maintenance: threading.Thread | None = None
         self._register_jobs()
         self.attachments.on_quarantined = self.dispatch_attachment
         self._started = False
@@ -92,10 +97,27 @@ class Runtime:
     def start(self) -> None:
         if self._started:
             return
+        # Nothing can still be writing at startup: remove what a crash left behind first (ING-09).
+        self.sweeper.sweep(startup=True)
         self.queue.start()
+        self.sweeper.redispatch()
+        self._stop_event.clear()
+        self._maintenance = threading.Thread(target=self._maintain, name="hs-maintenance", daemon=True)
+        self._maintenance.start()
         self._started = True
 
+    def _maintain(self) -> None:
+        while not self._stop_event.wait(self.settings.sweep_interval_seconds):
+            try:
+                self.sweeper.sweep()
+                self.sweeper.redispatch()
+            except Exception as error:  # keep the loop alive; the next pass retries
+                logger.error("Maintenance pass failed", extra={"hs": {"error_type": type(error).__name__}})
+
     def stop(self) -> None:
+        self._stop_event.set()
+        if self._maintenance is not None:
+            self._maintenance.join(timeout=2)
         self.queue.stop()
         self._started = False
         self.db.dispose()

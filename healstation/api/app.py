@@ -14,6 +14,7 @@ from healstation import __version__
 from healstation.api import v1, v2
 from healstation.api.errors import envelope, install_error_handlers, request_language
 from healstation.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from healstation.runtime import Runtime
 from healstation.settings import Settings
 from healstation.speech import response_audio
 
@@ -53,9 +54,11 @@ def _too_large_response(scope):
 async def lifespan(app: FastAPI):
     # Recordings from a previous run may hold patient data; purge stale ones.
     response_audio.cleanup_old_audio_files()
-    runtime = getattr(app.state, "runtime", None)
-    if runtime is not None:
-        runtime.start()
+    # Created here, not on the first request, so a missing key or unwritable data
+    # directory stops the server at launch and interrupted jobs resume at once.
+    if getattr(app.state, "runtime", None) is None:
+        app.state.runtime = Runtime()
+    app.state.runtime.start()
     yield
     runtime = getattr(app.state, "runtime", None)
     if runtime is not None:

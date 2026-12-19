@@ -98,6 +98,19 @@ def test_aborted_writer_leaves_no_file(tmp_path):
     assert list(blobs.case_dir(case_id).iterdir()) == []
 
 
+def test_abandoned_writer_never_commits_a_truncated_blob(tmp_path):
+    import gc
+
+    blobs = BlobStore(tmp_path)
+    case_id, blob_id, key = new_id(), new_id(), crypto.new_key()
+    writer = blobs.writer(case_id, blob_id, key)
+    writer.write(b"upload cut off by a dropped connection")
+    del writer  # dropped without close() or abort()
+    gc.collect()
+    assert not blobs.exists(case_id, blob_id)
+    assert list(blobs.case_dir(case_id).iterdir()) == []
+
+
 def test_storage_ids_cannot_escape_the_data_directory(tmp_path):
     blobs = BlobStore(tmp_path)
     for bad in ("../../etc", "CON", "a" * 32 + "/x", "A" * 32, "x\x00y"):
