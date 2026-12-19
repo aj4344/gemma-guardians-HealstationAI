@@ -10,9 +10,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from config import LOCAL_TRIAGE_CONFIDENCE_THRESHOLD
-from emergency_triage.offline_triage_engine import select_offline_first_triage
+from emergency_triage.offline_triage_engine import LOW_CONFIDENCE_SOURCE, select_offline_first_triage
 from healstation.triage import fallback, guardrails, model_client, toxin, vitals
 from healstation.triage.localization import (
+    LOW_CONFIDENCE_KEPT_NOTE,
     UNASSESSED_MESSAGES,
     enforce_doctor_response_language,
     localized_message,
@@ -123,6 +124,13 @@ def assess_symptoms(
 
             if triage_source == "local_gemma":
                 logger.info("Gemma 4 selected for offline-first triage.")
+            elif triage_source == LOW_CONFIDENCE_SOURCE:
+                # D8: a valid but doubtful model result that is more urgent than the rules is kept, and says why.
+                logger.info("Low-confidence model result kept because it is more urgent than the rules.")
+                triage_data = {
+                    **triage_data,
+                    "reasons": [localized_message(LOW_CONFIDENCE_KEPT_NOTE, language), *triage_data["reasons"]],
+                }
             elif triage_source == "emergency_fallback":
                 # The classifier explains itself in English only; Hindi and Marathi get fixed, reviewed-for-meaning texts.
                 localized = rules_only_content(language, triage_data["urgency"])
@@ -157,7 +165,7 @@ def assess_symptoms(
 
             # Build doctor response text from selected source when available
             doctor_text = ""
-            if triage_source == "local_gemma" and isinstance(local_triage_raw, dict):
+            if triage_source in {"local_gemma", LOW_CONFIDENCE_SOURCE} and isinstance(local_triage_raw, dict):
                 doctor_text = str(local_triage_raw.get("doctor_response", "")).strip()
             elif triage_source == "unassessed":
                 doctor_text = localized_message(UNASSESSED_MESSAGES, language)

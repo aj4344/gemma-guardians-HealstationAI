@@ -53,7 +53,35 @@ def test_malformed_local_output_falls_back_to_emergency():
     assert triage["reasons"] == ["Emergency classifier detected moderate risk"]
 
 
-def test_low_confidence_local_output_falls_back_to_emergency():
+def test_low_confidence_local_output_falls_back_to_emergency_when_it_is_not_more_urgent():
+    local_payload = {
+        "urgency": "low",
+        "reasons": ["Probably nothing"],
+        "actions": ["Rest"],
+        "specialist": "general",
+        "confidence": 0.21,
+    }
+    emergency_payload = {
+        "urgency": "medium",
+        "reasons": ["Emergency classifier detected moderate risk"],
+        "actions": ["Schedule clinic visit"],
+        "specialist": "general",
+        "confidence": 0.8,
+    }
+
+    triage, source = select_offline_first_triage(
+        local_payload=local_payload,
+        emergency_payload=emergency_payload,
+        confidence_threshold=0.6,
+    )
+
+    assert source == "emergency_fallback"
+    assert triage["urgency"] == "medium"
+    assert triage["actions"] == ["Schedule clinic visit"]
+
+
+def test_low_confidence_but_more_urgent_local_output_is_kept_d8():
+    """PRD D8: a doubtful HIGH from the model is not silenced by a calmer rules-based result (INV-2)."""
     local_payload = {
         "urgency": "high",
         "reasons": ["Possible emergency"],
@@ -75,6 +103,31 @@ def test_low_confidence_local_output_falls_back_to_emergency():
         confidence_threshold=0.6,
     )
 
-    assert source == "emergency_fallback"
-    assert triage["urgency"] == "low"
-    assert triage["actions"] == ["Schedule clinic visit"]
+    assert source == "local_gemma_low_confidence"
+    assert triage["urgency"] == "high"
+    assert triage["actions"] == ["Call ambulance"]
+
+
+def test_low_confidence_local_output_is_also_kept_over_unassessed_but_never_below_it():
+    high = {"urgency": "high", "reasons": ["r"], "actions": ["a"], "specialist": "general", "confidence": 0.1}
+    low = {"urgency": "low", "reasons": ["r"], "actions": ["a"], "specialist": "general", "confidence": 0.1}
+
+    triage, source = select_offline_first_triage(high, None, confidence_threshold=0.6)
+    assert (source, triage["urgency"]) == ("local_gemma_low_confidence", "high")
+
+    # a doubtful "low" never replaces "unassessed" (INV-3: nobody assessed this patient)
+    triage, source = select_offline_first_triage(low, None, confidence_threshold=0.6)
+    assert source == "unassessed" and triage["urgency"] != "low"
+
+
+def test_invalid_local_output_never_raises_the_result():
+    bad = {"urgency": "high", "confidence": "n/a"}
+    emergency_payload = {
+        "urgency": "low",
+        "reasons": ["r"],
+        "actions": ["a"],
+        "specialist": "general",
+        "confidence": 0.8,
+    }
+    triage, source = select_offline_first_triage(bad, emergency_payload, confidence_threshold=0.6)
+    assert (source, triage["urgency"]) == ("emergency_fallback", "low")

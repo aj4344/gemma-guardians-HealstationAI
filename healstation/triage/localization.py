@@ -26,6 +26,13 @@ UNASSESSED_MESSAGES = {
 }
 
 
+LOW_CONFIDENCE_KEPT_NOTE = {
+    "en": "The AI model was not sure of this result, but it rated the situation more urgent than the basic rules did, so the higher urgency is kept for safety.",
+    "hi": "AI मॉडल को इस नतीजे पर पूरा भरोसा नहीं था, लेकिन उसने स्थिति को सामान्य नियमों से अधिक गंभीर माना, इसलिए सुरक्षा के लिए अधिक गंभीर स्तर रखा गया है।",
+    "mr": "AI मॉडलला या निकालाबद्दल पूर्ण खात्री नव्हती, परंतु त्याने परिस्थिती साध्या नियमांपेक्षा अधिक गंभीर मानली, म्हणून सुरक्षिततेसाठी अधिक गंभीर पातळी ठेवली आहे.",
+}
+
+
 ASSESSMENT_FAILED_MESSAGES = {
     "en": "The assessment could not be completed due to a technical problem. Please try again. If symptoms are severe, call 108 now.",
     "hi": "तकनीकी समस्या के कारण आकलन पूरा नहीं हो सका। कृपया फिर से प्रयास करें। लक्षण गंभीर हों तो तुरंत 108 पर कॉल करें।",

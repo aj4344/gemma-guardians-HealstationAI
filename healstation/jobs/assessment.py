@@ -39,6 +39,7 @@ def merge_reasons(fast_path: dict, outcome: pipeline.TriageOutcome, symptom_sour
     """The rules' reasons first (they cite their own inputs), then the assessment's, without repeats (FUS-03)."""
     origin = {
         "local_gemma": ["model"],
+        "local_gemma_low_confidence": ["model"],
         "toxin_fast_lane": symptom_sources,
         "red_flag_guardrail": symptom_sources,
     }.get(outcome.triage_source, ["rules"])
@@ -117,7 +118,9 @@ def _model_status(outcome: pipeline.TriageOutcome) -> str:
     if not outcome.model_attempted:
         return "not_needed"
     return (
-        "used" if outcome.triage_source == "local_gemma" else ("declined" if outcome.model_responded else "unavailable")
+        "used"
+        if outcome.triage_source in {"local_gemma", "local_gemma_low_confidence"}
+        else ("declined" if outcome.model_responded else "unavailable")
     )
 
 

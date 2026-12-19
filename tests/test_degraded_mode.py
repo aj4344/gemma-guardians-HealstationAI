@@ -147,3 +147,55 @@ def test_english_and_unknown_languages_keep_the_classifiers_own_text():
 
     assert rules_only_content("en", "medium") is None and rules_only_content("fr", "medium") is None
     assert rules_only_content("hi", "unknown") is None
+
+
+# ── PRD D8: a doubtful but more urgent model result is kept ─────────────────────────────────────────
+
+
+def _model_says(monkeypatch, urgency, confidence):
+    from healstation.triage import model_client
+
+    monkeypatch.setattr(
+        model_client,
+        "run_local_gemma_triage",
+        lambda *args, **kwargs: {
+            "urgency": urgency,
+            "reasons": ["The model is worried about this"],
+            "actions": ["Go to the hospital today"],
+            "specialist": "general",
+            "confidence": confidence,
+            "doctor_response": "The model's own explanation.",
+        },
+    )
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+def test_a_low_confidence_high_from_the_model_is_not_silenced_by_the_rules(monkeypatch, language):
+    from healstation.triage import pipeline
+
+    _model_says(monkeypatch, "high", 0.2)
+    outcome = pipeline.assess_symptoms("mild cold and a runny nose for two days", language)
+    assert outcome.triage_source == "local_gemma_low_confidence"
+    assert outcome.triage_data["urgency"] == "high"
+    first = outcome.triage_data["reasons"][0]
+    assert first != "The model is worried about this"  # the note about the doubt comes first, in the worker's language
+    if language != "en":
+        assert not first.isascii()
+
+
+def test_a_confident_model_is_unchanged_and_a_calm_doubtful_one_does_not_raise(monkeypatch):
+    from healstation.triage import pipeline
+
+    _model_says(monkeypatch, "high", 0.9)
+    assert pipeline.assess_symptoms("mild cold and a runny nose", "en").triage_source == "local_gemma"
+    _model_says(monkeypatch, "low", 0.2)
+    outcome = pipeline.assess_symptoms("mild cold and a runny nose", "en")
+    assert outcome.triage_source != "local_gemma_low_confidence"
+
+
+def test_the_job_keeps_the_doubtful_high_reports_the_model_as_used_and_cites_it(client, runtime, monkeypatch):
+    _model_says(monkeypatch, "high", 0.2)
+    result = _assess(client, runtime)  # the state is "ready" (conftest), so the model is asked
+    assert result["urgency"] == "high"
+    assert result["model_status"] == "used"
+    assert any(r["sources"] == ["model"] for r in result["reasons"])

@@ -11,6 +11,10 @@ ALLOWED_URGENCY = {"low", "medium", "high"}
 DEFAULT_SPECIALIST = "general"
 DEFAULT_CONFIDENCE = 0.5
 
+# The model answered with a valid result but with less confidence than the threshold, and said more than the rules.
+LOW_CONFIDENCE_SOURCE = "local_gemma_low_confidence"
+_RANK = {"low": 0, "medium": 1, "high": 2}
+
 _URGENCY_MAPPING = {
     "critical": "high",
     "emergency": "high",
@@ -155,14 +159,21 @@ def select_offline_first_triage(
     """
     Local-first selection:
     1) local model when valid and confidence >= threshold
-    2) emergency fallback otherwise
-    3) a conservative "unassessed" result when neither produced output
+    2) a valid but low-confidence model result that is MORE urgent than the rules-based classifier: the model's
+       result is kept (PRD decision D8, INV-2: a doubtful alarm is never silenced by a calmer rule)
+    3) emergency fallback otherwise
+    4) a conservative "unassessed" result when neither produced output
     """
     normalized_local, local_valid = normalize_and_validate_local_triage(local_payload)
     if local_valid and normalized_local["confidence"] >= confidence_threshold:
         return normalized_local, "local_gemma"
 
-    if not emergency_payload:
-        return normalize_triage(UNASSESSED_TRIAGE), "unassessed"
-
-    return normalize_triage(emergency_payload), "emergency_fallback"
+    # What would be used without the model: the rules-based result, or "unassessed" (never "low", INV-3).
+    baseline, baseline_source = (
+        (normalize_triage(emergency_payload), "emergency_fallback")
+        if emergency_payload
+        else (normalize_triage(UNASSESSED_TRIAGE), "unassessed")
+    )
+    if local_valid and _RANK[normalized_local["urgency"]] > _RANK[baseline["urgency"]]:
+        return normalized_local, LOW_CONFIDENCE_SOURCE
+    return baseline, baseline_source

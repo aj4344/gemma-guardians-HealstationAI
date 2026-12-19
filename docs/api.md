@@ -272,7 +272,7 @@ Response (abridged):
   "urgency": "low|medium|high",
   "reasons": ["..."], "actions": ["..."],
   "specialist": "cardiologist", "confidence": 0.0-1.0,
-  "triage_source": "toxin_fast_lane|red_flag_guardrail|local_gemma|emergency_fallback|unassessed",
+  "triage_source": "toxin_fast_lane|red_flag_guardrail|local_gemma|local_gemma_low_confidence|emergency_fallback|unassessed",
   "emergency_action_block": { ... } | null
 }
 
