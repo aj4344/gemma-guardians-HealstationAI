@@ -75,7 +75,7 @@ from it (`404` for anything else or while still processing):
 
 ```json
 {"attachment_id": "…", "report_date": "2026-03-14", "date_source": "reported", "skipped": 0,
- "results": [{"key": "potassium", "test": "Potassium", "value": 7.1, "value_text": "7.1", "unit": "mmol/L",
+ "results": [{"key": "potassium", "test": "Potassium", "name": "Potassium", "value": 7.1, "value_text": "7.1", "unit": "mmol/L",
               "ref_low": 3.5, "ref_high": 5.1, "ref_text": "3.5–5.1", "flag": "high",
               "flag_source": "report_range", "page": 1, "source_text": "Potassium 7.1 mmol/L 3.5 - 5.1",
               "canonical_value": 7.1, "canonical_unit": "mmol/L", "unit_assumed": false,
@@ -83,6 +83,8 @@ from it (`404` for anything else or while still processing):
  "summary": {"text": "Lab report dated 2026-03-14. Abnormal: …", "words": 45, "age_days": 6,
              "old_result": false, "abnormal": 1, "values": 1}}
 ```
+
+`test` is the name as printed in the report; `name` is the test's name in the request's language (`Accept-Language`).
 
 Only tests in the built-in catalogue are read (`healstation/labs/catalogue.py`); a value is returned only when a
 known test name starts its line and a number follows, and `source_text` is the line it came from.
@@ -166,6 +168,15 @@ The model sees the symptoms, vitals and the safety findings always, then the cas
 order — abnormal values (critical first), report summaries, normal values — as many as fit the window
 (`LOCAL_GEMMA_NUM_CTX` minus the instructions, the symptoms and room for the answer). What did not fit is listed
 in `context_truncated`, lowest priority first; the safety rules always see every report, whatever the model saw.
+`model_status` says what the AI did: `used`, `declined` (answered, but unusable or not confident enough),
+`unavailable` (Ollama is down or the model is not installed — then `model_state` is `offline` or `model_missing`
+and the model was not waited for: the rules-based result is returned at once, RES-07), `disabled`
+(`ENABLE_LOCAL_TRIAGE=false`) or `not_needed`. `versions.model.digest` is the digest Ollama reports for the
+model (null when it did not say). In Hindi and Marathi a rules-based result carries fixed, localized text (the
+classifier's own explanation is English only); these texts say that the AI assessment is missing and need review
+by native-speaking clinicians. When a critical report value raised the result to HIGH but the assessment's own text
+said otherwise, the localized emergency alert is placed first in `doctor_response`.
+
 The model's reply must satisfy the output schema (`healstation/triage/schema.py`); an invalid reply is sent back
 once with a fixed correction request, and if it is still invalid the rules-based classifier decides.
 

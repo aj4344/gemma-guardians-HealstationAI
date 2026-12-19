@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { apiUrl } from '../../config.js'
-import { startAssessment, toFailure, watchJob } from '../../api/v2.js'
+import { getLabs, startAssessment, toFailure, watchJob } from '../../api/v2.js'
 
 // What the worker sees while each server stage runs (names come from the job events).
 const STAGES = {
@@ -79,6 +79,15 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
       setUrgencyLevel(urgency);
       setFairnessMetrics(null); // quality metrics are for clinicians and administrators, not the worker's screen
 
+      // The values read from the case's reports, for the result table. Best effort: a report that cannot be
+      // fetched just leaves its rows out; the assessment itself never waits on this failing.
+      const reportIds = [...new Set((result.context?.sources || []).map((s) => /^report:([^:]+)$/.exec(s)?.[1]).filter(Boolean))]
+      const labs = (
+        await Promise.allSettled(reportIds.map((id) => getLabs(caseId, id, language, { signal: controller.signal })))
+      )
+        .filter((outcome) => outcome.status === 'fulfilled')
+        .map((outcome) => outcome.value)
+
       addMessage({
         type: 'doctor',
         content: result.doctor_response,
@@ -87,7 +96,11 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         specialistRecommendation: specialist,
         urgencyLevel: urgency,
         reasons: result.reasons || [],
+        actions: result.actions || [],
+        labs,
+        emergencyNumbers: result.emergency_action_block?.emergency_numbers || null,
         partial: job.status !== 'SUCCEEDED',
+        modelUnavailable: result.model_status === 'unavailable',
       });
       onAssessed();
     } catch (error) {

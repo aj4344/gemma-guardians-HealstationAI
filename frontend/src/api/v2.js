@@ -111,6 +111,16 @@ export const getAttachment = async (caseId, attachmentId, language, fallback, { 
   }
 }
 
+// What was read from one PDF report (values, units, ranges, flags, sources). Best effort: callers show what they get.
+export const getLabs = async (caseId, attachmentId, language, { signal } = {}) => {
+  const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/attachments/${attachmentId}/labs`), {
+    headers: headersFor(language),
+    timeout: 15000,
+    signal,
+  })
+  return data
+}
+
 export const deleteAttachment = (caseId, attachmentId) =>
   axios.delete(apiUrl(`${V2}/cases/${caseId}/attachments/${attachmentId}`), { timeout: 15000 }).then(
     () => true,

@@ -5,12 +5,13 @@ import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
 import { ReasonList } from './ReasonList.jsx'
+import { ActionList, CallEmergency, LabTable } from './ResultDetails.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
 import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
 
 export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, pendingReports = 0, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
   return (
-    <Panel>
+    <Panel data-testid="result-panel">
       <PanelHeader>
         <FaUserMd size={24} />
         <div>
@@ -39,9 +40,9 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
               fontSize: '0.88rem',
               letterSpacing: '0.01em',
             }}>
-              🔒 No data leaves this device<br/>
+              {t.welcome_no_data}<br/>
               🌐 EN | हिंदी | मराठी<br/>
-              📡 Fully Offline — Gemma 4
+              {t.welcome_offline}
             </div>
             <CheckList>
               <CheckItem style={{color: recordedAudio ? theme.success : theme.error}}>
@@ -66,16 +67,21 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
 
                     {/* Urgency Banner */}
                     {urgencyLevel && (
-                      <UrgencyBannerView urgencyLevel={urgencyLevel} />
+                      <UrgencyBannerView urgencyLevel={urgencyLevel} t={t} />
                     )}
 
                     {(message.fairnessMetrics || fairnessMetrics) && (
-                      <FairnessMetrics fairnessMetrics={fairnessMetrics} message={message} />
+                      <FairnessMetrics fairnessMetrics={fairnessMetrics} message={message} t={t} />
                     )}
 
                     {message.partial && <ErrorMessage>{t.assessment_partial}</ErrorMessage>}
+                    {message.modelUnavailable && <ErrorMessage data-testid="model-offline">{t.model_offline_notice}</ErrorMessage>}
 
                     <ReasonList reasons={message.reasons} t={t} title={t.reasons_title} />
+
+                    {fastPath?.urgency !== 'high' && <CallEmergency urgency={urgencyLevel} numbers={message.emergencyNumbers} t={t} />}
+                    <ActionList actions={message.actions} t={t} />
+                    <LabTable reports={message.labs} t={t} />
 
                     <MessageContent>{message.content}</MessageContent>
 
@@ -85,6 +91,7 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
                         <AudioPlayer 
                           audioUrl={message.audioUrl} 
                           autoPlay={message.autoPlay}
+                          t={t}
                         />
                       </AudioSection>
                     )}
@@ -121,7 +128,7 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
 
         {conversation.length > 0 && (
           <ResetButton onClick={resetConsultation}>
-            🔄 {t.reset_button}
+            {t.reset_button}
           </ResetButton>
         )}
       </PanelContent>

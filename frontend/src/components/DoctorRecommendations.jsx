@@ -34,6 +34,8 @@ const DoctorRecommendations = ({
 
   const translations = {
     en: {
+      no_rating: "No rating",
+      close: "Close",
       title: "🏥 Medical Facilities Near You",
       specialty: "Recommended for",
       loading: "Finding medical facilities in your area...",
@@ -74,6 +76,8 @@ const DoctorRecommendations = ({
       }
     },
     hi: {
+      no_rating: "रेटिंग नहीं",
+      close: "बंद करें",
       title: "🩺 आपके पास अनुशंसित डॉक्टर",
       specialty: "अनुशंसित विशेषता",
       loading: "आपके क्षेत्र में सर्वश्रेष्ठ डॉक्टर खोज रहे हैं...",
@@ -112,6 +116,8 @@ const DoctorRecommendations = ({
       }
     },
     mr: {
+      no_rating: "रेटिंग नाही",
+      close: "बंद करा",
       title: "🩺 तुमच्या जवळचे शिफारस केलेले डॉक्टर",
       specialty: "शिफारस केलेली विशेषता",
       loading: "तुमच्या क्षेत्रातील सर्वोत्तम डॉक्टर शोधत आहे...",
@@ -309,7 +315,7 @@ const DoctorRecommendations = ({
           </div>
           <h3>{t.title}</h3>
           {onClose && (
-            <button className="close-button" onClick={onClose} title="Close">
+            <button className="close-button" onClick={onClose} title={t.close}>
               <FaTimes />
             </button>
           )}
@@ -331,7 +337,7 @@ const DoctorRecommendations = ({
           </div>
           <h3>{t.title}</h3>
           {onClose && (
-            <button className="close-button" onClick={onClose} title="Close">
+            <button className="close-button" onClick={onClose} title={t.close}>
               <FaTimes />
             </button>
           )}
@@ -355,7 +361,7 @@ const DoctorRecommendations = ({
         </div>
         <h3>{t.title}</h3>
         {onClose && (
-          <button className="close-button" onClick={onClose} title="Close">
+          <button className="close-button" onClick={onClose} title={t.close}>
             <FaTimes />
           </button>
         )}
@@ -453,7 +459,7 @@ const DoctorRecommendations = ({
                   </>
                 ) : (
                   <>
-                    <span className="rating-value">No rating</span>
+                    <span className="rating-value">{t.no_rating}</span>
                     <span className="review-count">
                       {doctor.hospital_verified ? 
                         '(Verified Hospital - No reviews needed)' : 

@@ -3,7 +3,6 @@ import { getReadiness } from '../../api/v2.js'
 
 export function useApiStatus(language) {
   const [apiStatus, setApiStatus] = useState('checking');
-  const [computeMode, setComputeMode] = useState('auto'); // 'auto' | 'offline' | 'online'
   const [sttHealth, setSttHealth] = useState(null);
   const [modelState, setModelState] = useState(null); // 'ready' | 'offline' | 'model_missing' | 'disabled'
 
@@ -18,13 +17,6 @@ export function useApiStatus(language) {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
-
-  // Compute Mode Auto Toggle
-  useEffect(() => {
-    if (computeMode === 'auto' && !isOnline) {
-      setComputeMode('offline');
-    }
-  }, [isOnline, computeMode]);
 
   // API Connection Check: poll until the backend answers; one loop per
   // language selection, cancelled when the language changes or on unmount.
@@ -62,5 +54,5 @@ export function useApiStatus(language) {
     };
   }, [language]);
 
-  return { apiStatus, sttHealth, modelState, isOnline, computeMode, setComputeMode };
+  return { apiStatus, sttHealth, modelState, isOnline };
 }

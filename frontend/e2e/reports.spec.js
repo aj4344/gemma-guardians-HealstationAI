@@ -67,6 +67,12 @@ test('a critical potassium in an uploaded report makes a mild complaint HIGH and
   await expect(reason).toBeVisible()
   // The reason says where it came from (FUS-03), in a chip beside it.
   await expect(page.getByTestId('reason-source').filter({ hasText: 'report p.1' }).first()).toBeVisible()
+  // CASE-02: the values read from the report are in a table, the critical one first and highlighted.
+  const rows = page.getByTestId('lab-table').locator('tbody tr')
+  await expect(rows.first()).toHaveAttribute('data-flag', 'critical')
+  await expect(rows.first()).toContainText('Potassium')
+  await expect(rows.first()).toContainText('7.1 mmol/L')
+  await expect(rows.nth(1)).toHaveAttribute('data-flag', 'normal')
 })
 
 test('a normal report changes nothing and a mild complaint is still not called low', async ({ page }) => {
@@ -75,7 +81,8 @@ test('a normal report changes nothing and a mild complaint is still not called l
   await attach(page, 'lab.pdf', pdf([`Reported on: ${today()}`, 'Potassium 4.1 mmol/L 3.5 - 5.1']))
   await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
 
-  await expect(page.getByText(/Potassium 4.1/)).toHaveCount(0)
+  await expect(page.getByTestId('lab-table').locator('tr[data-flag="critical"]')).toHaveCount(0)
+  await expect(page.getByTestId('lab-table').locator('tr[data-flag="normal"]')).toHaveCount(1)
   await expect(page.getByText('LOW URGENCY:')).toHaveCount(0)
   await expect(page.getByText(/URGENCY:/).first()).toBeVisible()
 })
@@ -88,4 +95,15 @@ test('the same critical value is reported in Hindi with a Hindi source chip', as
 
   await expect(page.getByText(/पोटैशियम 7\.1 mmol\/L \(रिपोर्ट पृ\.1\) — गंभीर/).first()).toBeVisible()
   await expect(page.getByTestId('reason-source').filter({ hasText: 'रिपोर्ट पृ.1' }).first()).toBeVisible()
+})
+
+test('a value the report gives no range for is not called normal', async ({ page }) => {
+  await startConsultation(page)
+  await page.locator('textarea').first().fill('Mild cough for two days')
+  await attach(page, 'lab.pdf', pdf([`Reported on: ${today()}`, 'Sodium 140 mmol/L']))
+  await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
+  const row = page.getByTestId('lab-table').locator('tbody tr').first()
+  await expect(row).toHaveAttribute('data-flag', 'unknown')
+  await expect(row).toContainText('No range given')
+  await expect(row).not.toContainText('Normal')
 })

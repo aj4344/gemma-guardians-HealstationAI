@@ -1,76 +1,46 @@
 import { FairnessBadge, FairnessHeaderRow, FairnessMeta, FairnessRow, FairnessWidget } from './styles.js'
 
-const formatParityMetric = (value) => {
+const formatParityMetric = (value, notAvailable) => {
   if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 'N/A';
+    return notAvailable;
   }
   return `${(value * 100).toFixed(1)}%`;
 };
 
-export function FairnessMetrics({ fairnessMetrics, message }) {
+const ROWS = [
+  ['group_accuracy', 'age', 'fairness_age_accuracy'],
+  ['group_accuracy', 'gender', 'fairness_gender_accuracy'],
+  ['group_accuracy', 'language', 'fairness_language_accuracy'],
+  ['confidence_parity', 'age', 'fairness_age_confidence'],
+  ['confidence_parity', 'gender', 'fairness_gender_confidence'],
+  ['confidence_parity', 'language', 'fairness_language_confidence'],
+];
+
+export function FairnessMetrics({ fairnessMetrics, message, t }) {
+  const metrics = message.fairnessMetrics || fairnessMetrics;
+  const na = t.not_available;
+  const status = metrics.fairness_status || t.fairness_review;
   return (
     <FairnessWidget>
       <FairnessHeaderRow>
-        <strong>Fairness Metrics</strong>
-        <FairnessBadge
-          $status={(message.fairnessMetrics || fairnessMetrics).fairness_status || 'Review ⚠️'}
-        >
-          {(message.fairnessMetrics || fairnessMetrics).fairness_status || 'Review ⚠️'}
-        </FairnessBadge>
+        <strong>{t.fairness_title}</strong>
+        <FairnessBadge $status={status}>{status}</FairnessBadge>
       </FairnessHeaderRow>
       <FairnessMeta>
-        Parity Score: {formatParityMetric((message.fairnessMetrics || fairnessMetrics).parity_score)}
+        {t.fairness_parity}: {formatParityMetric(metrics.parity_score, na)}
         {' | '}
-        Threshold: {formatParityMetric((message.fairnessMetrics || fairnessMetrics).parity_threshold)}
+        {t.fairness_threshold}: {formatParityMetric(metrics.parity_threshold, na)}
       </FairnessMeta>
-      <FairnessRow>
-        <span>Age Accuracy</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).age || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
-      <FairnessRow>
-        <span>Gender Accuracy</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).gender || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
-      <FairnessRow>
-        <span>Language Accuracy</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).language || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
-      <FairnessRow>
-        <span>Age Confidence</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).age || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
-      <FairnessRow>
-        <span>Gender Confidence</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).gender || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
-      <FairnessRow>
-        <span>Language Confidence</span>
-        <span>
-          {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).language || {})
-            .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-            .join(' | ') || 'N/A'}
-        </span>
-      </FairnessRow>
+      {ROWS.map(([table, dimension, label]) => (
+        <FairnessRow key={label}>
+          <span>{t[label]}</span>
+          <span>
+            {Object.entries((metrics[table] || {})[dimension] || {})
+              .map(([group, value]) => `${group}: ${formatParityMetric(value, na)}`)
+              .join(' | ') || na}
+          </span>
+        </FairnessRow>
+      ))}
     </FairnessWidget>
   );
 }

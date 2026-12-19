@@ -1,21 +1,21 @@
 import { UrgencyBanner } from './styles.js'
 
-export function UrgencyBannerView({ urgencyLevel }) {
+export function UrgencyBannerView({ urgencyLevel, t }) {
   return (
     <UrgencyBanner $urgency={urgencyLevel}>
       {urgencyLevel === 'high' && (
         <>
-          🚨 <strong>HIGH URGENCY:</strong> Seek immediate medical attention. Visit emergency room or call emergency services if symptoms worsen.
+          🚨 <strong>{t.urgency_high_label}</strong> {t.urgency_high_text}
         </>
       )}
       {urgencyLevel === 'medium' && (
         <>
-          ⚠️ <strong>MEDIUM URGENCY:</strong> Consult with a specialist within 24-48 hours. Monitor symptoms closely.
+          ⚠️ <strong>{t.urgency_medium_label}</strong> {t.urgency_medium_text}
         </>
       )}
       {urgencyLevel === 'low' && (
         <>
-          ✅ <strong>LOW URGENCY:</strong> Routine consultation recommended. Schedule appointment at your convenience.
+          ✅ <strong>{t.urgency_low_label}</strong> {t.urgency_low_text}
         </>
       )}
     </UrgencyBanner>

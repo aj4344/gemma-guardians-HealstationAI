@@ -20,7 +20,7 @@ export function TextInput({ isGeneratingDiagnosis, setTextInput, setVitalSigns, 
 
         <Status>
           {textInput ? (
-            <span style={{color: theme.success}}>✅ {t.text_input_label} {textInput.length} characters</span>
+            <span style={{color: theme.success}}>✅ {t.text_input_label} {t.characters_count.replace('{count}', textInput.length)}</span>
           ) : (
             <span style={{color: theme.textSecondary}}>📝 {t.text_required}</span>
           )}
@@ -29,10 +29,10 @@ export function TextInput({ isGeneratingDiagnosis, setTextInput, setVitalSigns, 
         {textInput && (
           <ButtonGroup>
             <SmallButton onClick={() => setTextInput('')}>
-              <FaTrash /> Clear Text
+              <FaTrash /> {t.clear_text}
             </SmallButton>
             <SmallButton onClick={() => copyToClipboard(textInput)}>
-              <FaCopy /> Copy Text
+              <FaCopy /> {t.copy_text_button}
             </SmallButton>
           </ButtonGroup>
         )}
@@ -40,16 +40,16 @@ export function TextInput({ isGeneratingDiagnosis, setTextInput, setVitalSigns, 
 
       {/* Vital Signs Input - Optional */}
       <VitalSignsInput>
-        <label>💊 Vital Signs (Optional):</label>
+        <label>{t.vitals_label}</label>
         <input
           type="text"
           value={vitalSigns}
           onChange={(e) => setVitalSigns(e.target.value)}
-          placeholder="e.g., BP: 140/90, Heart Rate: 85 bpm, Temp: 101°F, Oxygen: 96%"
+          placeholder={t.vitals_placeholder}
           disabled={isGeneratingDiagnosis}
         />
         <small>
-          ℹ️ If available, include blood pressure, heart rate, temperature, oxygen saturation, etc.
+          {t.vitals_hint}
         </small>
       </VitalSignsInput>
     </Section>

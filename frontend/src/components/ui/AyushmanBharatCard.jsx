@@ -94,7 +94,7 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
-                  placeholder="Enter your full name"
+                  placeholder={t.ayushman_name_placeholder}
                   required
                 />
               </FormGroup>
@@ -106,7 +106,7 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
                   name="age"
                   value={formData.age}
                   onChange={handleInputChange}
-                  placeholder="Enter your age"
+                  placeholder={t.ayushman_age_placeholder}
                   min="1"
                   max="120"
                   required
@@ -121,7 +121,7 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
                   onChange={handleInputChange}
                   required
                 >
-                  <option value="">Select your state</option>
+                  <option value="">{t.ayushman_select_state}</option>
                   {indianStates.map(state => (
                     <option key={state} value={state}>{state}</option>
                   ))}
@@ -235,19 +235,19 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
                   >
                     <CardHeader>
                       <div style={{fontSize: '2rem'}}><FaIdCard /></div>
-                      <CardTitle>PMJAY Health Card</CardTitle>
+                      <CardTitle>{t.ayushman_card_title}</CardTitle>
                     </CardHeader>
                     <CardBody>
                       <CardRow>
-                        <strong>NAME</strong>
+                        <strong>{t.ayushman_card_name}</strong>
                         {formData.name.toUpperCase()}
                       </CardRow>
                       <CardRow>
-                        <strong>AGE</strong>
-                        {formData.age} years
+                        <strong>{t.ayushman_card_age}</strong>
+                        {formData.age} {t.years_suffix}
                       </CardRow>
                       <CardRow>
-                        <strong>STATE</strong>
+                        <strong>{t.ayushman_card_state}</strong>
                         {formData.state}
                       </CardRow>
                       <BeneficiaryID>
@@ -308,7 +308,7 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
                   });
                 }}
               >
-                Check Again
+                {t.ayushman_check_again}
               </SubmitButton>
             </ResultsContainer>
           )}

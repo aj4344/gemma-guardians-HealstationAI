@@ -25,7 +25,7 @@ export function SubmitSection({ confirmed, handleSubmit, hasFiles, isGeneratingD
         {isGeneratingDiagnosis ? (
           <>
             <Spinner />
-            Processing...
+            {t.processing}
           </>
         ) : (
           <>

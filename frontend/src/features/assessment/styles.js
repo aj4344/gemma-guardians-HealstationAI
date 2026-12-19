@@ -22,24 +22,25 @@ export const UrgencyBanner = styled.div`
     }
   }
   
+  /* Solid colours with fixed text colours: legible in light and dark themes (contrast >= 6:1). */
   ${props => {
     if (props.$urgency === 'high') {
       return `
-        background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.15) 100%);
-        border: 2px solid rgba(239, 68, 68, 0.5);
-        color: #ef4444;
+        background: #b91c1c;
+        border: 2px solid #7f1d1d;
+        color: #ffffff;
       `;
     } else if (props.$urgency === 'medium') {
       return `
-        background: linear-gradient(135deg, rgba(249, 115, 22, 0.15) 0%, rgba(234, 88, 12, 0.15) 100%);
-        border: 2px solid rgba(249, 115, 22, 0.5);
-        color: #f97316;
+        background: #fef3c7;
+        border: 2px solid #b45309;
+        color: #78350f;
       `;
     } else {
       return `
-        background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(22, 163, 74, 0.15) 100%);
-        border: 2px solid rgba(34, 197, 94, 0.5);
-        color: #22c55e;
+        background: #dcfce7;
+        border: 2px solid #15803d;
+        color: #14532d;
       `;
     }
   }}

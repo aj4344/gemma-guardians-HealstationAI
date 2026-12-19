@@ -2,7 +2,17 @@ import { ThemeProvider } from 'styled-components'
 import { FaStethoscope } from 'react-icons/fa'
 import { GlobalStyle } from '../../theme/GlobalStyle.js'
 import { Disclaimer, LanguageButton, LanguageButtons, LanguageCard, LanguageScreen, LanguageTitle, Logo } from './styles.js'
+import { TRANSLATIONS } from '../../i18n/translations.js'
 import { EmergencyButton } from '../../components/ui/EmergencyButton.jsx'
+
+// Shown before a language is chosen, so it is deliberately in all three at once.
+const APP_NAME = 'HealStation AI'
+const SELECT_LANGUAGE_PROMPT = '🌐 Select Language / भाषा चुनें / भाषा निवडा'
+const LANGUAGE_CHOICES = [
+  { code: 'en', label: '🇬🇧 English' },
+  { code: 'hi', label: '🇮🇳 हिंदी (Hindi)' },
+  { code: 'mr', label: '🇮🇳 मराठी (Marathi)' },
+]
 
 export function LanguageSelectScreen({ handleLanguageSelect, language, theme }) {
   return (
@@ -12,21 +22,17 @@ export function LanguageSelectScreen({ handleLanguageSelect, language, theme }) 
         <LanguageCard>
           <Logo>
             <FaStethoscope size={48} />
-            <h1>HealStation AI</h1>
+            <h1>{APP_NAME}</h1>
           </Logo>
 
-          <LanguageTitle>🌐 Select Language / भाषा चुनें / भाषा निवडा</LanguageTitle>
+          <LanguageTitle>{SELECT_LANGUAGE_PROMPT}</LanguageTitle>
 
           <LanguageButtons>
-            <LanguageButton onClick={() => handleLanguageSelect('en')}>
-              🇬🇧 English
-            </LanguageButton>
-            <LanguageButton onClick={() => handleLanguageSelect('hi')}>
-              🇮🇳 हिंदी (Hindi)
-            </LanguageButton>
-            <LanguageButton onClick={() => handleLanguageSelect('mr')}>
-              🇮🇳 मराठी (Marathi)
-            </LanguageButton>
+            {LANGUAGE_CHOICES.map(({ code, label }) => (
+              <LanguageButton key={code} onClick={() => handleLanguageSelect(code)}>
+                {label}
+              </LanguageButton>
+            ))}
           </LanguageButtons>
 
           {/* 🚨 Emergency Button - Quick access on language selection page */}
@@ -37,7 +43,9 @@ export function LanguageSelectScreen({ handleLanguageSelect, language, theme }) 
           />
 
           <Disclaimer>
-            ⚠️ This AI tool is for educational purposes only. Always consult a qualified healthcare professional.
+            {['en', 'hi', 'mr'].map((code) => (
+              <p key={code} lang={code}>{TRANSLATIONS[code].disclaimer} {TRANSLATIONS[code].disclaimer_consult}</p>
+            ))}
           </Disclaimer>
         </LanguageCard>
       </LanguageScreen>

@@ -44,7 +44,7 @@ export function VoiceInput({
           ) : recordedAudio ? (
             <span style={{color: theme.success}}>✅ {t.audio_recorded}</span>
           ) : textInput ? (
-            <span style={{color: theme.success}}>✅ Text input provided</span>
+            <span style={{color: theme.success}}>{t.text_provided}</span>
           ) : (
             <span style={{color: theme.error}}>🎤 {t.text_required}</span>
           )}

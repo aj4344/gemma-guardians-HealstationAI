@@ -140,6 +140,9 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   malformed files are refused with a reason). Pages with a text layer are read directly; scanned pages are read
   by OCR (Tesseract, English/Hindi/Marathi) and the worker is told how confident the reading was.
 
+- If the AI model is not running, the safety rules finish the assessment at once and the result says so (the
+  header badge turns yellow, `GET /api/v2/health/ready` reports `degraded`). Hindi and Marathi results never fall
+  back to English sentences.
 - Lab values are read from reports into a fixed table (test, value, unit, range, page). A **critical value**
   (potassium 7.1, say) makes the assessment HIGH at once and is cited to its report and page; the AI is also
   shown the report findings that fit its context window (`context_truncated` lists those that did not). The

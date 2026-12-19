@@ -1,6 +1,8 @@
 // Strings for the emergency triage panel (en/hi/mr). Moves to locales/*.json with FE-02.
 export const translations = {
   en: {
+    emergency_evaluating: "Evaluating symptoms and finding the nearest hospitals…",
+    emergency_assess_other: "Assess different symptoms",
     title: "Emergency Assessment",
     subtitle: "Real-time emergency risk evaluation",
     symptomsPlaceholder: "Describe your symptoms in detail...\nExample: I have severe chest pain that started 30 minutes ago, difficulty breathing, and sweating",
@@ -41,6 +43,8 @@ export const translations = {
     gettingLocation: "Getting location..."
   },
   hi: {
+    emergency_evaluating: "लक्षणों का मूल्यांकन और निकटतम अस्पतालों की खोज…",
+    emergency_assess_other: "अलग लक्षणों का आकलन करें",
     title: "आपातकालीन मूल्यांकन",
     subtitle: "वास्तविक समय आपातकालीन जोखिम मूल्यांकन",
     symptomsPlaceholder: "अपने लक्षणों का विस्तार से वर्णन करें...\nउदाहरण: मुझे 30 मिनट पहले से तेज सीने में दर्द है, सांस लेने में तकलीफ और पसीना आ रहा है",
@@ -81,6 +85,8 @@ export const translations = {
     gettingLocation: "स्थान प्राप्त कर रहे हैं..."
   },
   mr: {
+    emergency_evaluating: "लक्षणांचे मूल्यांकन आणि जवळची रुग्णालये शोधत आहे…",
+    emergency_assess_other: "वेगळ्या लक्षणांचे मूल्यांकन करा",
     title: "आणीबाणी मूल्यांकन",
     subtitle: "रिअल-टाइम आणीबाणी जोखीम मूल्यांकन",
     symptomsPlaceholder: "तुमची लक्षणे तपशीलवार वर्णन करा...\nउदाहरण: मला 30 मिनिटांपूर्वी तीव्र छातीत दुखणे सुरू झाले, श्वास घेण्यास त्रास आणि घाम येत आहे",

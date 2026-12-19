@@ -94,12 +94,12 @@ export const LoadingStep = styled.div`
 // Professional Loading Component
 // `banner` is shown above the progress card: an emergency found by the safety rules must never sit hidden
 // behind a spinner while the full assessment runs (INV-1).
-export const DiagnosisLoading = ({ stage, message, banner = null }) => {
+export const DiagnosisLoading = ({ stage, message, banner = null, t }) => {
   const stages = [
-    { id: 'analyzing', icon: '🧠', text: 'Analyzing symptoms and medical data...' },
-    { id: 'generating', icon: '📝', text: 'Generating comprehensive diagnosis...' },
-    { id: 'audio', icon: '🎵', text: 'Creating audio response...' },
-    { id: 'finalizing', icon: '✅', text: 'Finalizing diagnosis...' }
+    { id: 'analyzing', icon: '🧠', text: t.loading_step_analyzing },
+    { id: 'generating', icon: '📝', text: t.loading_step_generating },
+    { id: 'audio', icon: '🎵', text: t.loading_step_audio },
+    { id: 'finalizing', icon: '✅', text: t.loading_step_finalizing }
   ];
 
   return (
@@ -108,7 +108,7 @@ export const DiagnosisLoading = ({ stage, message, banner = null }) => {
       {banner}
       <LoadingContainer>
         <LoadingSpinner />
-        <LoadingText>🩺 AI Doctor is Working</LoadingText>
+        <LoadingText>{t.doctor_working}</LoadingText>
         <LoadingSubtext>{message}</LoadingSubtext>
         <LoadingProgress>
           <LoadingProgressBar />

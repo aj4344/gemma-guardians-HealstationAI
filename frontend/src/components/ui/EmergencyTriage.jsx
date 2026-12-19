@@ -328,7 +328,7 @@ export const EmergencyTriage = ({
             <LoadingContainer>
               <div className="spinner" />
               <h3>{t.analyzing}</h3>
-              <p>Evaluating symptoms and finding nearest hospitals...</p>
+              <p>{t.emergency_evaluating}</p>
             </LoadingContainer>
           )}
 
@@ -523,7 +523,7 @@ export const EmergencyTriage = ({
                 style={{ marginTop: '1rem' }}
               >
                 <FaArrowRight style={{ transform: 'rotate(180deg)' }} />
-                <span className="action-text">Assess Different Symptoms</span>
+                <span className="action-text">{t.emergency_assess_other}</span>
               </SecondaryActionButton>
 
               {/* Disclaimer */}

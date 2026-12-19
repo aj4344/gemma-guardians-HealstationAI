@@ -1,7 +1,8 @@
 import { FaStethoscope, FaGlobe, FaInfoCircle, FaHeart, FaSun, FaMoon } from 'react-icons/fa'
+import { LANGUAGES } from '../../i18n/translations.js'
 import { AboutButton, AyushmanButton, Header, HeaderControls, LanguageSelect, Logo, StatusBadge, ThemeButton } from './styles.js'
 
-export function AppHeader({ apiStatus, computeMode, isDarkMode, isOnline, language, setComputeMode, setIsDarkMode, setLanguage, setShowAboutSection, setShowAyushmanCard, sttHealth, modelState, t }) {
+export function AppHeader({ apiStatus, isDarkMode, isOnline, language, setIsDarkMode, setLanguage, setShowAboutSection, setShowAyushmanCard, sttHealth, modelState, t }) {
   return (
     <Header>
       <Logo>
@@ -16,64 +17,35 @@ export function AppHeader({ apiStatus, computeMode, isDarkMode, isOnline, langua
         <LanguageSelect>
           <FaGlobe />
           <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-            <option value="en">English</option>
-            <option value="hi">हिंदी</option>
-            <option value="mr">मराठी</option>
+            {LANGUAGES.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
           </select>
         </LanguageSelect>
 
         <StatusBadge
           $connected={apiStatus === 'connected' && (modelState === 'ready' || modelState === null)}
-          title={apiStatus !== 'connected' ? 'Cannot reach the local AI server' : modelState === 'ready' ? 'Local AI server connected' : 'The safety rules work, but the AI model is not available'}
+          title={apiStatus !== 'connected' ? t.status_title_unreachable : modelState === 'ready' ? t.status_title_ready : t.status_title_rules_only}
         >
           {apiStatus === 'connected'
             ? (modelState === 'ready' || modelState === null
-                ? (isOnline ? '🟢 Local AI ready' : '🟢 Local AI ready (no internet)')
-                : '🟡 AI model offline — safety rules only')
-            : apiStatus === 'checking' ? '⏳ Connecting...' : '🔴 AI server unreachable'}
+                ? (isOnline ? t.status_ai_ready : t.status_ai_ready_no_internet)
+                : t.status_ai_model_offline)
+            : apiStatus === 'checking' ? t.status_connecting : t.status_unreachable}
         </StatusBadge>
 
         <StatusBadge
           $connected={Boolean(sttHealth?.ready)}
-          title={sttHealth?.ready ? 'Offline speech-to-text ready' : sttHealth ? 'Speech-to-text is not available: type the symptoms instead' : 'Checking STT...'}
+          title={sttHealth?.ready ? t.stt_title_ready : sttHealth ? t.stt_title_unavailable : t.stt_title_checking}
         >
-          {sttHealth === null
-            ? '🎙️ STT...'
-            : sttHealth.ready
-            ? `🎙️ STT: Offline`
-            : `🎙️ STT Error`}
+          {sttHealth === null ? t.stt_checking : sttHealth.ready ? t.stt_ready : t.stt_error}
         </StatusBadge>
 
-        {/* Compute Mode Toggle */}
-        <select
-          id="compute-mode-select"
-          value={computeMode}
-          onChange={(e) => setComputeMode(e.target.value)}
-          title="Choose compute tier for AI diagnosis"
-          style={{
-            background: computeMode === 'offline'
-              ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)'
-              : computeMode === 'online'
-              ? 'linear-gradient(135deg, #0f3460 0%, #533483 100%)'
-              : 'linear-gradient(135deg, #2d5016 0%, #1a3a0a 100%)',
-            color: '#e0e0e0',
-            border: '1px solid rgba(255,255,255,0.25)',
-            borderRadius: '8px',
-            padding: '6px 10px',
-            fontSize: '13px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            outline: 'none',
-            letterSpacing: '0.3px',
-          }}
-        >
-          {/* <option value="auto">⚡ Auto (Gemma → Cloud)</option> */}
-          <option value="offline">🔒 Offline (Gemma 4 )</option>
-          {/* <option value="online">☁️ Online (Cloud Tier)</option> */}
-        </select>
+        {/* Everything runs on this device; there is no cloud tier to choose (PRD non-goals). */}
+        <StatusBadge $connected title={t.compute_title}>
+          {t.compute_offline}
+        </StatusBadge>
 
         <AboutButton onClick={() => setShowAboutSection(true)}>
-          <FaInfoCircle /> About
+          <FaInfoCircle /> {t.about_button}
         </AboutButton>
 
         <AyushmanButton onClick={() => setShowAyushmanCard(true)}>

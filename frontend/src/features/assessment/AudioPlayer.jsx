@@ -4,7 +4,7 @@ import { FaPause, FaPlay, FaTachometerAlt } from 'react-icons/fa'
 import { AudioContainer, Controls, ErrorDisplay, PlayButton, Progress, ProgressBar, SpeedButton, SpeedControl, SpeedMenu, SpeedOption, TimeDisplay } from './AudioPlayer.styles.js'
 
 // Enhanced Audio Player Component - Simplified and Robust
-export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
+export const AudioPlayer = ({ audioUrl, autoPlay = false, t }) => {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -51,10 +51,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
     };
     const handleError = (e) => {
       console.error('🎵 Audio loading error:', e);
-      const errorMsg = audio.error ? 
-        `Audio error: ${audio.error.code} - ${audio.error.message}` : 
-        'Failed to load audio file';
-      setAudioError(errorMsg);
+      setAudioError(t.audio_error);
       setIsLoading(false);
       setIsPlaying(false);
     };
@@ -119,7 +116,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
           console.log(`🎵 Retrying audio load in 2 seconds...`);
           setTimeout(() => loadAudio(retryCount + 1), 2000);
         } else {
-          setAudioError(`Failed to load audio after 3 attempts: ${error.message}`);
+          setAudioError(t.audio_error);
           setIsLoading(false);
         }
       }
@@ -147,7 +144,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
       audio.removeEventListener('error', handleError);
       audio.removeEventListener('canplay', handleCanPlay);
     };
-  }, [audioUrl, autoPlay]);
+  }, [audioUrl, autoPlay, t.audio_error]);
 
   const togglePlayPause = async () => {
     const audio = audioRef.current;
@@ -222,7 +219,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
       {/* Error Display */}
       {audioError && (
         <ErrorDisplay>
-          ❌ Audio Error: {audioError}
+          ❌ {audioError}
           <button 
             onClick={() => {
               setAudioError(null);
@@ -244,7 +241,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
               cursor: 'pointer'
             }}
           >
-            🔄 Retry
+            {t.audio_retry}
           </button>
           <button 
             onClick={() => {
@@ -263,7 +260,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
               cursor: 'pointer'
             }}
           >
-            🔗 Test URL
+            {t.audio_open}
           </button>
         </ErrorDisplay>
       )}
@@ -271,7 +268,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
       {/* Loading Indicator */}
       {isLoading && !audioError && (
         <div style={{ padding: '10px', textAlign: 'center', color: '#666' }}>
-          🔄 Loading audio...
+          {t.audio_loading}
         </div>
       )}
       
@@ -281,9 +278,9 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
           onClick={togglePlayPause} 
           disabled={!audioUrl || isLoading || audioError}
           title={
-            audioError ? `Error: ${audioError}` :
-            isLoading ? 'Loading...' :
-            isPlaying ? 'Pause' : 'Play'
+            audioError ? audioError :
+            isLoading ? t.audio_busy :
+            isPlaying ? t.audio_pause : t.audio_play
           }
         >
           {isLoading ? '⏳' : isPlaying ? <FaPause /> : <FaPlay />}

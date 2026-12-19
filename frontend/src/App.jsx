@@ -46,7 +46,7 @@ function App() {
   const theme = isDarkMode ? darkTheme : lightTheme;
 
   // Each hook owns one part of the visit's state. The visit's case lives on the server and is erased with it.
-  const { apiStatus, sttHealth, modelState, isOnline, computeMode, setComputeMode } = useApiStatus(language);
+  const { apiStatus, sttHealth, modelState, isOnline } = useApiStatus(language);
   const { caseId, ensureCase, currentCaseId, endVisit } = useCase(language, t.network_error);
   const recorder = useRecorder({ language, t, ensureCase });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
@@ -132,7 +132,7 @@ function App() {
       <GlobalStyle />
       <AppContainer>
         {idleCleared && <IdleNotice onDismiss={() => setIdleCleared(false)} t={t} />}
-        <AppHeader apiStatus={apiStatus} computeMode={computeMode} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setComputeMode={setComputeMode} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} modelState={modelState} t={t} />
+        <AppHeader apiStatus={apiStatus} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} modelState={modelState} t={t} />
 
         <MainContent>
           <Panel>
@@ -201,6 +201,7 @@ function App() {
             stage={loadingStage}
             message={loadingMessage}
             banner={<FastPathBanner fastPath={fastPath} t={t} waiting />}
+            t={t}
           />
         )}
 

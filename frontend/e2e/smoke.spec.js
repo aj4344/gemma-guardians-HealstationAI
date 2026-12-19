@@ -46,7 +46,8 @@ test('an emergency in Hindi gets a Hindi alert', async ({ page }) => {
   await page.locator('textarea').first().fill('मुझे सीने में बहुत तेज दर्द है और पसीना आ रहा है')
   await page.getByRole('button', { name: /ट्राइएज मूल्यांकन प्राप्त करें/ }).click()
 
-  await expect(page.getByText('HIGH URGENCY:')).toBeVisible() // the banner is English-only today (FE-02)
+  await expect(page.getByText('अत्यधिक तात्कालिकता:')).toBeVisible() // FE-02: the urgency banner is localized
+  await expect(page.getByText('HIGH URGENCY:')).toHaveCount(0)
   await expect(page.getByText(/आपातकालीन सुरक्षा चेतावनी/)).toBeVisible()
 })
 
@@ -57,6 +58,16 @@ test('without an AI model a mild complaint is assessed by the rules and is never
 
   await expect(page.getByText('MEDIUM URGENCY:')).toBeVisible()
   await expect(page.getByText('LOW URGENCY:')).toHaveCount(0)
+  // RES-07: the result says why no AI reasoning is behind it
+  await expect(page.getByTestId('model-offline')).toContainText('The AI model was not available')
+})
+
+test('the model-offline notice and the urgency banner are in Marathi for a Marathi visit', async ({ page }) => {
+  await startConsultation(page, { language: /मराठी/, accept: /मला समजले/ })
+  await page.locator('textarea').first().fill('दोन दिवसांपासून सौम्य डोकेदुखी')
+  await page.getByRole('button', { name: /ट्राइएज मूल्यांकन मिळवा/ }).click()
+  await expect(page.getByTestId('model-offline')).toContainText('AI मॉडेल उपलब्ध नव्हते')
+  await expect(page.getByText('मध्यम तातडी:')).toBeVisible()
 })
 
 test('a critical vital sign raises a mild complaint to HIGH', async ({ page }) => {

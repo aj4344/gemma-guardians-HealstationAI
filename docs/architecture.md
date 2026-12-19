@@ -55,6 +55,7 @@ The invariants this flow must keep are listed in PRD §5 (INV-1..INV-10).
 | Path | Role |
 |---|---|
 | `App.jsx` | Composes the hooks and screens; owns only settings and modal state |
+| `locales/{en,hi,mr}.json` | Every user-visible string (FE-02); `npm run check:i18n` fails CI on a missing or empty key, a placeholder mismatch or hardcoded English in JSX (the About page is the one documented exemption) |
 | `api/v2.js` | The only place that talks to the server: case, uploads, assessment, jobs (SSE with polling fallback), one error shape |
 | `features/case/` | `useCase` (lazy case, erase on end/close), `useIdleTimeout`, doctor search, "End visit & erase" |
 | `features/intake/` | `useRecorder` (voice → transcript to confirm), typed text and vital signs |

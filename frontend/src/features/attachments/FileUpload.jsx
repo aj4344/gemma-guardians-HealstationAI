@@ -46,7 +46,7 @@ export function FileUpload({ addFiles, items, readyCount, removeItem, retryItem,
           <label htmlFor="file-upload">
             <FaUpload size={32} />
             <span>{t.upload_medical_files}</span>
-            <small>{items.length}/{MAX_FILES} files</small>
+            <small>{t.files_count.replace('{count}', items.length).replace('{max}', MAX_FILES)}</small>
           </label>
         </UploadZone>
 
