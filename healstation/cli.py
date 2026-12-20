@@ -1,0 +1,136 @@
+"""Administration from the command line: ``python -m healstation.cli <command>``.
+
+The first administrator is created here, on the machine itself — there is no default account and no
+sign-up page. Passwords are read from the terminal (or from standard input with ``--password-stdin``
+for scripted installs), never taken from a command-line argument, which other users could see in the
+process list.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import sys
+from collections.abc import Callable
+
+from healstation.security.auth import AuthError, UserView
+from healstation.security.principal import ROLES
+
+MESSAGES = {
+    "WEAK_PASSWORD": "That password is too weak: use at least 10 characters, not containing the username.",
+    "USER_EXISTS": "An account with that username already exists.",
+    "VALIDATION_ERROR": "Usernames are 3–64 characters (letters, digits, . _ -); role must be one of: "
+    + ", ".join(ROLES),
+    "NOT_FOUND": "No such account.",
+    "LAST_ADMIN": "That would leave no active admin.",
+}
+
+
+def _read_password(use_stdin: bool, confirm: bool = True) -> str:
+    if use_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    first = getpass.getpass("Password: ")
+    if confirm and getpass.getpass("Repeat password: ") != first:
+        raise SystemExit("The passwords do not match.")
+    return first
+
+
+def _print_user(user: UserView) -> None:
+    state = "locked" if user.locked else user.status
+    print(f"{user.username}\t{user.role}\t{user.facility_id or '-'}\t{state}")
+
+
+def _find(runtime, username: str) -> UserView:
+    name = username.strip().lower()
+    for user in runtime.auth.list_users():
+        if user.username == name:
+            return user
+    raise AuthError("NOT_FOUND")
+
+
+def run(args: argparse.Namespace, runtime) -> int:
+    auth = runtime.auth
+    try:
+        if args.command in {"create-user", "create-admin"}:
+            role = "admin" if args.command == "create-admin" else args.role
+            user = auth.create_user(args.username, _read_password(args.password_stdin), role, args.facility)
+            runtime.audit.record(
+                "user.create", actor="cli", role="admin", object_ref=f"user:{user.id}", detail={"role": role}
+            )
+            print(f"Created {role} account '{user.username}'.")
+        elif args.command == "list-users":
+            for user in auth.list_users():
+                _print_user(user)
+        elif args.command == "reset-password":
+            user = _find(runtime, args.username)
+            auth.update_user(user.id, password=_read_password(args.password_stdin))
+            runtime.audit.record(
+                "user.update", actor="cli", role="admin", object_ref=f"user:{user.id}", detail={"password": True}
+            )
+            print(f"Password changed for '{user.username}'. Their sessions were ended.")
+        elif args.command == "unlock":
+            user = _find(runtime, args.username)
+            auth.update_user(user.id, unlock=True)
+            runtime.audit.record("user.unlock", actor="cli", role="admin", object_ref=f"user:{user.id}")
+            print(f"Unlocked '{user.username}'.")
+        elif args.command == "audit-verify":
+            verdict = runtime.audit.verify()
+            print(
+                json.dumps(
+                    {"ok": verdict.ok, "checked": verdict.checked, "head": verdict.head, "broken_at": verdict.broken_at}
+                )
+            )
+            return 0 if verdict.ok else 2
+        elif args.command == "audit-tail":
+            for entry in reversed(runtime.audit.entries(limit=args.limit)):
+                print(json.dumps(entry, ensure_ascii=False))
+    except AuthError as error:
+        print(MESSAGES.get(error.code, f"Refused ({error.code})."), file=sys.stderr)
+        return 1
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m healstation.cli", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def with_password(p):
+        p.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
+
+    create = sub.add_parser("create-user", help="create an account")
+    create.add_argument("--username", required=True)
+    create.add_argument("--role", required=True, choices=ROLES)
+    create.add_argument("--facility", help="facility id; medical officers see the cases of their facility")
+    with_password(create)
+    admin = sub.add_parser("create-admin", help="create an administrator account")
+    admin.add_argument("--username", required=True)
+    admin.add_argument("--facility")
+    with_password(admin)
+    sub.add_parser("list-users", help="list accounts")
+    reset = sub.add_parser("reset-password", help="set a new password and end the account's sessions")
+    reset.add_argument("--username", required=True)
+    with_password(reset)
+    unlock = sub.add_parser("unlock", help="clear a lockout")
+    unlock.add_argument("--username", required=True)
+    sub.add_parser("audit-verify", help="check the audit log's hash chain (exit status 2 when it is broken)")
+    tail = sub.add_parser("audit-tail", help="print the newest audit entries")
+    tail.add_argument("--limit", type=int, default=20)
+    return parser
+
+
+def main(argv: list[str] | None = None, runtime_factory: Callable | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if runtime_factory is None:
+        from healstation.runtime import Runtime
+
+        runtime_factory = Runtime
+    runtime = runtime_factory()
+    try:
+        return run(args, runtime)
+    finally:
+        runtime.db.dispose()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

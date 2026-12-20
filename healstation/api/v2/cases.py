@@ -11,6 +11,7 @@ import anyio
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
+from healstation.api.deps import audit_object, current_principal
 from healstation.api.errors import ApiError
 from healstation.api.idempotency import Idempotent
 from healstation.runtime import Runtime, get_runtime
@@ -68,18 +69,27 @@ class CaseView(CaseCreated):
 async def create_case(request: Request, body: CaseCreate | None = None, runtime: Runtime = Depends(get_runtime)):
     body = body or CaseCreate()
     mark_sensitive(body.area)
-    idem = await Idempotent.begin(request, runtime, "cases.create", fingerprint_of(body.model_dump()))
+    principal = current_principal(request)
+    # Scoped to the caller: one person's retry key must never replay another person's response.
+    idem = await Idempotent.begin(request, runtime, f"cases.create:{principal.id}", fingerprint_of(body.model_dump()))
     if idem.replay:
         return idem.replay
     try:
         case = await anyio.to_thread.run_sync(
             lambda: runtime.cases.create(
-                language=body.language, age=body.age, sex=body.sex, area=body.area, abha_number=body.abha_number
+                language=body.language,
+                age=body.age,
+                sex=body.sex,
+                area=body.area,
+                abha_number=body.abha_number,
+                created_by=principal.id,
+                facility_id=principal.facility_id,
             )
         )
     except BaseException:
         await idem.abandon()
         raise
+    audit_object(request, f"case:{case.id}")
     created = CaseCreated(
         case_id=case.id,
         pseudonym=case.pseudonym,

@@ -18,6 +18,7 @@ from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGu
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.labs.service import CaseLabs
 from healstation.security.audit import AuditLog
+from healstation.security.auth import AuthService
 from healstation.settings import Settings
 from healstation.speech import response_audio
 from healstation.store.assessments import AssessmentStore
@@ -41,6 +42,7 @@ class Runtime:
         *,
         kek: bytes | None = None,
         clock: Callable[[], datetime] = utcnow,
+        password_hasher=None,
     ):
         self.settings = settings or Settings()
         self.clock = clock
@@ -59,6 +61,7 @@ class Runtime:
         self.db.migrate()
         self.keys = KeyService(kek)
         self.audit = AuditLog(self.db, self.keys.audit_key, clock=clock)
+        self.auth = AuthService(self.db, kek, self.settings, clock=clock, hasher=password_hasher)
         self.blobs = BlobStore(self.settings.data_dir)
         self.cases = CaseStore(self.db, self.keys, self.blobs, self.settings, clock=clock)
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
@@ -172,14 +175,19 @@ class Runtime:
 _runtime_lock = threading.Lock()
 
 
-def get_runtime(request: Request) -> Runtime:
-    """FastAPI dependency. Creates the process runtime on first use."""
-    runtime = getattr(request.app.state, "runtime", None)
+def runtime_of(app) -> Runtime:
+    """The process runtime of an application, created on first use."""
+    runtime = getattr(app.state, "runtime", None)
     if runtime is None:
         with _runtime_lock:
-            runtime = getattr(request.app.state, "runtime", None)
+            runtime = getattr(app.state, "runtime", None)
             if runtime is None:
                 runtime = Runtime()
                 runtime.start()
-                request.app.state.runtime = runtime
+                app.state.runtime = runtime
     return runtime
+
+
+def get_runtime(request: Request) -> Runtime:
+    """FastAPI dependency. Creates the process runtime on first use."""
+    return runtime_of(request.app)

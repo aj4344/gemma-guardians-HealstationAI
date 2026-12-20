@@ -25,6 +25,14 @@ class Settings:
     kek_use_keyring: bool = config.KEK_USE_KEYRING
     kek_auto_create: bool = config.KEK_AUTO_CREATE
 
+    session_idle_minutes: int = config.SESSION_IDLE_MINUTES
+    session_absolute_hours: int = config.SESSION_ABSOLUTE_HOURS
+    login_max_attempts: int = config.LOGIN_MAX_ATTEMPTS
+    login_lockout_minutes: int = config.LOGIN_LOCKOUT_MINUTES
+    login_rate_per_minute: int = config.LOGIN_RATE_PER_MINUTE
+    password_min_length: int = config.PASSWORD_MIN_LENGTH
+    allow_insecure_lan: bool = config.ALLOW_INSECURE_LAN
+
     case_retention_days: int = config.CASE_RETENTION_DAYS
     retain_raw_uploads: bool = config.RETAIN_RAW_UPLOADS
     sweep_interval_seconds: int = config.SWEEP_INTERVAL_SECONDS

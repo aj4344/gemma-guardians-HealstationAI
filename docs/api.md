@@ -19,6 +19,46 @@ language from `Accept-Language` (`en`, `hi` or `mr`):
 
 Every response carries `X-Request-ID`; every `/api` response is `Cache-Control: no-store`.
 
+### Signing in, roles and the audit log (Mode B)
+
+A single-device installation (`DEPLOYMENT_MODE=single`) has no accounts: the person at the device is the only
+user and every request runs as `local`. A PHC hub (`DEPLOYMENT_MODE=hub`) requires signing in. The first
+administrator is created on the server, with no default account:
+`python -m healstation.cli create-admin --username <name>` (the password is typed at a prompt, or sent on
+standard input with `--password-stdin`; never as an argument). Operating notes: [mode-b.md](mode-b.md).
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `POST /api/v2/auth/login` `{username, password}` | anyone | Sets the `hs_session` cookie (HttpOnly, SameSite=Strict, Secure); returns `{user, csrf_token}`. |
+| `GET /api/v2/auth/me` | anyone | `{mode, login_required, authenticated, user, csrf_token, idle_timeout_s}` — what the sign-in screen needs. |
+| `POST /api/v2/auth/logout` | signed in | Ends the session. |
+| `POST /api/v2/auth/password` `{current_password, new_password}` | signed in | Ends every session of the account. |
+| `GET/POST /api/v2/admin/users`, `PATCH …/{id}`, `POST …/{id}/unlock` | admin | Accounts. The last active admin cannot be disabled or demoted. |
+| `GET /api/v2/admin/audit`, `GET …/audit/verify` | admin | The audit log and a check of its hash chain. |
+| `GET /api/v2/quality/fairness` | medical officer, admin | De-identified parity figures. |
+
+**Roles.** `health_worker` opens the cases they created. `medical_officer` also opens every case of their
+facility. `admin` manages accounts and settings but is refused every clinical endpoint (`403 FORBIDDEN`).
+A case someone may not open answers `404 NOT_FOUND`, exactly as a case that does not exist. Every `/api`
+path that no rule lists is refused, so a new endpoint is closed until `healstation/security/policy.py`
+names it.
+
+**Sessions.** Server-side; only the SHA-256 of the cookie is stored. They end after `SESSION_IDLE_MINUTES`
+without activity (15) and after `SESSION_ABSOLUTE_HOURS` (12) regardless, on sign-out, when the account is
+disabled, demoted or changes password. Every request that changes something must send the session's token
+in `X-CSRF-Token` (`403 CSRF_FAILED` otherwise). `LOGIN_MAX_ATTEMPTS` (5) wrong passwords in a row lock an
+account for `LOGIN_LOCKOUT_MINUTES` (`423 ACCOUNT_LOCKED`, with `Retry-After`); an invented username locks the
+same way, so the answers do not reveal which accounts exist. The server also accepts at most
+`LOGIN_RATE_PER_MINUTE` sign-in attempts a minute overall (`429 RATE_LIMITED`).
+
+**Audit log.** Append-only (the database refuses `UPDATE` and `DELETE`) and hash-chained with a key derived
+from the key-encryption key. It records who, which role, which action (`case.create`, `case.view`,
+`case.assess`, `case.erase`, `attachment.upload`, `export.imaging`, `user.login`, `user.update`, …), which
+object (`case:<id>`) and the outcome; refused attempts by signed-in users are recorded as `denied`. It never
+holds symptoms, transcripts, file names or any text a person typed, and failed sign-ins record no username.
+Strangers who are not signed in write nothing, so they cannot fill it. Removing only the newest entries is not
+visible to the chain: note the `head` and `checked` that `audit/verify` returns.
+
 ### Retrying safely: `Idempotency-Key`
 
 Send `Idempotency-Key: <8–64 characters of A–Z a–z 0–9 _ ->` (a fresh random value per action) on any POST that

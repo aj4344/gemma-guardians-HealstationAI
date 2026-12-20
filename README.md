@@ -231,8 +231,10 @@ gemma-guardians-HealstationAI/
 - CORS is limited to `CORS_ALLOW_ORIGINS`; error responses never include internal details.
 - Uploads are identified by their contents (not their name or declared type), size-limited while they stream, and
   photos are re-encoded without any metadata.
-- **No authentication yet:** the API binds to `127.0.0.1`. Do not expose it on a network. Authentication and TLS
-  for a PHC hub are in progress (PRD §6.7).
+- **Single device:** the API binds to `127.0.0.1` and has no accounts. **PHC hub (`DEPLOYMENT_MODE=hub`):**
+  accounts with roles (health worker, medical officer, admin), Argon2id passwords, server-side sessions with
+  CSRF protection and lockout, per-case access control, and a tamper-evident audit log — see
+  [docs/mode-b.md](docs/mode-b.md). The TLS proxy and the PIN lock arrive next (PRD §6.7).
 - Known dependency issues are tracked in [docs/security-notes.md](docs/security-notes.md) — read SN-1 before
   deploying on Python 3.10.
 

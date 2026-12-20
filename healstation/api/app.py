@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from config import CORS_ALLOW_ORIGINS, FRONTEND_DIST_DIR, LOG_FORMAT, LOG_LEVEL, MAX_REQUEST_MB
 from healstation import __version__
 from healstation.api import v1, v2
+from healstation.api.auth_middleware import AuthMiddleware
 from healstation.api.errors import envelope, install_error_handlers, request_language, unhandled_response
 from healstation.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from healstation.runtime import Runtime
@@ -74,12 +75,14 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
 
-    # Added innermost first: requests pass RequestContext → CORS → body limit.
+    # Added innermost first: requests pass RequestContext → CORS → access policy → body limit.
     app.add_middleware(
         BodySizeLimitMiddleware,
         limit_for=lambda scope: _body_limit(scope),
         on_too_large=_too_large_response,
     )
+    # Before any body is read: who is asking, may they, and the audit entry for it (IAM-02, IAM-03, IAM-05).
+    app.add_middleware(AuthMiddleware)
     # CORS: only the configured UI origins may call the API from a browser.
     # A wildcard would let any website the health worker visits read patient
     # triage results from this local server. No cookies are used, so no
@@ -88,8 +91,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=CORS_ALLOW_ORIGINS,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type", "Accept-Language", "Idempotency-Key", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "Accept-Language", "Idempotency-Key", "X-Request-ID", "X-CSRF-Token"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(

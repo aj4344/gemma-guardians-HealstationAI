@@ -6,7 +6,7 @@ import tempfile
 from typing import Any
 
 import requests
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,7 @@ from emergency_triage import (
     TriageResponse,
 )
 from emergency_triage.fairness_engine import FairnessTracker
+from healstation.api.deps import current_principal
 from healstation.directory.doctors import search_doctors_by_city as advanced_search_city
 from healstation.directory.doctors import search_doctors_enhanced as advanced_search_doctors
 from healstation.security.context import mark_sensitive
@@ -277,7 +278,7 @@ def transcribe_audio_endpoint(audio: UploadFile = File(...), language: str = For
 
 
 @router.post("/api/get-doctor-response", response_model=ConsultationResponse)
-def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks):
+def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks, caller: Request):
     """
     Get doctor's AI response based on patient input.
     Sync handler: the Ollama call and TTS block, so FastAPI runs this in a
@@ -322,7 +323,9 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
                 is_correct=request.triage_correct,
                 confidence=triage_data.get("confidence"),
             )
-            fairness_metrics = fairness_tracker.get_metrics()
+            # Figures about everyone who used the server go to medical officers and admins, not to every worker (IAM-03).
+            if current_principal(caller).is_oversight:
+                fairness_metrics = fairness_tracker.get_metrics()
         except Exception:
             logger.exception("Fairness tracking skipped")
 

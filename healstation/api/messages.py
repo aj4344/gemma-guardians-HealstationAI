@@ -200,6 +200,31 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "hi": "कृपया फिर से साइन इन करें।",
         "mr": "कृपया पुन्हा साइन इन करा.",
     },
+    "INVALID_CREDENTIALS": {
+        "en": "The username or password is not correct.",
+        "hi": "उपयोगकर्ता नाम या पासवर्ड सही नहीं है।",
+        "mr": "वापरकर्ता नाव किंवा पासवर्ड बरोबर नाही.",
+    },
+    "WEAK_PASSWORD": {
+        "en": "Choose a longer password (at least 10 characters) that does not contain the username.",
+        "hi": "लंबा पासवर्ड चुनें (कम से कम 10 अक्षर) जिसमें उपयोगकर्ता नाम न हो।",
+        "mr": "लांब पासवर्ड निवडा (किमान 10 अक्षरे) ज्यात वापरकर्ता नाव नसेल.",
+    },
+    "USER_EXISTS": {
+        "en": "An account with this username already exists.",
+        "hi": "इस उपयोगकर्ता नाम का खाता पहले से मौजूद है।",
+        "mr": "या वापरकर्ता नावाचे खाते आधीपासून आहे.",
+    },
+    "LAST_ADMIN": {
+        "en": "This is the last active admin. Create another admin first.",
+        "hi": "यह आख़िरी सक्रिय एडमिन है। पहले दूसरा एडमिन बनाएं।",
+        "mr": "हा शेवटचा सक्रिय अॅडमिन आहे. आधी दुसरा अॅडमिन तयार करा.",
+    },
+    "NOT_AVAILABLE": {
+        "en": "This is not available on this installation.",
+        "hi": "यह इस इंस्टॉलेशन पर उपलब्ध नहीं है।",
+        "mr": "हे या इंस्टॉलेशनवर उपलब्ध नाही.",
+    },
     "FORBIDDEN": {
         "en": "You do not have access to this record.",
         "hi": "आपको इस रिकॉर्ड तक पहुंच नहीं है।",

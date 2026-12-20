@@ -26,6 +26,7 @@ extend-immutable-calls = [
 "scripts/**" = ["T20", "S311", "S603", "S607"]
 "check_offline_ready.py" = ["T20", "E402"]
 "download_stt_model.py" = ["T20"]
+"healstation/cli.py" = ["T20"]  # a command-line tool: printing is its output
 
 [tool.ruff.format]
 quote-style = "preserve"

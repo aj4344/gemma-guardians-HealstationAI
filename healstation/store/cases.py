@@ -123,6 +123,15 @@ class CaseStore:
                 raise CaseNotFound(case_id)
             return case
 
+    def access_info(self, case_id: str) -> tuple[str | None, str | None] | None:
+        """(created_by, facility_id) of an open case, or None when there is no such open case.
+        Used to decide who may open it; reads no clinical field."""
+        with self.db.session() as session:
+            row = session.execute(
+                select(Case.created_by, Case.facility_id).where(Case.id == case_id, Case.status == "open")
+            ).first()
+        return None if row is None else (row[0], row[1])
+
     def key(self, case_id: str) -> bytes:
         with self.db.session() as session:
             return self.keys.case_key(session, case_id)

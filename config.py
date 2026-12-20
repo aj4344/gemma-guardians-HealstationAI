@@ -87,6 +87,19 @@ LOG_FORMAT = env_choice("LOG_FORMAT", "text", {"text", "json"})
 DEPLOYMENT_MODE = env_choice("DEPLOYMENT_MODE", "single", {"single", "hub"})
 IS_HUB = DEPLOYMENT_MODE == "hub"
 
+# ── Sign-in (Mode B; PRD §6.7) ────────────────────────────────────────────────
+# Sessions are server-side and end after this much inactivity or in any case after the absolute limit.
+SESSION_IDLE_MINUTES = env_int("SESSION_IDLE_MINUTES", 15)
+SESSION_ABSOLUTE_HOURS = env_int("SESSION_ABSOLUTE_HOURS", 12)
+# This many wrong passwords in a row lock the account for LOGIN_LOCKOUT_MINUTES.
+LOGIN_MAX_ATTEMPTS = env_int("LOGIN_MAX_ATTEMPTS", 5)
+LOGIN_LOCKOUT_MINUTES = env_int("LOGIN_LOCKOUT_MINUTES", 15)
+# Sign-in attempts the whole server accepts per minute, whoever they are for.
+LOGIN_RATE_PER_MINUTE = env_int("LOGIN_RATE_PER_MINUTE", 30)
+PASSWORD_MIN_LENGTH = env_int("PASSWORD_MIN_LENGTH", 10)
+# Development only: lets Mode B listen on a LAN address without the TLS proxy (ADR-004).
+ALLOW_INSECURE_LAN = env_bool("ALLOW_INSECURE_LAN", False)
+
 # ── Case data and encryption keys (ADR-001) ───────────────────────────────────
 DATA_DIR = Path(env_str("DATA_DIR", str(PROJECT_ROOT / "data")))
 # Key-encryption key, in order of precedence: HEALSTATION_KEK (base64, for

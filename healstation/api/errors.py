@@ -72,6 +72,11 @@ REASON_CODES: dict[str, ReasonCode] = {
     "INTERNAL_ERROR": ReasonCode(500, retryable=True),
     # Identity and consent (Mode B)
     "UNAUTHORIZED": ReasonCode(401),
+    "INVALID_CREDENTIALS": ReasonCode(401),
+    "WEAK_PASSWORD": ReasonCode(422),
+    "USER_EXISTS": ReasonCode(409),
+    "LAST_ADMIN": ReasonCode(409),
+    "NOT_AVAILABLE": ReasonCode(409),
     "FORBIDDEN": ReasonCode(403),
     "CSRF_FAILED": ReasonCode(403),
     "RATE_LIMITED": ReasonCode(429, retryable=True),
