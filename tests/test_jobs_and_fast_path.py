@@ -57,7 +57,7 @@ def test_fast_path_flags_emergencies_without_the_model(client, runtime, monkeypa
     assert job.status == "SUCCEEDED"
     result = client.get(f"/api/v2/jobs/{body['job_id']}").json()["result"]
     assert result["urgency"] == "high" and result["triage_source"] == "red_flag_guardrail"
-    assert result["versions"]["rules"]["red_flags"] == "red-flags-v3"
+    assert result["versions"]["rules"]["red_flags"] == "red-flags-v4"
 
 
 def test_no_rule_fired_is_never_reported_as_low(client):

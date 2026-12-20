@@ -367,6 +367,11 @@ Every reason is `{text, sources[]}`. A source is `typed` or `transcript` (sympto
 `symptom_sources`), `vitals`, `report:<attachment_id>:p<page>` (a value read from a report), or — in the full
 result — `model` (the AI's own interpretation) or `rules` (the rules-based classifier).
 
+`rules_fired` also lists `red_flag_history` when the text mentions only a remote or family history of a serious
+event ("history of stroke", "पिछले साल … पड़ा था"): `urgency` is `medium`, the reason is localized, and
+`emergency_action_block` is `null`. It is never `null` urgency and never `low` (see `docs/evaluation.md`,
+`red-flags-v4`).
+
 A critical value (table `healstation/labs/critical_labs.yaml`, currently **a draft awaiting clinician
 approval**; its version and status are in every result's `versions.rules.critical_labs`) sets `high`. A critical
 value in a report older than `LAB_RESULT_MAX_AGE_DAYS` sets only `medium` (`old_critical_labs`) and the reason says

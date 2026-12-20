@@ -264,6 +264,30 @@ def localize_guardrail_reasons(red_flag: dict[str, Any], language: str) -> list[
     return reasons
 
 
+def localize_history_reason(red_flag: dict[str, Any], language: str) -> str | None:
+    """FUS-05: why a serious past or family event raised the care level without being called an emergency.
+
+    The wording is a draft for native-speaking clinician review. It never says the patient is fine.
+    """
+    cat_text = localize_guardrail_categories(red_flag.get("history_categories", []), language)
+    if not cat_text:
+        return None
+    if language == "hi":
+        return (
+            f"पिछली या पारिवारिक गंभीर घटना का उल्लेख है ({cat_text})। इसे अभी हो रही आपात स्थिति नहीं माना गया, "
+            "पर देखभाल का स्तर कम से कम मध्यम रखा गया है। जाँच लें कि अभी कुछ हो तो नहीं रहा।"
+        )
+    if language == "mr":
+        return (
+            f"पूर्वीची किंवा कुटुंबातील गंभीर घटना नमूद आहे ({cat_text}). ही सध्या चालू असलेली आणीबाणी मानली नाही, "
+            "पण काळजीची पातळी किमान मध्यम ठेवली आहे. आत्ता काही होत नाही ना ते तपासा."
+        )
+    return (
+        f"A serious past or family event is mentioned ({cat_text}). It was not treated as happening now, but the care "
+        "level is kept at MEDIUM or above. Check that nothing is happening now."
+    )
+
+
 def localize_toxin_reasons(toxin_flag: dict[str, Any], language: str) -> list[str]:
     reasons = []
     cat_text = localize_toxin_categories(toxin_flag.get("matched_categories", []), language)

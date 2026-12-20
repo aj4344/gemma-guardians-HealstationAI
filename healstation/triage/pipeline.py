@@ -16,6 +16,7 @@ from healstation.triage.localization import (
     LOW_CONFIDENCE_KEPT_NOTE,
     UNASSESSED_MESSAGES,
     enforce_doctor_response_language,
+    localize_history_reason,
     localized_message,
     rules_only_content,
 )
@@ -66,6 +67,7 @@ def assess_symptoms(
         "temperature": temperature,
     }
     emergency_action_block = None
+    red_flag = None
     model_attempted = model_responded = False
 
     # Step 4 fast-lane: evaluate toxin/poison exposure before any other triage flow.
@@ -158,6 +160,17 @@ def assess_symptoms(
                     triage_data["actions"] = (
                         guardrails.build_guardrail_triage(vitals_flag, language)["actions"] + triage_data["actions"]
                     )
+
+            # FUS-05: a remote or family history of a serious event is never "low": the floor is MEDIUM, and it only
+            # raises (INV-2). The model and the keyword classifier still see the text; this is the layered minimum.
+            history_reason = (
+                localize_history_reason(red_flag, language) if red_flag and red_flag.get("history_hit") else None
+            )
+            if history_reason:
+                if triage_data["urgency"] not in {"medium", "high"}:
+                    logger.info("Safety floor: remote or family history of a serious event, raising to MEDIUM.")
+                    triage_data["urgency"] = "medium"
+                triage_data["reasons"] = [history_reason, *triage_data["reasons"]]
 
             # Keep old keys for backward compatibility
             specialist_recommendation = triage_data.get("specialist", "general")

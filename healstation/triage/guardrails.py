@@ -4,6 +4,7 @@ Runs before and independently of any model (INV-1); its HIGH result can only
 be raised further, never lowered (INV-2).
 """
 
+import bisect
 import re
 from typing import Any
 
@@ -17,7 +18,7 @@ from healstation.triage.localization import (
 )
 
 # Version of the keyword and pattern tables below (QA-06).
-RULES_VERSION = "red-flags-v3"
+RULES_VERSION = "red-flags-v4"
 
 
 # ── Red-flag guardrail ────────────────────────────────────────────────────────
@@ -62,6 +63,12 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "छातीत वेदना",
         "हृदयात वेदना",
         "डाव्या हातात वेदना",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "dil ka daura",
+        "dil ka dora",
+        "haart attack",
+        "hart attack",
+        "hridayvikaracha zatka",
     ],
     "stroke": [
         "stroke",
@@ -118,6 +125,36 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "तोंड वाकडे",
         "एक बाजू कमजोर",
         "हात वर उचलता येत नाही",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "lakwa",
+        "lakva",
+        "lakhwa",
+        "chehra tedha",
+        "chehra tedhaa",
+        "muh tedha",
+        "munh tedha",
+        "mooh tedha",
+        "bolne mein dikkat",
+        "bolne me dikkat",
+        "bolne mein takleef",
+        "bolne me takleef",
+        "bol nahi pa",
+        "bol nahin pa",
+        "ek taraf kamzori",
+        "ek taraf kamjori",
+        "ek baju kamjor",
+        "ek baju kamzor",
+        "ardhangvayu",
+        "ardhangwayu",
+        "tond vakde",
+        "tond vakda",
+        "chehra vakda",
+        "chehra vakde",
+        "bolta yet nahi",
+        "bolta yeta nahi",
+        "haath upar nahi uth",
+        "hath upar nahi uth",
+        "पक्षाघात",  # Hindi and Marathi: stroke / paralysis
     ],
     "breathing_distress": [
         "can't breathe",
@@ -161,6 +198,31 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "श्वास बंद",
         "जलद श्वास",
         "छाती आत ओढ",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "saans nahi aa",
+        "saans nahin aa",
+        "saans nahi le",
+        "saans nahin le",
+        "saans lene mein takleef",
+        "saans lene me takleef",
+        "saans lene mein dikkat",
+        "saans lene me dikkat",
+        "dam ghut",
+        "dum ghut",
+        "dam lagat",
+        "dam lagto",
+        "dam lagta",
+        # Devanagari phrasings the first tables missed (FUS-05)
+        "सांस नहीं आ",
+        "साँस नहीं आ",
+        "साँस नहीं ले",
+        "सांस लेना मुश्किल",
+        "सांस लेने में परेशानी",
+        "साँस लेने में तकलीफ",
+        "साँस लेने में दिक्कत",
+        "साँस फूल",
+        "सांस घेता येत नाही",
+        "धाप लागत",
     ],
     "severe_bleeding": [
         "severe bleeding",
@@ -202,6 +264,21 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "तीव्र रक्तस्राव",
         "रक्ताची उलटी",
         "रक्ताची धार",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "bahut khoon",
+        "khoon beh raha",
+        "khoon bah raha",
+        "khoon ki ulti",
+        "raktastrav",
+        "raktachi ulti",
+        "khup rakta",
+        # Devanagari phrasings the first tables missed (FUS-05)
+        "खून बंद नहीं हो",
+        "रक्त बंद नहीं हो",
+        "खून रुक नहीं",
+        "खून नहीं थम",
+        "ब्लीडिंग बंद नहीं",
+        "रक्तस्त्राव",
     ],
     "trauma": [
         "car accident",
@@ -238,6 +315,11 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "डोक्याला मार",
         "उंचीवरून पड",
         "शॉक लाग",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "sadak durghatna",
+        "sir me chot",
+        "sar mein chot",
+        "dokyala mar",
     ],
     "unconscious": [
         "unconscious",
@@ -267,6 +349,18 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "उठवू शकत नाही",
         "शुद्धीवर नाही",
         "शुद्धीत नाही",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "behosh",
+        "behoshi",
+        "beshuddh",
+        "beshudh",
+        "hosh nahi",
+        "hosh nahin",
+        "hosh me nahi",
+        "hosh mein nahi",
+        "shuddh harpali",
+        "pratisad det nahi",
+        "uthvu shakat nahi",
     ],
     "seizure": [
         "seizure",
@@ -291,6 +385,18 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "फेफरे",
         "झटके येत",
         "फिट आली",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "mirgi",
+        "daura pad",
+        "daure pad",
+        "jhatke aa",
+        "muh se jhag",
+        "munh se jhag",
+        "phefre",
+        "fit aali",
+        # Devanagari phrasings the first tables missed (FUS-05)
+        "दौरा नहीं रुक",
+        "दौरे नहीं रुक",
     ],
     "anaphylaxis": [
         "anaphylaxis",
@@ -304,6 +410,10 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "गला बंद हो",
         # Marathi
         "घसा बंद होत",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "gala band ho",
+        "gala bandh ho",
+        "ghasa band hot",
     ],
     "snakebite": [
         "snakebite",
@@ -325,6 +435,12 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         "साप चावला",
         "सापाने चावा",
         "सापाने दंश",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "sarpdansh",
+        "sarp dansh",
+        "saap chavla",
+        "saanp ne kaata",
+        "saap ne kaata",
     ],
     "self_harm": [
         "suicide attempt",
@@ -343,6 +459,11 @@ RED_FLAG_KEYWORDS: dict[str, list[str]] = {
         # Marathi
         "स्वतःला मार",
         "जीव द्यायचा",
+        # Romanized Hindi / Marathi (typed or transcribed code-mixed speech, AUD-06)
+        "aatmahatya",
+        "khudkushi",
+        "khud ko maar",
+        "jeev dyaycha",
     ],
 }
 
@@ -429,6 +550,43 @@ _RED_FLAG_PATTERNS: dict[str, list["re.Pattern[str]"]] = {
     ],
 }
 
+# Romanized Hindi and Marathi, as typed or transcribed from code-mixed speech (AUD-06): "seene mein dard",
+# "saans phool rahi hai", "chhatit dukhtay". Spelling varies a great deal, so these are patterns, not a list of
+# sentences. They only ever add emergencies (INV-2); a worker's wording that none of them knows still reaches the model.
+_LAT_BODY = r"(?:seene|seena|sine|sina|chhati|chhaati|chhatee|chaati|chati|dil|hriday|hridaya)\w*"
+_LAT_PAIN = r"(?:dard|dardh|dukh\w*|bhaari|bhari|bharipan|dabav|dabaav|dabaaw|jakdan|jakad\w*|ghutan|vedna|vedana|dadpan|daadpan|jalan)"
+_LAT_NO = r"(?:nahi|nahin|nahee|naahi)"
+_ROMANIZED_PATTERNS: dict[str, list["re.Pattern[str]"]] = {
+    "cardiac": [
+        re.compile(rf"\b{_LAT_BODY}\b(?:{_SEP}\w+){{0,5}}?{_SEP}{_LAT_PAIN}\b"),
+        re.compile(rf"\b{_LAT_PAIN}\b(?:{_SEP}\w+){{0,5}}?{_SEP}{_LAT_BODY}\b"),
+    ],
+    "breathing_distress": [
+        re.compile(
+            rf"\b(?:saans|saanse|sans|swas|shwas|shvas)\b(?:{_SEP}\w+){{0,3}}?{_SEP}"
+            r"(?:phool\w*|phul\w*|takleef|taklif|dikkat|ghut\w*|ruk\w*|band|tras|trass|adchan|kond\w*)\b"
+        ),
+        re.compile(rf"\b(?:saans|sans|swas|shwas)\b{_SEP}{_LAT_NO}{_SEP}(?:aa|aati|aata|le|lia|li)\b"),
+    ],
+    "severe_bleeding": [
+        re.compile(
+            rf"\b(?:khoon|khun|rakt|rakta)\b(?:{_SEP}\w+){{0,4}}?{_SEP}{_LAT_NO}{_SEP}(?:ruk|thamb|thamn|band)\w*"
+        ),
+        re.compile(rf"\b(?:khoon|khun|rakt|rakta)\b{_SEP}(?:thamb|thaamb)\w*{_SEP}{_LAT_NO}"),
+    ],
+    "snakebite": [
+        re.compile(
+            rf"\b(?:saanp|sanp|saap|saapane|sapane|sarp)\w*\b(?:{_SEP}\w+){{0,4}}?{_SEP}(?:kaat\w*|kat\w*|chavl\w*|chaval\w*|chava|dansh\w*)\b"
+        ),
+    ],
+}
+# "दौरा पड़ा" is a fit, but "दिल का दौरा पड़ा" is a heart attack. The seizure phrase must not claim the heart attack.
+_ROMANIZED_PATTERNS["seizure"] = [
+    re.compile(r"(?<!दिल का )(?<!दिल के )(?<!हृदय का )(?<!हार्ट )दौरा\s+(?:पड़|आया|आने|आ\s+गया)"),
+]
+for _category, _compiled in _ROMANIZED_PATTERNS.items():
+    _RED_FLAG_PATTERNS.setdefault(_category, []).extend(_compiled)
+
 UNCERTAINTY_MARKERS = (
     "maybe",
     "might",
@@ -446,9 +604,49 @@ UNCERTAINTY_MARKERS = (
 
 
 # A negation word followed by at most two words directly before the finding,
-# within the same clause: "no chest pain", "denies any chest pain".
+# within the same clause: "no chest pain", "denies any chest pain", "बिना दर्द के", "bina dard ke".
 _NEGATION_RE = re.compile(
-    r"\b(?:no|not|without|denies|denied|deny|negative for|no signs? of|free of)\s+(?:\w+\s+){0,2}$"
+    r"\b(?:no|not|without|denies|denied|deny|negative for|no signs? of|free of|bina)\s+(?:\w+\s+){0,2}$"
+    r"|(?<!\S)(?:बिना)\s+(?:\S+\s+){0,2}$"
+)
+
+# Hindi, Marathi and romanized negation comes AFTER the finding: "सीने में दर्द नहीं है", "छातीत दुखत नाही",
+# "seene mein dard nahi hai". It is read narrowly on purpose. The negator must directly follow the finding (a word
+# of its own suffix and a few emphatic words are allowed) and close the clause, so that
+#   "दर्द नहीं रुक रहा" / "वेदना थांबत नाही" ("the pain is not stopping"), "दिल का दौरा तो नहीं" ("isn't it a heart
+#   attack"), "pain nahi ruk raha"
+# are NOT negations and stay emergencies. A question word earlier in the clause ("क्या ... नहीं है") cancels it too,
+# and a "?" never closes a negation. Anything the pattern does not recognise is left as a finding: it can only
+# over-triage, never miss (INV-2).
+_NO_WORD = r"(?:नहीं|नही|नाही|नव्हता|नव्हती|नव्हते|nahi|nahin|nahee|naahi)"
+_EMPHASIS = r"(?:(?:कोई|कुछ|बिल्कुल|बिलकुल|बिल्कुल भी|ज़रा भी|जरा भी|अजिबात|मुळीच|koi|bilkul|zara bhi|jara bhi|ajibat)\s+)?"
+_BE_WORD = (
+    r"(?:हो रहा|हो रही|हो रहे|होता|होती|होत|है|हैं|था|थी|थे|आहे|आहेत|"
+    r"ho raha|ho rahi|hota|hoti|hai|hain|tha|thi|ahe|aahe|aahet)"
+)
+_POST_NEGATION_RE = re.compile(rf"^[^\s.,;:!?\n।|]*\s*{_EMPHASIS}{_NO_WORD}(?:\s+{_BE_WORD})*\s*(?:[.,;:!\n।|]|$)")
+_QUESTION_WORD_RE = re.compile(r"(?<!\S)(?:क्या|काय|कहीं|कुठे|kya|kahin)(?!\S)")
+
+_CLAUSE_END = ".,;:!?\n।"
+
+# History context (FUS-05). A finding that sits in a clause which says it is remote in time or family history is
+# not treated as happening now, but it is never dismissed: the result is MEDIUM at least, never LOW.
+# Deliberately NOT a history cue: a bare "had" ("my father had chest pain") or "months/weeks ago". An ASHA worker
+# narrates a patient in the past tense all the time, and a stroke three weeks ago is not remote. Only an explicit
+# remote cue demotes a finding, and any sign that it is happening now keeps it a present emergency.
+_HISTORY_RE = re.compile(
+    r"\b(?:history of|family history|history is positive|runs in (?:the|my) family|(?:last|previous|prior) (?:year|decade)"
+    r"|years? ago|decades? ago|long ago|many years|in (?:19|20)\d\d|as a (?:child|kid)|childhood|previously"
+    r"|in the past|used to have|was treated for|recovered from|died of|died from|passed away (?:from|of|due to))\b"
+    r"|पिछले (?:साल|वर्ष)|साल पहले|वर्ष पहले|बरसों पहले|सालों पहले|इतिहास|बचपन|मृत्यु हुई"
+    r"|गेल्या वर्षी|मागच्या वर्षी|वर्षांपूर्वी|वर्षापूर्वी|लहानपणी|पूर्वी"
+)
+_ONGOING_RE = re.compile(
+    r"\b(?:now|currently|right now|at the moment|today|tonight|this (?:morning|afternoon|evening|week)|last night"
+    r"|yesterday|since|started|began|suddenly|just|still|again|having|keeps|ongoing|worse|worsening|hours?|minutes?"
+    r"|days?|while|when|with)\b"
+    r"|अभी|अब\b|आज|कल|अचानक|फिर से|रहा है|रही है|रहे हैं|घंटे|मिनट|सुबह से|रात से|इस समय"
+    r"|आत्ता|आता\b|काल|पुन्हा|होत आहे|तासां|मिनिटां|सकाळपासून|रात्रीपासून"
 )
 
 
@@ -468,32 +666,89 @@ def _normalize_symptom_text(text: str | None) -> str:
     return str(text or "").lower().replace("’", "'").replace("‘", "'")
 
 
-def _is_negated(text: str, start: int) -> bool:
+def _is_negated(text: str, start: int, end: int | None = None) -> bool:
     window = text[max(0, start - 40) : start]
     clause = re.split(r"[.,;:!?\n।]", window)[-1]
-    return bool(_NEGATION_RE.search(clause))
+    if _NEGATION_RE.search(clause):
+        return True
+    if end is None or _QUESTION_WORD_RE.search(clause):
+        return False
+    # Negation that follows the finding (Hindi, Marathi, romanized): read in the clause tail, up to its end mark.
+    # (The pattern's clause end does not include "?", so a question never closes a negation.)
+    return bool(_POST_NEGATION_RE.match(text[end : end + 60]))
 
 
-def _first_unnegated_match(pattern: "re.Pattern[str]", text: str) -> str | None:
-    for match in pattern.finditer(text):
-        if not _is_negated(text, match.start()):
-            return match.group(0)
-    return None
+_CLAUSE_END_RE = re.compile(r"[.,;:!?\n।]")
+
+
+def _clause_index(boundaries: list[int], position: int) -> int:
+    return bisect.bisect_right(boundaries, position)
+
+
+def _clause_text(text: str, boundaries: list[int], index: int) -> str:
+    start = boundaries[index - 1] + 1 if index else 0
+    end = boundaries[index] if index < len(boundaries) else len(text)
+    return text[start:end]
+
+
+def _distinct_spans(spans: list[tuple[int, int]]) -> int:
+    """How many separate phrases: overlapping matches of the same words (two tables naming one phrase) count once."""
+    count, reach = 0, -1
+    for start, end in sorted(spans):
+        if start >= reach:
+            count += 1
+        reach = max(reach, end)
+    return count
+
+
+def _remote_clauses(text: str, findings: list[tuple[str, str, int, int]]) -> set[int]:
+    """The clauses whose findings are remote or family history (FUS-05).
+
+    A clause qualifies only when it carries an explicit remote cue, nothing in it says "now", AND it holds exactly
+    one finding. A second, different finding in the same clause might be the one happening now ("saans phool rahi
+    hai, pichhle saal dil ka daura pada tha"), and a cue must never be allowed to lower it (INV-2).
+    """
+    boundaries = [m.start() for m in _CLAUSE_END_RE.finditer(text)]
+    by_clause: dict[int, list[tuple[int, int]]] = {}
+    for _, _, start, end in findings:
+        by_clause.setdefault(_clause_index(boundaries, start), []).append((start, end))
+    remote = set()
+    for index, spans in by_clause.items():
+        clause = _clause_text(text, boundaries, index)
+        if _HISTORY_RE.search(clause) and not _ONGOING_RE.search(clause) and _distinct_spans(spans) == 1:
+            remote.add(index)
+    return remote
+
+
+def _findings(text: str) -> list[tuple[str, str, int, int]]:
+    """Every unnegated finding as ``(category, name, start, end)``, in table order."""
+    found: list[tuple[str, str, int, int]] = []
+    for category, keyword_regexes in _RED_FLAG_KEYWORD_REGEXES.items():
+        candidates = [(kw, regex) for kw, regex in keyword_regexes]
+        candidates += [(None, pattern) for pattern in _RED_FLAG_PATTERNS.get(category, [])]
+        for keyword, regex in candidates:
+            for match in regex.finditer(text):
+                if not _is_negated(text, match.start(), match.end()):
+                    found.append((category, keyword or match.group(0), match.start(), match.end()))
+    return found
 
 
 def evaluate_red_flag_guardrail(patient_text: str) -> dict[str, Any]:
     """Evaluate high-risk red flags before any model-based triage."""
     text = _normalize_symptom_text(patient_text)
 
+    findings = _findings(text)
+    boundaries = [m.start() for m in _CLAUSE_END_RE.finditer(text)]
+    remote = _remote_clauses(text, findings)
     category_matches: dict[str, list[str]] = {}
-    for category, keyword_regexes in _RED_FLAG_KEYWORD_REGEXES.items():
-        found = [kw for kw, regex in keyword_regexes if _first_unnegated_match(regex, text)]
-        for pattern in _RED_FLAG_PATTERNS.get(category, []):
-            hit = _first_unnegated_match(pattern, text)
-            if hit and hit not in found:
-                found.append(hit)
-        if found:
-            category_matches[category] = found
+    history_matches: dict[str, list[str]] = {}
+    for category, name, start, _ in findings:
+        bucket = history_matches if _clause_index(boundaries, start) in remote else category_matches
+        names = bucket.setdefault(category, [])
+        if name not in names:
+            names.append(name)
+    # A category with a standing finding anywhere is simply present; history only describes what is left.
+    history_matches = {c: names for c, names in history_matches.items() if c not in category_matches}
 
     matched_categories = list(category_matches.keys())
     total_matches = sum(len(v) for v in category_matches.values())
@@ -522,6 +777,8 @@ def evaluate_red_flag_guardrail(patient_text: str) -> dict[str, Any]:
             "Symptoms are ambiguous but suggest possible emergency risk; conservative safety guidance applied."
         )
 
+    # FUS-05: findings that are only remote or family history do not make an emergency, but never count as "nothing".
+    history_hit = bool(history_matches) and not guardrail_hit
     return {
         "apply_guardrail": guardrail_hit,
         "guardrail_hit": guardrail_hit,
@@ -530,6 +787,8 @@ def evaluate_red_flag_guardrail(patient_text: str) -> dict[str, Any]:
         "matched_categories": matched_categories,
         "matched_keywords": category_matches,
         "reasons": reasons,
+        "history_hit": history_hit,
+        "history_categories": list(history_matches) if history_hit else [],
     }
 
 

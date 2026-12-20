@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from healstation.triage import guardrails, toxin, vitals
-from healstation.triage.localization import normalize_language
+from healstation.triage.localization import localize_history_reason, normalize_language
 
 _NO_RULE_MESSAGE = {
     "en": "The safety rules found no emergency warning signs. The full assessment is still running — "
@@ -76,6 +76,13 @@ def evaluate(
             block["type"] = "critical_vitals"
 
     urgency = "high" if rules_fired else None
+    if red_flag.get("history_hit") and not red_flag["apply_guardrail"]:
+        # FUS-05: only remote or family history was mentioned. Not an emergency now, never "low" (INV-3).
+        rules_fired.append("red_flag_history")
+        urgency = max_urgency(urgency, "medium")
+        reason = localize_history_reason(red_flag, language)
+        if reason:
+            cite([reason], sources)
     if lab_findings:
         # PDF-04 / PDF-06: a critical value in a current report is HIGH; in an old report it is MEDIUM.
         current = [f for f in lab_findings if not f.old_result]

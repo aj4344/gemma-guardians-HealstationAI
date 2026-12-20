@@ -113,4 +113,4 @@ def test_snakebite_is_named_in_the_workers_language():
 
 def test_the_rule_tables_carry_a_new_version():
     """QA-06: every assessment records which rule tables produced it, so changing them must change the label."""
-    assert guardrails.RULES_VERSION == "red-flags-v3"
+    assert guardrails.RULES_VERSION == "red-flags-v4"

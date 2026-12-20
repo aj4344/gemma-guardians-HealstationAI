@@ -385,7 +385,7 @@ def test_the_cli_on_the_seed_set_is_not_evaluable_and_writes_a_report_without_sy
         assert r["symptoms"][:25] not in text  # case ids and labels only (INV-4)
     data = json.loads((folders[0] / "report.json").read_text(encoding="utf-8"))
     assert data["gate"]["verdict"] == "NOT_EVALUABLE" and data["mode"] == "rules_only"
-    assert data["versions"]["rules"]["red_flags"] == "red-flags-v3"  # QA-06: a report names the rules it measured
+    assert data["versions"]["rules"]["red_flags"] == "red-flags-v4"  # QA-06: a report names the rules it measured
     assert "Gate verdict: NOT_EVALUABLE" in capsys.readouterr().out
 
 

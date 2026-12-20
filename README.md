@@ -32,7 +32,10 @@ Safety comes first and does not depend on the model:
 
 1. **Toxin fast lane** — poisoning and chemical exposure are recognised before anything else.
 2. **Red-flag guardrail** — chest pain, stroke signs, breathing distress, severe bleeding, unconsciousness,
-   seizures, snakebite, anaphylaxis and self-harm risk are detected by deterministic rules in all three languages.
+   seizures, snakebite, anaphylaxis and self-harm risk are detected by deterministic rules in all three languages,
+   including romanized Hindi/Marathi ("seene mein dard"). A denied finding ("दर्द नहीं है") is not an emergency, a
+   remote or family history is floored at MEDIUM (never LOW), and wording that only looks like a denial
+   ("दर्द नहीं रुक रहा") stays HIGH. See `docs/evaluation.md`.
 3. **Critical vital signs** — a critical reading always means HIGH urgency.
 4. **Gemma 4** assesses everything else; when it is unavailable or unsure, a rules-based classifier
    (HEART, BE-FAST and trauma scoring) takes over. A model can raise urgency but never lower what a safety

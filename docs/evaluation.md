@@ -83,8 +83,33 @@ were extended while looking at these very cases. Tests (`tests/test_guardrail_ex
 differently from the seeds and check that ordinary complaints stay quiet. A reviewed, independent set is what will
 say how well the rules and model generalise.
 
-Known limit, unchanged: Hindi and Marathi negation ("दर्द नहीं") is not understood by the rules, so a negated
-red-flag phrase still raises HIGH. That errs on the safe side; handling it needs clinician review (FUS-05, Phase 5).
+### `red-flags-v4`: negation, history and code-mixed speech (FUS-05, AUD-06)
+
+`red-flags-v4` changes three things, all of them leaning toward caution (INV-2, INV-3). `tests/test_history_and_negation.py`
+holds the cases.
+
+- **Negation after the finding** in Hindi, Marathi and romanized speech ("सीने में दर्द नहीं है", "छातीत दुखत नाही",
+  "seene mein dard nahi hai") no longer raises HIGH. The reading is deliberately narrow: the negator must close the
+  clause directly after the finding. "दर्द नहीं रुक रहा" ("the pain is not stopping"), "सांस नहीं आ रही" ("cannot
+  breathe"), "क्या यह दिल का दौरा नहीं है?" (a question) and "दर्द नहीं है, लेकिन सांस फूल रही है" (another finding
+  stands) all stay HIGH. A negation the pattern does not recognise is simply a finding: it can over-triage, not miss.
+- **Remote and family history** ("history of stroke", "my father had a stroke last year", "पिछले साल … पड़ा था")
+  floors the result at **MEDIUM** with a localized reason, never LOW, and is no longer reported as an emergency. It
+  needs an explicit remote cue, no "now"-type word in the same clause, and exactly one finding in that clause (a second
+  finding might be the one happening now). *Deviation from the PRD wording:* "my father had a stroke" with no remote
+  cue stays HIGH, because an ASHA worker often narrates a patient in the past tense, and "hours ago" or "weeks ago" is
+  not history. The MEDIUM floor is a floor: the model and the keyword classifier still read the text and can raise it,
+  so a history phrase can still end at HIGH when the classifier fires on a keyword such as "stroke". That is
+  over-triage, not a miss.
+- **Romanized Hindi and Marathi** ("dil ka daura", "seene mein dard", "saans phool rahi hai", "khoon nahi ruk raha",
+  "saanp ne kaata", "behosh", "mirgi") reach the same categories as the Devanagari phrases. Adding them also exposed
+  baseline gaps in Devanagari ("सांस नहीं आ रही", "दौरा नहीं रुक रहा", "ब्लीडिंग बंद नहीं हो रही", "पक्षाघात"), now covered.
+
+Rules-only run on the 69 seed vignettes after `v4`: sensitivity(HIGH) 100 %, under-triage 0 %, over-triage 15.9 % (17.4 %
+under `v3`). The `seed-*-023` history cases are labelled `low` by their unreviewed authors and now end at MEDIUM or
+HIGH; that is over-triage, not under-triage, and the labels were not changed to flatter the result. Whether MEDIUM is
+the right answer for a family history of stroke is a clinical decision for the reviewers, and the Hindi and Marathi
+history wording is a draft for native-speaking clinician review.
 
 ## Producing the real set (needs people)
 
