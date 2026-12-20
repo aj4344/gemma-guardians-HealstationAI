@@ -206,3 +206,16 @@ class UserSession(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class DevicePin(Base):
+    """The optional PIN of a single-device installation (IAM-04). One row. It stops casual access to a
+    shared device; it is not encryption (the case data is protected by the key-encryption key)."""
+
+    __tablename__ = "device_pin"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pin_hash: Mapped[str] = mapped_column(String(255))
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

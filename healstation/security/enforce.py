@@ -1,8 +1,8 @@
-"""The access decision for one request (IAM-02, IAM-03). Blocking: call it in a worker thread.
+"""The access decision for one request (IAM-02, IAM-03, IAM-04). Blocking: call it in a worker thread.
 
 On a single-device installation (Mode A) the person at the device is the only user, so every request
-runs as the local principal. In hub mode (Mode B) a request is refused unless the policy table
-allows it for the signed-in user.
+runs as the local principal — unless they set a PIN, in which case the app must be unlocked first. In
+hub mode (Mode B) a request is refused unless the policy table allows it for the signed-in user.
 """
 
 from __future__ import annotations
@@ -45,14 +45,17 @@ def authorize(runtime: Runtime, method: str, path: str, token: str | None, csrf:
     matched = policy.match(method, path)
     rule, groups = matched if matched else (None, {})
 
-    if not runtime.settings.is_hub:
+    hub = runtime.settings.is_hub
+    # A single device has no accounts, and no sign-in unless its owner set a PIN (IAM-04).
+    if not hub and not runtime.auth.pin_enabled():
         return Decision(LOCAL_PRINCIPAL, rule, groups, token=token)
 
     # Everything that is not the API (the web app's own files) is public: the sign-in screen has to load.
     if rule is None and not policy.is_api_path(path):
         return Decision(ANONYMOUS, None, {}, token=token)
 
-    principal = (runtime.auth.resolve(token) if token else None) or ANONYMOUS
+    resolve = runtime.auth.resolve if hub else runtime.auth.resolve_device
+    principal = (resolve(token) if token else None) or ANONYMOUS
     decision = Decision(principal, rule, groups, token=token)
 
     if rule is not None and rule.access == policy.PUBLIC:

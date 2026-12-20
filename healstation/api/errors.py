@@ -74,6 +74,7 @@ REASON_CODES: dict[str, ReasonCode] = {
     "UNAUTHORIZED": ReasonCode(401),
     "INVALID_CREDENTIALS": ReasonCode(401),
     "WEAK_PASSWORD": ReasonCode(422),
+    "WEAK_PIN": ReasonCode(422),
     "USER_EXISTS": ReasonCode(409),
     "LAST_ADMIN": ReasonCode(409),
     "NOT_AVAILABLE": ReasonCode(409),

@@ -24,12 +24,13 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import func, select, update
 
-from healstation.security.principal import ADMIN, ROLES, Principal
+from healstation.security.principal import ADMIN, LOCAL_PRINCIPAL, ROLES, Principal
 from healstation.settings import Settings
 from healstation.store.crypto import derive_key
 from healstation.store.db import Database
-from healstation.store.models import User, UserSession, utcnow
+from healstation.store.models import DevicePin, User, UserSession, utcnow
 
+PIN = re.compile(r"^\d{4,8}$")
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,63}$")
 MAX_PASSWORD_LENGTH = 128
 _TOUCH_INTERVAL = timedelta(seconds=30)  # how often a busy session's last-seen time is written
@@ -113,6 +114,7 @@ class AuthService:
         self._lock = threading.Lock()
         self._unknown_failures: dict[str, tuple[int, datetime]] = {}  # name → (failures, locked until)
         self._attempt_times: deque[float] = deque()
+        self._pin_cache: tuple[float, bool] = (0.0, False)
 
     # ── accounts ──────────────────────────────────────────────────────────────
 
@@ -360,3 +362,75 @@ class AuthService:
                 )
             )
             return result.rowcount or 0
+
+    # ── device PIN (single-device installations, IAM-04) ─────────────────────────
+
+    def pin_enabled(self) -> bool:
+        """Whether a PIN is set. Cached for two seconds: the CLI sets it from another process, and every
+        request asks."""
+        now = time.monotonic()
+        checked_at, enabled = self._pin_cache
+        if now - checked_at < 2.0:
+            return enabled
+        with self.db.session() as session:
+            enabled = session.get(DevicePin, 1) is not None
+        self._pin_cache = (now, enabled)
+        return enabled
+
+    def set_pin(self, pin: str) -> None:
+        digits = set(pin)
+        sequential = pin in "0123456789" or pin in "9876543210"
+        if not PIN.fullmatch(pin) or len(digits) < 2 or sequential:
+            raise AuthError("WEAK_PIN")
+        with self.db.session() as session:
+            row = session.get(DevicePin, 1)
+            if row is None:
+                session.add(DevicePin(id=1, pin_hash=self.hasher.hash(pin), updated_at=self.clock()))
+            else:
+                row.pin_hash, row.failed_attempts, row.locked_until = self.hasher.hash(pin), 0, None
+                row.updated_at = self.clock()
+            session.execute(update(UserSession).where(UserSession.user_id.is_(None)).values(revoked=True))
+        self._pin_cache = (0.0, False)
+
+    def clear_pin(self) -> None:
+        with self.db.session() as session:
+            session.execute(DevicePin.__table__.delete())
+            session.execute(update(UserSession).where(UserSession.user_id.is_(None)).values(revoked=True))
+        self._pin_cache = (0.0, False)
+
+    def unlock(self, pin: str) -> Login:
+        """Check the PIN and open a device session. Throttled like a password: the PIN has few possibilities."""
+        self._admit_attempt()
+        now = self.clock()
+        with self.db.session() as session:
+            row = session.get(DevicePin, 1)
+            if row is None:
+                raise AuthError("NOT_AVAILABLE")
+            if row.locked_until and row.locked_until > now:
+                raise AuthError("ACCOUNT_LOCKED", retry_after_s=max(1, int((row.locked_until - now).total_seconds())))
+            if len(pin) > 16 or not self._verify(row.pin_hash, pin):
+                row.failed_attempts = (row.failed_attempts or 0) + 1
+                if row.failed_attempts >= self.settings.login_max_attempts:
+                    row.locked_until = now + timedelta(minutes=self.settings.login_lockout_minutes)
+                    row.failed_attempts = 0
+                session.commit()
+                raise AuthError("INVALID_CREDENTIALS")
+            row.failed_attempts, row.locked_until = 0, None
+        token = self._open_session(user_id=None)
+        return Login(LOCAL_PRINCIPAL, token, self.csrf_for(token))
+
+    def resolve_device(self, token: str | None) -> Principal | None:
+        if not token or len(token) > 128:
+            return None
+        now = self.clock()
+        with self.db.session() as session:
+            row = session.get(UserSession, _digest(token))
+            if row is None or row.revoked or row.user_id is not None:
+                return None
+            idle = timedelta(minutes=self.settings.device_lock_idle_minutes)
+            if row.expires_at <= now or now - row.last_seen_at > idle:
+                row.revoked = True
+                return None
+            if now - row.last_seen_at > _TOUCH_INTERVAL:
+                row.last_seen_at = now
+            return LOCAL_PRINCIPAL

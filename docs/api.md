@@ -32,6 +32,7 @@ standard input with `--password-stdin`; never as an argument). Operating notes: 
 | `POST /api/v2/auth/login` `{username, password}` | anyone | Sets the `hs_session` cookie (HttpOnly, SameSite=Strict, Secure); returns `{user, csrf_token}`. |
 | `GET /api/v2/auth/me` | anyone | `{mode, login_required, authenticated, user, csrf_token, idle_timeout_s}` — what the sign-in screen needs. |
 | `POST /api/v2/auth/logout` | signed in | Ends the session. |
+| `POST /api/v2/auth/unlock` `{pin}` / `POST …/lock` | single device with a PIN | See below. |
 | `POST /api/v2/auth/password` `{current_password, new_password}` | signed in | Ends every session of the account. |
 | `GET/POST /api/v2/admin/users`, `PATCH …/{id}`, `POST …/{id}/unlock` | admin | Accounts. The last active admin cannot be disabled or demoted. |
 | `GET /api/v2/admin/audit`, `GET …/audit/verify` | admin | The audit log and a check of its hash chain. |
@@ -58,6 +59,14 @@ object (`case:<id>`) and the outcome; refused attempts by signed-in users are re
 holds symptoms, transcripts, file names or any text a person typed, and failed sign-ins record no username.
 Strangers who are not signed in write nothing, so they cannot fill it. Removing only the newest entries is not
 visible to the chain: note the `head` and `checked` that `audit/verify` returns.
+
+**Device PIN (single device, optional).** `python -m healstation.cli set-pin` makes the app ask for a 4–8 digit
+PIN (`clear-pin` removes it). Until `POST /api/v2/auth/unlock` succeeds every `/api` request is `401`, except
+`/auth/me`, `/auth/unlock` and `/health/live`; the web app's own files still load so the lock screen can show.
+Unlocking opens a device session with the same cookie and CSRF rules as an account, locks again after
+`DEVICE_LOCK_IDLE_MINUTES` (5) without use or on `POST /auth/lock`, and wrong PINs lock it like wrong passwords
+do. The PIN keeps casual users off a shared device; it is **not encryption** — use full-disk encryption on
+the device for that. Changing or clearing the PIN ends every unlocked session.
 
 ### Retrying safely: `Idempotency-Key`
 

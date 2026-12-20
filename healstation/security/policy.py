@@ -58,9 +58,11 @@ RULES: tuple[Rule, ...] = (
     _rule("GET", r"/api/v2/health/live", PUBLIC),
     _rule("POST", r"/api/v2/auth/login", PUBLIC),
     _rule("GET", r"/api/v2/auth/me", PUBLIC),
+    _rule("POST", r"/api/v2/auth/unlock", PUBLIC),
     # ── any signed-in user ───────────────────────────────────────────────────
     _rule("GET", r"/api/v2/health/ready", SESSION),
     _rule("POST", r"/api/v2/auth/logout", SESSION, "user.logout"),
+    _rule("POST", r"/api/v2/auth/lock", SESSION, "device.lock"),
     _rule("POST", r"/api/v2/auth/password", SESSION, "user.password_change"),
     # ── cases ────────────────────────────────────────────────────────────────
     _rule("POST", r"/api/v2/cases", CLINICAL, "case.create"),

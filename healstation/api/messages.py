@@ -210,6 +210,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "hi": "लंबा पासवर्ड चुनें (कम से कम 10 अक्षर) जिसमें उपयोगकर्ता नाम न हो।",
         "mr": "लांब पासवर्ड निवडा (किमान 10 अक्षरे) ज्यात वापरकर्ता नाव नसेल.",
     },
+    "WEAK_PIN": {
+        "en": "Choose a PIN of 4 to 8 digits that is not a sequence or one repeated digit.",
+        "hi": "4 से 8 अंकों का PIN चुनें जो क्रम या एक ही अंक की पुनरावृत्ति न हो।",
+        "mr": "4 ते 8 अंकांचा PIN निवडा जो क्रम किंवा एकच अंक पुन्हा पुन्हा नसेल.",
+    },
     "USER_EXISTS": {
         "en": "An account with this username already exists.",
         "hi": "इस उपयोगकर्ता नाम का खाता पहले से मौजूद है।",

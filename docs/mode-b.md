@@ -45,3 +45,10 @@ middle; it cannot show that the newest entries were removed. After each check wr
 (for example in the clinic's register): a later check that shows fewer entries, or a different entry at that
 position, is evidence of tampering. The log has no expiry in 1.0 and is not erased with a case, so that the
 record that a case was erased survives it. It holds no clinical content.
+
+## Single devices (Mode A): the optional PIN
+
+Not part of a hub, but the same machinery: `python -m healstation.cli set-pin` on a shared laptop or tablet
+makes the app lock itself after `DEVICE_LOCK_IDLE_MINUTES` and ask for a PIN. It keeps casual users away from
+a case left on screen. It is not encryption (case data is protected by the key-encryption key; use the
+operating system's disk encryption to protect the device itself).

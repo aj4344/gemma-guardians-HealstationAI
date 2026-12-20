@@ -23,16 +23,17 @@ MESSAGES = {
     "VALIDATION_ERROR": "Usernames are 3–64 characters (letters, digits, . _ -); role must be one of: "
     + ", ".join(ROLES),
     "NOT_FOUND": "No such account.",
+    "WEAK_PIN": "A PIN is 4 to 8 digits and is not a sequence or one repeated digit.",
     "LAST_ADMIN": "That would leave no active admin.",
 }
 
 
-def _read_password(use_stdin: bool, confirm: bool = True) -> str:
+def _read_password(use_stdin: bool, confirm: bool = True, prompt: str = "Password: ") -> str:
     if use_stdin:
         return sys.stdin.readline().rstrip("\r\n")
-    first = getpass.getpass("Password: ")
-    if confirm and getpass.getpass("Repeat password: ") != first:
-        raise SystemExit("The passwords do not match.")
+    first = getpass.getpass(prompt)
+    if confirm and getpass.getpass("Repeat: ") != first:
+        raise SystemExit("The entries do not match.")
     return first
 
 
@@ -74,6 +75,14 @@ def run(args: argparse.Namespace, runtime) -> int:
             auth.update_user(user.id, unlock=True)
             runtime.audit.record("user.unlock", actor="cli", role="admin", object_ref=f"user:{user.id}")
             print(f"Unlocked '{user.username}'.")
+        elif args.command == "set-pin":
+            auth.set_pin(_read_password(args.pin_stdin, prompt="PIN (4-8 digits): "))
+            runtime.audit.record("device.pin_set", actor="cli", role="admin")
+            print("PIN set. The app now asks for it, and locks after DEVICE_LOCK_IDLE_MINUTES without use.")
+        elif args.command == "clear-pin":
+            auth.clear_pin()
+            runtime.audit.record("device.pin_clear", actor="cli", role="admin")
+            print("PIN removed.")
         elif args.command == "audit-verify":
             verdict = runtime.audit.verify()
             print(
@@ -113,6 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
     with_password(reset)
     unlock = sub.add_parser("unlock", help="clear a lockout")
     unlock.add_argument("--username", required=True)
+    pin = sub.add_parser("set-pin", help="single device: require a PIN to open the app")
+    pin.add_argument("--pin-stdin", action="store_true", help="read the PIN from standard input")
+    sub.add_parser("clear-pin", help="single device: remove the PIN")
     sub.add_parser("audit-verify", help="check the audit log's hash chain (exit status 2 when it is broken)")
     tail = sub.add_parser("audit-tail", help="print the newest audit entries")
     tail.add_argument("--limit", type=int, default=20)

@@ -97,6 +97,9 @@ LOGIN_LOCKOUT_MINUTES = env_int("LOGIN_LOCKOUT_MINUTES", 15)
 # Sign-in attempts the whole server accepts per minute, whoever they are for.
 LOGIN_RATE_PER_MINUTE = env_int("LOGIN_RATE_PER_MINUTE", 30)
 PASSWORD_MIN_LENGTH = env_int("PASSWORD_MIN_LENGTH", 10)
+# Single-device installations can set a PIN (`python -m healstation.cli set-pin`); the app locks itself
+# after this many idle minutes and asks for it again.
+DEVICE_LOCK_IDLE_MINUTES = env_int("DEVICE_LOCK_IDLE_MINUTES", 5)
 # Development only: lets Mode B listen on a LAN address without the TLS proxy (ADR-004).
 ALLOW_INSECURE_LAN = env_bool("ALLOW_INSECURE_LAN", False)
 

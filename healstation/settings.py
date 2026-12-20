@@ -31,6 +31,7 @@ class Settings:
     login_lockout_minutes: int = config.LOGIN_LOCKOUT_MINUTES
     login_rate_per_minute: int = config.LOGIN_RATE_PER_MINUTE
     password_min_length: int = config.PASSWORD_MIN_LENGTH
+    device_lock_idle_minutes: int = config.DEVICE_LOCK_IDLE_MINUTES
     allow_insecure_lan: bool = config.ALLOW_INSECURE_LAN
 
     case_retention_days: int = config.CASE_RETENTION_DAYS
