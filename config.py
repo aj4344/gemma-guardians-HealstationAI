@@ -145,6 +145,14 @@ PROBLEM_REPORT_RETENTION_DAYS = env_int("PROBLEM_REPORT_RETENTION_DAYS", 90)
 RETAIN_RAW_UPLOADS = env_bool("RETAIN_RAW_UPLOADS", False)
 SWEEP_INTERVAL_SECONDS = env_int("SWEEP_INTERVAL_SECONDS", 3600)
 
+# ── Backups (PRD OPS-06) ──────────────────────────────────────────────────────
+# A directory on an external drive; empty means no automatic backups. Never inside DATA_DIR. Each backup is one
+# encrypted file that is only readable with this installation's key (see docs/operations.md).
+BACKUP_DIR = env_str("BACKUP_DIR", "")
+BACKUP_HOUR = min(23, max(0, env_int("BACKUP_HOUR", 2)))  # local time; the first maintenance pass after this hour
+# A backup still holds the keys of cases erased after it was made, so it is deleted after this many days.
+BACKUP_KEEP_DAYS = max(1, env_int("BACKUP_KEEP_DAYS", 14))
+
 # ── Upload limits, enforced while streaming (INV-9, Appendix A) ───────────────
 MAX_AUDIO_MB = env_int("MAX_AUDIO_MB", env_int("MAX_AUDIO_UPLOAD_MB", 25))
 MAX_AUDIO_SECONDS = env_int("MAX_AUDIO_SECONDS", 300)

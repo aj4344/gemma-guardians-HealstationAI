@@ -241,7 +241,9 @@ gemma-guardians-HealstationAI/
 │   ├── api/                #   FastAPI app factory, middleware, v1 (deprecated) and v2 routes
 │   ├── ingest/             #   streaming uploads, file-type detection, audio, image, PDF and DICOM processing
 │   ├── jobs/               #   persistent job queue with per-resource worker pools
-│   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper
+│   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper, sealed key export
+│   ├── backup.py           #   encrypted backups, the restore drill, the nightly schedule
+│   ├── observability/      #   metrics that cannot carry patient data
 │   ├── security/           #   log redaction
 │   ├── triage/             #   safety rules, Gemma client, prompts, fallback, localization
 │   ├── labs/               #   lab-report parsing, unit normalisation, critical-value floor
@@ -292,6 +294,9 @@ gemma-guardians-HealstationAI/
   CSRF protection and lockout, per-case access control, and a tamper-evident audit log — see
   [docs/mode-b.md](docs/mode-b.md). The web app has a sign-in screen, a PIN lock screen and clears the patient from the screen when a session ends.
   TLS and tablet enrolment: [docs/mode-b.md](docs/mode-b.md) (`deploy/caddy/Caddyfile`).
+- **Backups**: one encrypted file per night to an external drive (`BACKUP_DIR`), a restore drill (`verify-backup`) and a
+  passphrase-sealed copy of the key (`export-key`). A backup keeps an erased case's key until it expires
+  (`BACKUP_KEEP_DAYS`): [docs/operations.md](docs/operations.md) says what to tell patients.
 - Known dependency issues are tracked in [docs/security-notes.md](docs/security-notes.md) — read SN-1 before
   deploying on Python 3.10.
 

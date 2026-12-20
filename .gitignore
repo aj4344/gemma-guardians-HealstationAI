@@ -136,3 +136,10 @@ Desktop.ini
 .AppleDouble
 .LSOverride
 eval/reports/
+
+# Keys and backups never belong in git (OPS-01, OPS-06)
+/secrets/
+*.key
+kek-export*.json
+*.hsbak
+*.hsbak.part

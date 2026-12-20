@@ -100,6 +100,86 @@ def run(args: argparse.Namespace, runtime) -> int:
     return 0
 
 
+# ── backups and the key (OPS-06): these never start the server or open the live store for writing ──────────────
+STANDALONE = {"backup", "restore", "verify-backup", "export-key", "import-key"}
+
+
+def current_settings():
+    from healstation.settings import Settings
+
+    return Settings()
+
+
+def current_kek(settings) -> bytes:
+    """The installation's key-encryption key, found the way the server finds it. Never created here."""
+    from healstation.store.crypto import KekSettings, load_kek
+
+    kek, _source = load_kek(
+        KekSettings(
+            env_value=settings.kek_env,
+            file=settings.kek_file,
+            use_keyring=settings.kek_use_keyring,
+            auto_create=False,
+        )
+    )
+    return kek
+
+
+def run_standalone(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from healstation import backup
+    from healstation.store import keyexport
+    from healstation.store.crypto import CryptoError, write_key_file
+
+    settings = current_settings()
+    try:
+        if args.command == "backup":
+            directory = args.to or settings.backup_dir
+            if not directory:
+                print("Say where to write it: --to DIRECTORY (or set BACKUP_DIR).", file=sys.stderr)
+                return 1
+            info = backup.create_backup(settings, backup.backup_key(current_kek(settings)), Path(directory))
+            print(f"{info.path}\t{info.files} files\t{info.size_bytes} bytes")
+        elif args.command == "restore":
+            report = backup.restore_backup(Path(args.source), Path(args.to), backup.backup_key(current_kek(settings)))
+            print(
+                f"Restored {report.files} files into {args.to} (backup made {report.created}, "
+                f"schema {report.schema_revision}, database check: {report.integrity}).\n"
+                "Start the server with DATA_DIR pointing there and the same key. Expired data is removed on start-up."
+            )
+        elif args.command == "verify-backup":
+            report = backup.verify_backup(Path(args.source), backup.backup_key(current_kek(settings)))
+            print(
+                f"OK: made {report.created}, {report.files} files, schema {report.schema_revision}, database check: {report.integrity}."
+            )
+        elif args.command == "export-key":
+            passphrase = _read_password(args.passphrase_stdin, prompt="Passphrase to seal the key with: ")
+            kek = current_kek(settings)
+            out = Path(args.out)
+            if out.exists():
+                print(f"{out} already exists; it was not overwritten.", file=sys.stderr)
+                return 1
+            out.write_text(keyexport.seal_kek(kek, passphrase), encoding="utf-8")
+            print(f"Wrote {out}. Key fingerprint: {keyexport.fingerprint(kek)} — write it on the copy you keep.")
+        elif args.command == "import-key":
+            passphrase = _read_password(args.passphrase_stdin, confirm=False, prompt="Passphrase: ")
+            kek, fingerprint = keyexport.open_kek(Path(args.source).read_text(encoding="utf-8"), passphrase)
+            destination = Path(args.out) if args.out else settings.kek_file
+            if destination is None or destination.exists():
+                print(f"{destination} already exists; it was not overwritten.", file=sys.stderr)
+                return 1
+            write_key_file(destination, kek)
+            print(f"Key {fingerprint} written to {destination}.")
+    except backup.BackupError as error:
+        print(f"Refused ({error.code}): {error}", file=sys.stderr)
+        return 1
+    except (CryptoError, OSError) as error:
+        print(f"Refused: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m healstation.cli", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -129,6 +209,22 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "check-config", help="check the configuration without starting the server (exit status 1 on a problem)"
     )
+    snap = sub.add_parser("backup", help="write one encrypted backup file now (the server can keep running)")
+    snap.add_argument("--to", help="directory for the backup (default: BACKUP_DIR)")
+    restore = sub.add_parser("restore", help="unpack a backup into a NEW, empty directory (never over a live store)")
+    restore.add_argument("--from", dest="source", required=True, metavar="FILE")
+    restore.add_argument("--to", required=True, metavar="DIRECTORY")
+    verify = sub.add_parser("verify-backup", help="the restore drill: unpack into a scratch directory, check, delete")
+    verify.add_argument("source", metavar="FILE")
+    export = sub.add_parser(
+        "export-key", help="write the key-encryption key sealed under a passphrase, to keep elsewhere"
+    )
+    export.add_argument("--out", required=True, metavar="FILE")
+    export.add_argument("--passphrase-stdin", action="store_true", help="read the passphrase from standard input")
+    keyin = sub.add_parser("import-key", help="restore the key from a sealed export (on a new machine)")
+    keyin.add_argument("--from", dest="source", required=True, metavar="FILE")
+    keyin.add_argument("--out", metavar="FILE", help="where to put the key (default: KEK_FILE)")
+    keyin.add_argument("--passphrase-stdin", action="store_true", help="read the passphrase from standard input")
     tail = sub.add_parser("audit-tail", help="print the newest audit entries")
     tail.add_argument("--limit", type=int, default=20)
     return parser
@@ -169,6 +265,8 @@ def main(argv: list[str] | None = None, runtime_factory: Callable | None = None)
         from healstation.runtime import Runtime
 
         runtime_factory = Runtime
+    if args.command in STANDALONE:
+        return run_standalone(args)
     if args.command == "check-config":
         return check_config(runtime_factory)
     runtime = runtime_factory()

@@ -13,6 +13,7 @@ from datetime import datetime
 
 from fastapi import Request
 
+from healstation.backup import BackupService, backup_key
 from healstation.evaluation.imaging import signoff_recorded
 from healstation.ingest.malware import build_scanner
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
@@ -87,6 +88,7 @@ class Runtime:
         )
         self.malware_scanner = build_scanner(self.settings)
         self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)
+        self.backups = BackupService(self.settings, backup_key(kek), metrics=self.metrics, audit=self.audit)
         self._stop_event = threading.Event()
         self._maintenance: threading.Thread | None = None
         self.cases.before_erase.append(self.queue.cancel_case)
@@ -174,6 +176,10 @@ class Runtime:
             try:
                 self.sweeper.sweep()
                 self.sweeper.redispatch()
+                if self.backups.due():
+                    # Its own thread: a large backup must not hold up the next expiry sweep (the lock inside
+                    # BackupService keeps two from overlapping).
+                    threading.Thread(target=self.backups.run, name="hs-backup", daemon=True).start()
             except Exception as error:  # keep the loop alive; the next pass retries
                 logger.error("Maintenance pass failed", extra={"hs": {"error_type": type(error).__name__}})
 

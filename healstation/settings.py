@@ -52,6 +52,9 @@ class Settings:
     problem_report_retention_days: int = config.PROBLEM_REPORT_RETENTION_DAYS
     retain_raw_uploads: bool = config.RETAIN_RAW_UPLOADS
     sweep_interval_seconds: int = config.SWEEP_INTERVAL_SECONDS
+    backup_dir: str = config.BACKUP_DIR
+    backup_hour: int = config.BACKUP_HOUR
+    backup_keep_days: int = config.BACKUP_KEEP_DAYS
     audio_retention_seconds: int = config.AUDIO_RETENTION_SECONDS
 
     max_audio_bytes: int = config.MAX_AUDIO_MB * MB

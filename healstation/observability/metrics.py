@@ -31,6 +31,7 @@ JOB_STATUSES = frozenset({"SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED"})
 UPLOAD_KINDS = frozenset({"audio", "image", "pdf", "dicom"})
 HTTP_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 STATUS_CLASSES = frozenset({"2xx", "3xx", "4xx", "5xx"})
+BACKUP_OUTCOMES = frozenset({"ok", "failed"})
 
 JOB_BUCKETS = (0.1, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600)
 FAST_PATH_BUCKETS = (0.001, 0.005, 0.01, 0.05, 0.1, 0.3, 1)
@@ -69,6 +70,9 @@ SPECS: dict[str, _Spec] = {
     ),
     "healstation_upload_rejections_total": _Spec(
         "counter", "Uploads refused, by file kind and reason code.", {"kind": UPLOAD_KINDS, "reason_code": None}
+    ),
+    "healstation_backups_total": _Spec(
+        "counter", "Backups attempted by the nightly schedule.", {"outcome": BACKUP_OUTCOMES}
     ),
     "healstation_job_duration_seconds": _Spec(
         "histogram", "Time a job spent running.", {"job_type": JOB_TYPES}, JOB_BUCKETS

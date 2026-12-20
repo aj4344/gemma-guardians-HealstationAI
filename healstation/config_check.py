@@ -60,6 +60,8 @@ def problems(settings: Settings, *, has_admin: Callable[[], bool] | None = None)
             found.append(f"POOL_{name.upper()} must be at least 1: no worker would ever run those jobs.")
     if settings.max_queue_depth < 1:
         found.append("MAX_QUEUE_DEPTH must be at least 1.")
+    if settings.backup_dir.strip():
+        found += _backup_problems(settings)
 
     if settings.is_hub:
         if settings.password_min_length < 8:
@@ -92,8 +94,25 @@ def _facility_list_problems(path: str) -> list[str]:
     return []
 
 
+def _backup_problems(settings: Settings) -> list[str]:
+    from pathlib import Path
+
+    target, data = Path(settings.backup_dir).expanduser(), settings.data_dir
+    try:
+        inside = target.resolve().is_relative_to(data.resolve()) or data.resolve().is_relative_to(target.resolve())
+    except OSError:
+        inside = False
+    if inside:
+        return [
+            "BACKUP_DIR and DATA_DIR contain one another: a backup would copy itself, and would not survive the "
+            "loss of the data disk. Use a directory on a separate drive."
+        ]
+    return []
+
+
 def warnings(settings: Settings) -> list[str]:
     found: list[str] = []
+    found += _backup_warnings(settings)
     if settings.allow_insecure_lan:
         found.append("ALLOW_INSECURE_LAN is on: development only. Never run a clinic like this.")
     if settings.malware_scan_fail_open and settings.enable_malware_scan:
@@ -113,6 +132,36 @@ def warnings(settings: Settings) -> list[str]:
         found.append(
             "KEK_AUTO_CREATE is on for a hub: a missing key creates a new one, and the existing data could not be "
             "read. Provide the key through HEALSTATION_KEK, KEK_FILE or the OS keyring and turn this off."
+        )
+    return found
+
+
+def _backup_warnings(settings: Settings) -> list[str]:
+    from pathlib import Path
+
+    found: list[str] = []
+    if not settings.backup_dir.strip():
+        if settings.is_hub:
+            found.append(
+                "BACKUP_DIR is not set: a hub holds a clinic's cases and has no automatic backup. Point it at an "
+                "external drive (docs/operations.md), and keep a sealed copy of the key (export-key)."
+            )
+        return found
+    target = Path(settings.backup_dir).expanduser()
+    try:
+        probe = target if target.exists() else next(p for p in target.parents if p.exists())
+        if probe.stat().st_dev == settings.data_dir.stat().st_dev:
+            found.append(
+                "BACKUP_DIR is on the same drive as DATA_DIR: a backup there does not survive a failed disk. Use an "
+                "external drive."
+            )
+    except (OSError, StopIteration):
+        pass
+    if settings.backup_keep_days > settings.case_retention_days:
+        found.append(
+            f"BACKUP_KEEP_DAYS ({settings.backup_keep_days}) is longer than CASE_RETENTION_DAYS "
+            f"({settings.case_retention_days}): an erased or expired case could be restored from a backup for longer "
+            "than the clinic keeps cases. Shorten it."
         )
     return found
 

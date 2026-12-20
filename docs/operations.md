@@ -1,7 +1,7 @@
 # Operating HealStation AI
 
-How to see what a running installation is doing without ever seeing a patient. Backups, the container and the
-installers are added below as they are described (PRD §6.12).
+How to see what a running installation is doing without ever seeing a patient. Backups are described below; the container and
+the installers follow (PRD §6.12).
 
 ## Logs (INV-4, PRIV-04)
 
@@ -67,3 +67,79 @@ scrape_configs:
 Starting points for alerts: `healstation_ready{status!="ok"} == 1` for 5 minutes; `rate(healstation_jobs_finished_total{status=~"FAILED|TIMED_OUT"}[15m]) > 0`;
 `healstation_disk_free_bytes < 5e9`; `healstation_process_resident_memory_bytes > 1.5e9`;
 `histogram_quantile(0.95, rate(healstation_fast_path_seconds_bucket[5m])) > 0.3`.
+
+## Backups and the restore drill (OPS-06)
+
+A backup is **one file**, `healstation-backup-<UTC time>.hsbak`: a consistent snapshot of the database and every
+encrypted blob, sealed end to end (AES-256-GCM, the same format the case store uses). It carries no key and no
+plaintext: the archive key is derived from this installation's key-encryption key (KEK), so a backup can be read
+exactly when the case store can, and by nobody else. (`tests/test_backups.py` greps a real archive for the case
+id, a symptom sentence, the SQLite header, an image header and the key itself.)
+
+**Two things to keep apart, on purpose:**
+
+1. the **backup** — on an external drive, one file per night;
+2. the **key** — a passphrase-sealed copy, kept somewhere else (a locked cupboard, a second site).
+
+Backups without the key cannot be restored on another machine; the key without backups protects nothing. Do both
+before the clinic sees patients.
+
+### Set it up (hub)
+
+```bash
+# 1. Seal a copy of the key under a passphrase. Print or save the output file; write the fingerprint on it.
+python -m healstation.cli export-key --out kek-export.json
+# 2. Point the server at an external drive and restart it. Nothing else to schedule: it backs up itself.
+BACKUP_DIR=/mnt/backup-drive/healstation      # never inside DATA_DIR (the server refuses to start)
+BACKUP_HOUR=2                                  # local time; the first maintenance pass after 02:00 makes the backup
+BACKUP_KEEP_DAYS=14                            # older backups are deleted; the newest is never deleted
+```
+
+A backup runs once per local day in its own thread and never holds up triage. A failure is logged (reason code
+only), counted (`healstation_backups_total{outcome="failed"}`), audited (`backup.create`, outcome `failed`) and the
+`healstation_last_backup_timestamp_seconds` gauge stops advancing: alert when it is older than about 26 hours.
+`python -m healstation.cli backup --to DIR` makes one now, while the server keeps running. The setup check
+(`python -m healstation.cli check-config`) refuses a `BACKUP_DIR` that is inside `DATA_DIR` and warns when it is on the
+same drive, when a hub has none, and when backups are kept longer than the cases themselves.
+
+### The restore drill — do it once a quarter, and after any change to the backup drive
+
+```bash
+python -m healstation.cli verify-backup /mnt/backup-drive/healstation/healstation-backup-20260610T203000Z.hsbak
+```
+
+unpacks the newest backup into a scratch directory, decrypts and checks everything, runs SQLite's own consistency
+check and deletes the scratch copy. It proves the backup is complete and that the key opens it. To bring a clinic back
+on **another machine**:
+
+```bash
+python -m healstation.cli import-key --from kek-export.json         # writes KEK_FILE (never over an existing key)
+python -m healstation.cli restore --from <backup file> --to /var/lib/healstation
+DATA_DIR=/var/lib/healstation python api.py                          # same settings as before, new data directory
+```
+
+Restore only ever writes into a **directory that does not exist or is empty**, and only after the whole archive has
+been decrypted and checked: a wrong key, a damaged file or a hostile archive leaves nothing behind, and a live store
+cannot be overwritten by mistake. The server's start-up sweep applies the retention rules to what was restored, so
+expired cases disappear at once. User accounts, sessions' lockouts and the audit chain come back with the database
+(the audit chain verifies, because its signing key derives from the same KEK).
+
+### What a backup does to erasure (read this before promising patients anything)
+
+Erasing a case destroys its key in the live store, after which nothing can read it — even from a copy of the disk.
+**A backup made before the erase still holds that key**, so the case could be restored from that backup. The
+mitigations are bounded retention and a plain statement, not a trick:
+
+* `BACKUP_KEEP_DAYS` (default 14) bounds how long an erased case survives in backups; keep it **no longer than
+  `CASE_RETENTION_DAYS`** (the setup check warns otherwise).
+* A restore applies retention immediately.
+* The patient notice and the data-principal procedure (PRIV-05, PRIV-06) must say that erasure is complete in the
+  live system at once and in backups after at most `BACKUP_KEEP_DAYS`. This wording needs counsel (PRD D7).
+* Backup drives are as sensitive as the clinic computer: encrypted, but treat a lost one as an incident.
+
+### The key export
+
+`export-key` seals the KEK with scrypt + AES-256-GCM under a passphrase of at least 12 characters and records a
+one-way **fingerprint** of the key, so whoever restores can check they hold the right one. The passphrase is stored
+nowhere: a forgotten passphrase is as final as a lost key. `import-key` verifies the fingerprint, refuses to replace
+an existing key file, and a hostile export file cannot make the machine allocate more memory than the format needs.

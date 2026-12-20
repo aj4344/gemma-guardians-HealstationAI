@@ -19,6 +19,8 @@ the audit log, TLS and putting the clinic's certificate on the tablets.
    hub without any administrator, a storage quota too small for a scan, sign-in settings that cannot work).
 4. Sign in as that admin and create accounts with `POST /api/v2/admin/users`, or from the CLI:
    `python -m healstation.cli create-user --username asha.sunita --role health_worker --facility phc-kothur`.
+5. Set up **backups and a sealed copy of the key** before the first patient: [operations.md](operations.md). A hub
+   without them warns at start-up.
 
 ## TLS: the proxy in front of the API (IAM-06)
 

@@ -116,7 +116,7 @@ def _keyring():
         return None
 
 
-def _write_key_file(path: Path, key: bytes) -> None:
+def write_key_file(path: Path, key: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
     with os.fdopen(fd, "w", encoding="ascii") as handle:
@@ -151,6 +151,6 @@ def load_kek(settings: KekSettings) -> tuple[bytes, str]:
             logger.warning("OS keyring is not writable; falling back to KEK_FILE.")
     if settings.file is None:
         raise KeyUnavailableError("No keyring and no KEK_FILE configured to store a new key.")
-    _write_key_file(settings.file, key)
+    write_key_file(settings.file, key)
     logger.warning("Created a new key-encryption key file outside the data directory.")
     return key, "file"

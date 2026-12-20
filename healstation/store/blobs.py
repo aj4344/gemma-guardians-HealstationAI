@@ -196,7 +196,10 @@ class BlobReader(io.RawIOBase):
 
     def close(self) -> None:
         self._cached = b""
-        self._file.close()
+        # A reader whose constructor failed (no such file) has no file yet, and is still garbage-collected.
+        file = getattr(self, "_file", None)
+        if file is not None:
+            file.close()
         super().close()
 
 

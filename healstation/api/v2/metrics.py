@@ -70,6 +70,15 @@ def collect(runtime: Runtime) -> str:
                 [({}, storage["disk_free_mb"] * 1024 * 1024)],
             ),
         ]
+    if runtime.backups.enabled:
+        last = runtime.backups.last_success()
+        gauges.append(
+            (
+                "healstation_last_backup_timestamp_seconds",
+                "When the newest backup was made (Unix time); 0 if there is none.",
+                [({}, int(last.timestamp()) if last else 0)],
+            )
+        )
     resident = _resident_bytes()
     if resident is not None:
         gauges.append(
