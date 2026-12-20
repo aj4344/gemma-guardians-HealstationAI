@@ -252,5 +252,12 @@
   "referral_left_out": "Left out on purpose: the symptom text, the patient's name, the area and the ABHA number. There is a line to write the name by hand.",
   "referral_destination": "Refer to (hospital or centre, optional)",
   "referral_make": "Make the PDF",
-  "referral_saved": "The slip was saved to this device. Print it or show it at the hospital, then delete the file."
+  "referral_saved": "The slip was saved to this device. Print it or show it at the hospital, then delete the file.",
+  "first_aid_title": "While you wait for help",
+  "first_aid_draft": "Draft guidance, not yet checked by a clinician. Follow the 108 operator's instructions first.",
+  "first_aid_do": "Do this",
+  "first_aid_avoid": "Do not",
+  "first_aid_all": "All first-aid guides",
+  "first_aid_none": "No guide matched what the safety rules found. Open the list below if one fits.",
+  "first_aid_error": "The first-aid guides could not be loaded. Call 108 and follow the operator's instructions."
 }

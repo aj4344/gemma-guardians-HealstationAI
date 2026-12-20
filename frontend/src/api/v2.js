@@ -374,3 +374,36 @@ export const watchJob = async (jobId, language, { onProgress, signal } = {}) => 
     await sleep(1000, signal)
   }
 }
+
+// ── first aid while waiting (CASE-05) ───────────────────────────────────────────────────────────
+// The whole static library: fixed text, nothing about any patient. Kept in memory for the page's life only.
+const firstAidLibraries = new Map()
+
+export const getFirstAidLibrary = async (language, fallback) => {
+  const key = language || 'en'
+  if (firstAidLibraries.has(key)) return firstAidLibraries.get(key)
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/first-aid`), {
+      headers: headersFor(key),
+      params: { language: key },
+      timeout: 15000,
+    })
+    firstAidLibraries.set(key, data)
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// Which guides the case's latest assessment calls for: ids only, and only after a HIGH result.
+export const getFirstAidForCase = async (caseId, language, fallback) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/first-aid`), {
+      headers: headersFor(language),
+      timeout: 15000,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}

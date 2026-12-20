@@ -65,6 +65,7 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", r"/api/v2/auth/lock", SESSION, "device.lock"),
     _rule("POST", r"/api/v2/auth/password", SESSION, "user.password_change"),
     _rule("GET", r"/api/v2/consent/notice", SESSION),
+    _rule("GET", r"/api/v2/first-aid", SESSION),
     # ── cases ────────────────────────────────────────────────────────────────
     _rule("POST", r"/api/v2/cases", CLINICAL, "case.create"),
     _rule("GET", _CASE, CASE, "case.view"),
@@ -78,6 +79,7 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
     _rule("GET", _CASE + r"/assist", CASE),
+    _rule("GET", _CASE + r"/first-aid", CASE),
     _rule("GET", _CASE + r"/attachments", CASE),
     _rule("POST", _CASE + r"/attachments", CASE, "attachment.upload"),
     _rule("GET", _CASE + r"/attachments/[0-9a-zA-Z_-]{1,64}", CASE),

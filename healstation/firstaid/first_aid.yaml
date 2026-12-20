@@ -1,0 +1,514 @@
+# First aid while waiting for help (CASE-05).
+#
+# DRAFT. Written for this project from widely taught lay first-aid principles. It has NOT been reviewed by a
+# clinician, and the Hindi and Marathi wording has not been checked by a native-speaking clinician. Until a reviewer
+# is recorded below and `status` is changed to `reviewed`, the application labels this content as a draft wherever
+# it is shown. Do not change `status` without a named reviewer and date.
+#
+# Rules this file follows: short, plain sentences a first-time helper can follow; every emergency starts with
+# calling 108; no medicine doses; nothing that needs training or equipment unless it says "if you have".
+# Each entry: title, steps (do these, in order), avoid (never do these). Every entry has en, hi and mr.
+
+version: "2026-12-draft-1"
+status: draft
+reviewed_by: null
+reviewed_on: null
+
+types:
+  cardiac:
+    title:
+      en: Chest pain or suspected heart attack
+      hi: सीने में दर्द या दिल का दौरा पड़ने का शक
+      mr: छातीत दुखणे किंवा हृदयविकाराचा झटका येण्याची शंका
+    steps:
+      en:
+        - Call 108 now.
+        - Let the person sit or lie down in the position that is most comfortable. Keep them calm and still.
+        - Loosen tight clothing.
+        - Stay with them and watch their breathing.
+        - If they are not responding and not breathing normally, push hard and fast in the middle of the chest, about twice every second, and keep going until help arrives.
+      hi:
+        - अभी 108 पर कॉल करें।
+        - व्यक्ति को जिस स्थिति में आराम मिले, उसमें बैठने या लेटने दें। उन्हें शांत और स्थिर रखें।
+        - तंग कपड़े ढीले करें।
+        - उनके पास रहें और सांस पर नज़र रखें।
+        - अगर वे जवाब नहीं दे रहे और सामान्य सांस नहीं ले रहे, तो सीने के बीच में ज़ोर से और तेज़ दबाएं, लगभग एक सेकंड में दो बार, और मदद आने तक जारी रखें।
+      mr:
+        - आत्ताच 108 ला कॉल करा.
+        - व्यक्तीला ज्या स्थितीत आराम वाटेल त्या स्थितीत बसू किंवा झोपू द्या. त्यांना शांत आणि स्थिर ठेवा.
+        - घट्ट कपडे सैल करा.
+        - त्यांच्याजवळ थांबा आणि श्वासाकडे लक्ष ठेवा.
+        - ते प्रतिसाद देत नसतील आणि सामान्य श्वास घेत नसतील, तर छातीच्या मध्यभागी जोरात आणि वेगाने दाबा, साधारण एका सेकंदात दोनदा, आणि मदत येईपर्यंत चालू ठेवा.
+    avoid:
+      en:
+        - Do not let them walk, climb stairs or drive.
+        - Do not give food or drink. Ask the 108 operator before giving any medicine.
+      hi:
+        - उन्हें चलने, सीढ़ियां चढ़ने या गाड़ी चलाने न दें।
+        - खाना या पीना न दें। कोई भी दवा देने से पहले 108 के ऑपरेटर से पूछें।
+      mr:
+        - त्यांना चालू, जिने चढू किंवा गाडी चालवू देऊ नका.
+        - खायला किंवा प्यायला देऊ नका. कोणतेही औषध देण्यापूर्वी 108 च्या ऑपरेटरला विचारा.
+
+  stroke:
+    title:
+      en: Stroke (face drooping, arm weakness, trouble speaking)
+      hi: लकवा या स्ट्रोक (चेहरा टेढ़ा, हाथ में कमज़ोरी, बोलने में दिक्कत)
+      mr: पक्षाघात किंवा स्ट्रोक (चेहरा वाकडा, हातात अशक्तपणा, बोलण्यास त्रास)
+    steps:
+      en:
+        - Call 108 now. Tell them the time the symptoms started.
+        - Lay the person down with the head and shoulders slightly raised.
+        - If they are drowsy or vomiting, turn them onto their side.
+        - Stay with them and keep them calm.
+      hi:
+        - अभी 108 पर कॉल करें। उन्हें बताएं कि लक्षण कब शुरू हुए।
+        - व्यक्ति को सिर और कंधे थोड़े ऊंचे करके लिटाएं।
+        - अगर वे उनींदे हैं या उल्टी कर रहे हैं, तो उन्हें करवट पर लिटाएं।
+        - उनके पास रहें और उन्हें शांत रखें।
+      mr:
+        - आत्ताच 108 ला कॉल करा. लक्षणे कधी सुरू झाली ते सांगा.
+        - व्यक्तीला डोके आणि खांदे थोडे उंच करून झोपवा.
+        - त्यांना गुंगी येत असेल किंवा उलट्या होत असतील, तर कुशीवर वळवा.
+        - त्यांच्याजवळ थांबा आणि त्यांना शांत ठेवा.
+    avoid:
+      en:
+        - Do not give food, drink or tablets. Swallowing may be unsafe.
+        - Do not wait to see if it gets better.
+      hi:
+        - खाना, पानी या गोली न दें। निगलना सुरक्षित नहीं हो सकता।
+        - यह देखने के लिए इंतज़ार न करें कि ठीक होता है या नहीं।
+      mr:
+        - खाणे, पाणी किंवा गोळ्या देऊ नका. गिळणे सुरक्षित नसू शकते.
+        - बरे होते का ते पाहण्यासाठी थांबू नका.
+
+  bleeding:
+    title:
+      en: Severe bleeding
+      hi: गंभीर रक्तस्राव
+      mr: तीव्र रक्तस्राव
+    steps:
+      en:
+        - Call 108.
+        - Press firmly on the wound with a clean cloth. Keep pressing.
+        - If the cloth soaks through, put more cloth on top. Do not take the first one off.
+        - Raise the injured arm or leg if you do not think a bone is broken.
+        - Keep the person lying down and warm.
+      hi:
+        - 108 पर कॉल करें।
+        - साफ कपड़े से घाव को मज़बूती से दबाएं। दबाए रखें।
+        - कपड़ा खून से भीग जाए तो उसके ऊपर और कपड़ा रखें। पहला कपड़ा न हटाएं।
+        - अगर हड्डी टूटने का शक नहीं है, तो घायल हाथ या पैर को ऊपर उठाएं।
+        - व्यक्ति को लिटाकर और गर्म रखें।
+      mr:
+        - 108 ला कॉल करा.
+        - स्वच्छ कापडाने जखम घट्ट दाबा. दाबून ठेवा.
+        - कापड रक्ताने भिजले तर त्यावर आणखी कापड ठेवा. पहिले कापड काढू नका.
+        - हाड मोडल्याची शंका नसेल तर जखमी हात किंवा पाय वर उचला.
+        - व्यक्तीला झोपवून ठेवा आणि उबदार ठेवा.
+    avoid:
+      en:
+        - Do not pull out anything stuck in the wound.
+        - Do not tie a tight band around the limb unless you have been trained.
+      hi:
+        - घाव में फंसी किसी चीज़ को बाहर न खींचें।
+        - प्रशिक्षण के बिना हाथ या पैर पर कसकर पट्टी न बांधें।
+      mr:
+        - जखमेत अडकलेली कोणतीही वस्तू बाहेर ओढू नका.
+        - प्रशिक्षण नसेल तर हात किंवा पायाला घट्ट पट्टी बांधू नका.
+
+  burns:
+    title:
+      en: Burns
+      hi: जलना
+      mr: भाजणे
+    steps:
+      en:
+        - Move the person away from the heat. If clothes are on fire, lay them down and smother the flames with a blanket.
+        - Cool the burn under clean running water for 20 minutes.
+        - Take off rings, watches and tight clothes near the burn before it swells, but not anything stuck to the skin.
+        - Cover loosely with a clean, non-fluffy cloth.
+        - Call 108 for a large or deep burn, a burn on the face, or if the person has trouble breathing.
+      hi:
+        - व्यक्ति को गर्मी से दूर ले जाएं। कपड़ों में आग लगी हो तो उन्हें लिटाकर कंबल से आग बुझाएं।
+        - जले हुए हिस्से को 20 मिनट तक साफ बहते पानी में ठंडा करें।
+        - सूजन आने से पहले जले हिस्से के पास की अंगूठी, घड़ी और तंग कपड़े उतार दें, लेकिन जो चीज़ त्वचा से चिपकी हो उसे नहीं।
+        - साफ, बिना रोएं वाले कपड़े से ढीला ढक दें।
+        - बड़ा या गहरा जलना हो, चेहरे पर जलना हो, या सांस लेने में दिक्कत हो तो 108 पर कॉल करें।
+      mr:
+        - व्यक्तीला उष्णतेपासून दूर न्या. कपड्यांना आग लागली असेल तर त्यांना झोपवून ब्लँकेटने आग विझवा.
+        - भाजलेला भाग २० मिनिटे स्वच्छ वाहत्या पाण्याखाली थंड करा.
+        - सूज येण्यापूर्वी भाजलेल्या भागाजवळील अंगठी, घड्याळ आणि घट्ट कपडे काढा, पण त्वचेला चिकटलेले काही काढू नका.
+        - स्वच्छ, केस नसलेल्या कापडाने सैलसर झाका.
+        - मोठी किंवा खोल भाजलेली जखम, चेहऱ्यावर भाजणे किंवा श्वास घेण्यास त्रास असल्यास 108 ला कॉल करा.
+    avoid:
+      en:
+        - Do not put ice, butter, oil, toothpaste or turmeric on a burn.
+        - Do not burst blisters.
+      hi:
+        - जले हुए हिस्से पर बर्फ, मक्खन, तेल, टूथपेस्ट या हल्दी न लगाएं।
+        - छालों को न फोड़ें।
+      mr:
+        - भाजलेल्या भागावर बर्फ, लोणी, तेल, टूथपेस्ट किंवा हळद लावू नका.
+        - फोड फोडू नका.
+
+  poisoning:
+    title:
+      en: Poisoning or harmful fumes
+      hi: ज़हर या हानिकारक धुआं
+      mr: विषबाधा किंवा हानिकारक धूर
+    steps:
+      en:
+        - Call 108.
+        - If it is fumes or gas, get the person into fresh air. Do not breathe the fumes yourself.
+        - If it is on the skin or in the eyes, take off soiled clothes and rinse with plenty of clean water for 15 minutes.
+        - If it was swallowed, keep the container, label or remains to show the emergency team.
+        - If the person is not awake but is breathing, lay them on their side.
+      hi:
+        - 108 पर कॉल करें।
+        - धुआं या गैस हो तो व्यक्ति को खुली हवा में ले जाएं। खुद धुआं न सूंघें।
+        - त्वचा या आंखों पर लगा हो तो गंदे कपड़े उतारें और 15 मिनट तक खूब साफ पानी से धोएं।
+        - निगला हो तो डिब्बा, लेबल या बचा हुआ सामान आपातकालीन टीम को दिखाने के लिए रखें।
+        - व्यक्ति होश में न हो पर सांस ले रहा हो तो उसे करवट पर लिटाएं।
+      mr:
+        - 108 ला कॉल करा.
+        - धूर किंवा वायू असेल तर व्यक्तीला मोकळ्या हवेत न्या. स्वतः धूर श्वासात घेऊ नका.
+        - त्वचेवर किंवा डोळ्यांत गेले असेल तर माखलेले कपडे काढा आणि भरपूर स्वच्छ पाण्याने १५ मिनिटे धुवा.
+        - गिळले असेल तर डबा, लेबल किंवा उरलेले पदार्थ आपत्कालीन पथकाला दाखवण्यासाठी ठेवा.
+        - व्यक्ती शुद्धीत नसेल पण श्वास घेत असेल तर कुशीवर वळवा.
+    avoid:
+      en:
+        - Do not make the person vomit.
+        - Do not give milk, salt water or anything else to drink unless the 108 operator tells you to.
+      hi:
+        - व्यक्ति को उल्टी करवाने की कोशिश न करें।
+        - दूध, नमक का पानी या कुछ भी पिलाएं नहीं, जब तक 108 का ऑपरेटर न कहे।
+      mr:
+        - व्यक्तीला उलटी करवण्याचा प्रयत्न करू नका.
+        - दूध, मिठाचे पाणी किंवा काहीही पाजू नका, जोपर्यंत 108 चा ऑपरेटर सांगत नाही.
+
+  snakebite:
+    title:
+      en: Snakebite
+      hi: सांप का काटना
+      mr: सर्पदंश
+    steps:
+      en:
+        - Call 108. Take the person to a hospital that has antivenom at once. Do not wait for symptoms.
+        - Keep the person calm and still. Panic and movement spread the venom faster.
+        - Keep the bitten arm or leg still, at or just below the level of the heart.
+        - Take off rings, bangles and anything tight near the bite before it swells.
+        - If you can do it safely from a distance, take a photo of the snake. Do not try to catch it.
+      hi:
+        - 108 पर कॉल करें। व्यक्ति को तुरंत ऐसे अस्पताल ले जाएं जहां एंटीवेनम हो। लक्षणों का इंतज़ार न करें।
+        - व्यक्ति को शांत और स्थिर रखें। घबराहट और हिलने-डुलने से ज़हर तेज़ी से फैलता है।
+        - काटे गए हाथ या पैर को हिलने न दें, दिल के स्तर पर या उससे थोड़ा नीचे रखें।
+        - सूजन से पहले काटे हुए हिस्से के पास की अंगूठी, चूड़ियां और तंग चीज़ें उतार दें।
+        - दूर से सुरक्षित रूप से हो सके तो सांप की फोटो लें। उसे पकड़ने की कोशिश न करें।
+      mr:
+        - 108 ला कॉल करा. व्यक्तीला ताबडतोब प्रतिविष (अँटीव्हेनम) असलेल्या रुग्णालयात न्या. लक्षणांची वाट पाहू नका.
+        - व्यक्तीला शांत आणि स्थिर ठेवा. घाबरणे आणि हालचाल यामुळे विष लवकर पसरते.
+        - चावा घेतलेला हात किंवा पाय हलू देऊ नका, हृदयाच्या पातळीवर किंवा थोडा खाली ठेवा.
+        - सूज येण्यापूर्वी चाव्याजवळील अंगठी, बांगड्या आणि घट्ट वस्तू काढा.
+        - दुरून सुरक्षितपणे शक्य असेल तर सापाचा फोटो काढा. त्याला पकडण्याचा प्रयत्न करू नका.
+    avoid:
+      en:
+        - Do not cut the bite, suck it, burn it, or put herbs or chemicals on it.
+        - Do not tie a tight band above the bite.
+      hi:
+        - काटे हुए स्थान को काटें, चूसें, जलाएं नहीं और उस पर जड़ी-बूटी या रसायन न लगाएं।
+        - काटे हुए स्थान के ऊपर कसकर पट्टी न बांधें।
+      mr:
+        - चाव्याची जागा कापू नका, चोखू नका, जाळू नका आणि त्यावर औषधी वनस्पती किंवा रसायने लावू नका.
+        - चाव्याच्या वर घट्ट पट्टी बांधू नका.
+
+  seizure:
+    title:
+      en: Seizure or fits
+      hi: दौरा या मिर्गी
+      mr: झटके किंवा फिट
+    steps:
+      en:
+        - Stay calm. Note the time the seizure started.
+        - Move hard or sharp things away. Put something soft under the head.
+        - When the shaking stops, turn the person onto their side and stay until they are fully awake.
+        - Call 108 if it lasts more than 5 minutes, comes again, is the first one, the person is pregnant or hurt, or they do not wake up.
+      hi:
+        - शांत रहें। दौरा कब शुरू हुआ, समय नोट करें।
+        - सख्त या नुकीली चीज़ें हटा दें। सिर के नीचे कोई नरम चीज़ रखें।
+        - झटके रुकने पर व्यक्ति को करवट पर लिटाएं और पूरी तरह होश आने तक पास रहें।
+        - 5 मिनट से ज़्यादा चले, दोबारा आए, पहली बार हुआ हो, महिला गर्भवती हो या चोट लगी हो, या व्यक्ति होश में न आए तो 108 पर कॉल करें।
+      mr:
+        - शांत राहा. झटके कधी सुरू झाले ती वेळ लक्षात ठेवा.
+        - कठीण किंवा टोकदार वस्तू दूर करा. डोक्याखाली मऊ काहीतरी ठेवा.
+        - झटके थांबल्यावर व्यक्तीला कुशीवर वळवा आणि पूर्ण शुद्धीवर येईपर्यंत जवळ थांबा.
+        - ५ मिनिटांपेक्षा जास्त चालले, पुन्हा आले, पहिल्यांदाच झाले, महिला गर्भवती असेल किंवा जखमी असेल, किंवा व्यक्ती शुद्धीवर येत नसेल तर 108 ला कॉल करा.
+    avoid:
+      en:
+        - Do not hold the person down.
+        - Do not put anything in the mouth, including a spoon, cloth or water.
+      hi:
+        - व्यक्ति को पकड़कर न रखें।
+        - मुंह में कुछ न डालें, चम्मच, कपड़ा या पानी भी नहीं।
+      mr:
+        - व्यक्तीला पकडून ठेवू नका.
+        - तोंडात काहीही घालू नका, चमचा, कापड किंवा पाणी सुद्धा नाही.
+
+  choking:
+    title:
+      en: Choking
+      hi: गले में कुछ अटकना
+      mr: घशात काहीतरी अडकणे
+    steps:
+      en:
+        - If the person can cough, speak or breathe, let them keep coughing.
+        - If they cannot cough, speak or breathe, give up to 5 hard slaps on the back between the shoulder blades.
+        - If that does not clear it, stand behind them and give up to 5 firm inward and upward thrusts just above the navel. For a pregnant woman or a baby, use the chest instead.
+        - Call 108. Keep going until the object comes out or the person collapses. If they collapse and are not breathing, start chest compressions.
+      hi:
+        - अगर व्यक्ति खांस, बोल या सांस ले सकता है, तो उसे खांसने दें।
+        - अगर वह खांस, बोल या सांस नहीं ले पा रहा, तो कंधों की हड्डियों के बीच पीठ पर 5 बार ज़ोर से थपथपाएं।
+        - इससे न निकले तो उसके पीछे खड़े होकर नाभि के ठीक ऊपर अंदर और ऊपर की ओर 5 बार ज़ोर से दबाएं। गर्भवती महिला या शिशु के लिए सीने पर दबाएं।
+        - 108 पर कॉल करें। चीज़ निकलने तक या व्यक्ति के गिर पड़ने तक जारी रखें। गिर जाए और सांस न ले रहा हो तो सीने पर दबाव (कम्प्रेशन) शुरू करें।
+      mr:
+        - व्यक्ती खोकू, बोलू किंवा श्वास घेऊ शकत असेल तर त्यांना खोकू द्या.
+        - ते खोकू, बोलू किंवा श्वास घेऊ शकत नसतील तर खांद्याच्या हाडांमध्ये पाठीवर ५ वेळा जोरात थाप मारा.
+        - त्याने निघाले नाही तर त्यांच्या मागे उभे राहून बेंबीच्या अगदी वर आत आणि वरच्या दिशेने ५ वेळा जोरात दाबा. गर्भवती महिला किंवा बाळासाठी छातीवर दाबा.
+        - 108 ला कॉल करा. वस्तू बाहेर येईपर्यंत किंवा व्यक्ती कोसळेपर्यंत चालू ठेवा. कोसळली आणि श्वास घेत नसेल तर छातीवर दाब (कॉम्प्रेशन) सुरू करा.
+    avoid:
+      en:
+        - Do not give water or food.
+        - Do not put your fingers in the mouth to search blindly.
+      hi:
+        - पानी या खाना न दें।
+        - अंधाधुंध ढूंढने के लिए मुंह में उंगली न डालें।
+      mr:
+        - पाणी किंवा अन्न देऊ नका.
+        - आंधळेपणाने शोधण्यासाठी तोंडात बोट घालू नका.
+
+  drowning:
+    title:
+      en: Drowning
+      hi: डूबना
+      mr: बुडणे
+    steps:
+      en:
+        - Reach or throw something that floats. Do not swim out to a person in deep water unless you are trained.
+        - Call 108.
+        - Once the person is out, check their breathing. If they are not breathing normally, lay them on their back and push hard and fast in the middle of the chest, about twice every second. If you know how, give 2 breaths after every 30 pushes.
+        - If they are breathing, lay them on their side, take off wet clothes and keep them warm.
+      hi:
+        - कोई तैरने वाली चीज़ बढ़ाएं या फेंकें। प्रशिक्षण के बिना गहरे पानी में व्यक्ति तक तैरकर न जाएं।
+        - 108 पर कॉल करें।
+        - निकालने के बाद सांस जांचें। सामान्य सांस न हो तो उन्हें पीठ के बल लिटाएं और सीने के बीच में ज़ोर से और तेज़ दबाएं, लगभग एक सेकंड में दो बार। जानते हों तो हर 30 दबावों के बाद 2 सांसें दें।
+        - सांस चल रही हो तो करवट पर लिटाएं, गीले कपड़े उतारें और गर्म रखें।
+      mr:
+        - तरंगणारी वस्तू पुढे करा किंवा फेका. प्रशिक्षण नसेल तर खोल पाण्यात व्यक्तीपर्यंत पोहत जाऊ नका.
+        - 108 ला कॉल करा.
+        - बाहेर काढल्यावर श्वास तपासा. सामान्य श्वास नसेल तर पाठीवर झोपवा आणि छातीच्या मध्यभागी जोरात आणि वेगाने दाबा, साधारण एका सेकंदात दोनदा. माहीत असेल तर प्रत्येक ३० दाबांनंतर २ श्वास द्या.
+        - श्वास चालू असेल तर कुशीवर वळवा, ओले कपडे काढा आणि उबदार ठेवा.
+    avoid:
+      en:
+        - Do not try to press water out of the stomach.
+        - Do not leave the person alone, even if they seem to recover.
+      hi:
+        - पेट दबाकर पानी निकालने की कोशिश न करें।
+        - ठीक दिखने पर भी व्यक्ति को अकेला न छोड़ें।
+      mr:
+        - पोट दाबून पाणी काढण्याचा प्रयत्न करू नका.
+        - बरे वाटत असले तरी व्यक्तीला एकटे सोडू नका.
+
+  heat_stroke:
+    title:
+      en: Heat stroke (very hot, confused or fainting in the heat)
+      hi: लू लगना (बहुत गर्म, भ्रमित या गर्मी में बेहोश)
+      mr: उष्माघात (खूप गरम, गोंधळलेले किंवा उन्हात बेशुद्ध)
+    steps:
+      en:
+        - Call 108.
+        - Move the person to shade or a cool place. Take off extra clothes.
+        - "Cool them quickly: wet the skin and fan them. Put cold wet cloths on the neck, armpits and groin."
+        - If they are awake and can swallow, give small sips of water.
+      hi:
+        - 108 पर कॉल करें।
+        - व्यक्ति को छांव या ठंडी जगह ले जाएं। ज़्यादा कपड़े उतार दें।
+        - "जल्दी ठंडा करें: त्वचा गीली करें और पंखा करें। गर्दन, बगल और जांघ के जोड़ पर ठंडे गीले कपड़े रखें।"
+        - होश में हों और निगल सकें तो थोड़ा-थोड़ा पानी पिलाएं।
+      mr:
+        - 108 ला कॉल करा.
+        - व्यक्तीला सावलीत किंवा थंड जागी न्या. जास्तीचे कपडे काढा.
+        - "लवकर थंड करा: त्वचा ओली करा आणि वारा घाला. मान, काख आणि जांघेत थंड ओले कापड ठेवा."
+        - शुद्धीत असतील आणि गिळू शकत असतील तर थोडे थोडे पाणी द्या.
+    avoid:
+      en:
+        - Do not give anything to drink if the person is confused, drowsy or vomiting.
+        - Do not give fever tablets. They do not help heat stroke.
+      hi:
+        - व्यक्ति भ्रमित, उनींदा हो या उल्टी कर रहा हो तो कुछ भी पीने को न दें।
+        - बुखार की गोली न दें। उससे लू में फायदा नहीं होता।
+      mr:
+        - व्यक्ती गोंधळलेली, गुंगीत असेल किंवा उलट्या करत असेल तर काहीही पिण्यास देऊ नका.
+        - तापाची गोळी देऊ नका. उष्माघातात तिचा उपयोग होत नाही.
+
+  childbirth:
+    title:
+      en: Birth is happening or has just happened
+      hi: प्रसव हो रहा है या अभी हुआ है
+      mr: प्रसूती होत आहे किंवा नुकतीच झाली आहे
+    steps:
+      en:
+        - Call 108 and the ASHA or nearest health centre.
+        - Let the mother lie in the most comfortable position. Wash your hands and use clean cloths.
+        - Let the baby come by itself and support the head. Do not pull.
+        - Wipe the baby's face, dry the baby, put the baby on the mother's bare chest and cover both with a warm cloth.
+        - If the mother is bleeding heavily after the birth, press and rub the lower belly firmly and keep calling for help.
+      hi:
+        - 108 और आशा या नज़दीकी स्वास्थ्य केंद्र को कॉल करें।
+        - माँ को जिस स्थिति में आराम हो, उसमें लेटने दें। हाथ धोएं और साफ कपड़े इस्तेमाल करें।
+        - बच्चे को अपने आप आने दें और सिर को सहारा दें। खींचें नहीं।
+        - बच्चे का चेहरा पोंछें, उसे सुखाएं, माँ के खुले सीने पर रखें और दोनों को गर्म कपड़े से ढकें।
+        - जन्म के बाद माँ को बहुत खून बह रहा हो तो पेट के निचले हिस्से को मज़बूती से दबाएं और मलें, और मदद के लिए बुलाते रहें।
+      mr:
+        - 108 ला आणि आशा किंवा जवळच्या आरोग्य केंद्राला कॉल करा.
+        - आईला ज्या स्थितीत आराम वाटेल त्या स्थितीत झोपू द्या. हात धुवा आणि स्वच्छ कापड वापरा.
+        - बाळाला आपोआप येऊ द्या आणि डोक्याला आधार द्या. ओढू नका.
+        - बाळाचा चेहरा पुसा, बाळाला कोरडे करा, आईच्या उघड्या छातीवर ठेवा आणि दोघांना उबदार कापडाने झाका.
+        - जन्मानंतर आईला खूप रक्तस्राव होत असेल तर पोटाचा खालचा भाग घट्ट दाबा आणि चोळा, आणि मदतीसाठी बोलावत राहा.
+    avoid:
+      en:
+        - Do not pull on the baby or the cord.
+        - Do not cut the cord unless trained help is far away and you have been taught how.
+      hi:
+        - बच्चे या नाल को न खींचें।
+        - नाल को न काटें, जब तक प्रशिक्षित मदद बहुत दूर न हो और आपको तरीका सिखाया न गया हो।
+      mr:
+        - बाळाला किंवा नाळेला ओढू नका.
+        - प्रशिक्षित मदत खूप लांब नसेल आणि तुम्हाला पद्धत शिकवलेली नसेल तर नाळ कापू नका.
+
+  unconscious:
+    title:
+      en: Someone who is not waking up
+      hi: जो व्यक्ति जाग नहीं रहा
+      mr: जी व्यक्ती जागी होत नाही
+    steps:
+      en:
+        - Call 108.
+        - Check whether they are breathing normally.
+        - If they are breathing, lay them on their side with the top knee bent so they cannot choke. Stay with them.
+        - If they are not breathing normally, lay them on their back and push hard and fast in the middle of the chest, about twice every second, until help arrives.
+      hi:
+        - 108 पर कॉल करें।
+        - देखें कि वे सामान्य रूप से सांस ले रहे हैं या नहीं।
+        - सांस चल रही हो तो उन्हें करवट पर लिटाएं, ऊपर वाला घुटना मोड़ दें ताकि दम न घुटे। उनके पास रहें।
+        - सामान्य सांस न हो तो पीठ के बल लिटाएं और सीने के बीच में ज़ोर से और तेज़ दबाएं, लगभग एक सेकंड में दो बार, मदद आने तक।
+      mr:
+        - 108 ला कॉल करा.
+        - ते सामान्यपणे श्वास घेत आहेत का ते तपासा.
+        - श्वास चालू असेल तर त्यांना कुशीवर झोपवा, वरचा गुडघा वाकवा म्हणजे गुदमरणार नाहीत. त्यांच्याजवळ थांबा.
+        - सामान्य श्वास नसेल तर पाठीवर झोपवा आणि छातीच्या मध्यभागी जोरात आणि वेगाने दाबा, साधारण एका सेकंदात दोनदा, मदत येईपर्यंत.
+    avoid:
+      en:
+        - Do not give food or drink.
+        - Do not leave them alone.
+      hi:
+        - खाना या पीना न दें।
+        - उन्हें अकेला न छोड़ें।
+      mr:
+        - खाणे किंवा पिणे देऊ नका.
+        - त्यांना एकटे सोडू नका.
+
+  breathing:
+    title:
+      en: Struggling to breathe
+      hi: सांस लेने में तकलीफ
+      mr: श्वास घेण्यास त्रास
+    steps:
+      en:
+        - Call 108.
+        - Help the person sit upright, leaning slightly forward. Loosen tight clothing.
+        - Open a window or move to fresh air. Keep them calm.
+        - If they have their own inhaler, help them use it as they normally do.
+      hi:
+        - 108 पर कॉल करें।
+        - व्यक्ति को सीधा बैठने में मदद करें, थोड़ा आगे की ओर झुका हुआ। तंग कपड़े ढीले करें।
+        - खिड़की खोलें या खुली हवा में ले जाएं। उन्हें शांत रखें।
+        - उनके पास अपना इन्हेलर हो तो वे जैसे आम तौर पर इस्तेमाल करते हैं, वैसे इस्तेमाल करने में मदद करें।
+      mr:
+        - 108 ला कॉल करा.
+        - व्यक्तीला सरळ बसण्यास मदत करा, थोडे पुढे झुकलेले. घट्ट कपडे सैल करा.
+        - खिडकी उघडा किंवा मोकळ्या हवेत न्या. त्यांना शांत ठेवा.
+        - त्यांच्याकडे स्वतःचा इनहेलर असेल तर ते नेहमी वापरतात तसा वापरण्यास मदत करा.
+    avoid:
+      en:
+        - Do not lay the person flat.
+        - Do not give food or drink.
+      hi:
+        - व्यक्ति को सीधा न लिटाएं।
+        - खाना या पीना न दें।
+      mr:
+        - व्यक्तीला सपाट झोपवू नका.
+        - खाणे किंवा पिणे देऊ नका.
+
+  anaphylaxis:
+    title:
+      en: Severe allergic reaction
+      hi: गंभीर एलर्जी की प्रतिक्रिया
+      mr: तीव्र ॲलर्जीची प्रतिक्रिया
+    steps:
+      en:
+        - Call 108 now.
+        - If the person has an adrenaline auto-injector, use it on the outer thigh straight away.
+        - Lay them down with the legs raised. If they are struggling to breathe, let them sit up instead.
+        - Stay with them. Take away what caused it if you can, for example a sting.
+      hi:
+        - अभी 108 पर कॉल करें।
+        - व्यक्ति के पास एड्रेनालिन ऑटो-इंजेक्टर हो तो तुरंत जांघ के बाहरी हिस्से पर लगाएं।
+        - उन्हें पैर ऊपर करके लिटाएं। सांस लेने में दिक्कत हो तो उन्हें बैठने दें।
+        - उनके पास रहें। हो सके तो वजह हटा दें, जैसे डंक।
+      mr:
+        - आत्ताच 108 ला कॉल करा.
+        - व्यक्तीकडे अ‍ॅड्रेनालिन ऑटो-इंजेक्टर असेल तर लगेच मांडीच्या बाहेरच्या भागावर वापरा.
+        - पाय वर करून झोपवा. श्वास घेण्यास त्रास होत असेल तर त्याऐवजी बसू द्या.
+        - त्यांच्याजवळ थांबा. शक्य असेल तर कारण दूर करा, उदाहरणार्थ डंख.
+    avoid:
+      en:
+        - Do not make the person stand up or walk.
+        - Do not give food or drink.
+      hi:
+        - व्यक्ति को खड़े होने या चलने न दें।
+        - खाना या पीना न दें।
+      mr:
+        - व्यक्तीला उभे राहू किंवा चालू देऊ नका.
+        - खाणे किंवा पिणे देऊ नका.
+
+  injury:
+    title:
+      en: Serious injury (fall, road accident, head injury)
+      hi: गंभीर चोट (गिरना, सड़क दुर्घटना, सिर की चोट)
+      mr: गंभीर दुखापत (पडणे, रस्ते अपघात, डोक्याला दुखापत)
+    steps:
+      en:
+        - Call 108.
+        - Keep the person still. Do not move them unless they are in danger, for example from traffic or fire.
+        - Control any bleeding by pressing firmly with a clean cloth.
+        - Keep them warm and talk to them. Watch their breathing.
+      hi:
+        - 108 पर कॉल करें।
+        - व्यक्ति को स्थिर रखें। जब तक खतरा न हो, जैसे ट्रैफिक या आग, उन्हें न हिलाएं।
+        - साफ कपड़े से मज़बूती से दबाकर खून बहना रोकें।
+        - उन्हें गर्म रखें और उनसे बात करते रहें। सांस पर नज़र रखें।
+      mr:
+        - 108 ला कॉल करा.
+        - व्यक्तीला स्थिर ठेवा. धोका नसेल तोपर्यंत, उदाहरणार्थ वाहतूक किंवा आग, त्यांना हलवू नका.
+        - स्वच्छ कापडाने घट्ट दाबून रक्तस्राव थांबवा.
+        - त्यांना उबदार ठेवा आणि त्यांच्याशी बोलत राहा. श्वासाकडे लक्ष ठेवा.
+    avoid:
+      en:
+        - Do not move the head or neck. Leave a helmet on.
+        - Do not give food or drink.
+      hi:
+        - सिर या गर्दन को न हिलाएं। हेलमेट पहना हो तो उतारें नहीं।
+        - खाना या पीना न दें।
+      mr:
+        - डोके किंवा मान हलवू नका. हेल्मेट असेल तर काढू नका.
+        - खाणे किंवा पिणे देऊ नका.

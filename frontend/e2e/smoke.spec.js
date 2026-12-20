@@ -35,7 +35,8 @@ test('an emergency in English is flagged HIGH at once and the visit can be reset
 
   await expect(page.getByText('HIGH URGENCY:')).toBeVisible()
   await expect(page.getByText(/Emergency safety alert: possible cardiac/)).toBeVisible()
-  await expect(page.getByText(/Call 108 now/)).toBeVisible()
+  // The alert's own text says to call; the first-aid guides (CASE-05) say it again in their own words.
+  await expect(page.getByText(/Emergency safety alert: possible cardiac[\s\S]*Call 108 now/)).toBeVisible()
 
   await page.getByRole('button', { name: /Start New Consultation/ }).click()
   await expect(page.locator('textarea').first()).toHaveValue('')

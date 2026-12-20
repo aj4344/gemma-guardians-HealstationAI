@@ -8,8 +8,9 @@ import { ReasonList } from './ReasonList.jsx'
 import { ActionList, CallEmergency, LabTable } from './ResultDetails.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
 import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
+import { FirstAid } from '../emergency/FirstAid.jsx'
 
-export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, pendingReports = 0, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
+export function ResultPanel({ caseId, conversation, downloadAudio, fairnessMetrics, fastPath, fileCount, language, pendingReports = 0, recordedAudio, resetConsultation, t, theme, urgencyLevel }) {
   return (
     <Panel data-testid="result-panel">
       <PanelHeader>
@@ -23,6 +24,7 @@ export function ResultPanel({ conversation, downloadAudio, fairnessMetrics, fast
       <PanelContent>
         {/* What the safety rules found stays on screen, whatever happens to the full assessment (INV-1). */}
         <FastPathBanner fastPath={fastPath} t={t} />
+        <FirstAid caseId={caseId} language={language} t={t} urgencyLevel={urgencyLevel} />
         {pendingReports > 0 && <ErrorMessage data-testid="pending-reports">{t.pending_reports_notice}</ErrorMessage>}
 
         {conversation.length === 0 ? (

@@ -213,7 +213,7 @@ function App() {
             </PanelContent>
           </Panel>
 
-          <ResultPanel conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} fastPath={isGeneratingDiagnosis ? null : fastPath} fileCount={files.items.length} pendingReports={pendingReports} recordedAudio={recorder.recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
+          <ResultPanel caseId={caseId} conversation={conversation} downloadAudio={downloadAudio} fairnessMetrics={fairnessMetrics} fastPath={isGeneratingDiagnosis ? null : fastPath} fileCount={files.items.length} language={language} pendingReports={pendingReports} recordedAudio={recorder.recordedAudio} resetConsultation={resetConsultation} t={t} theme={theme} urgencyLevel={urgencyLevel} />
         </MainContent>
 
         <Footer>

@@ -53,7 +53,8 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
       await expect(panel.getByText(language[urgency].label)).toBeVisible()
       await expect(panel.getByTestId('actions')).toContainText(language.actions)
       expect(await panel.getByTestId('actions').locator('ol > li').count()).toBeGreaterThanOrEqual(1)
-      await expect(panel.locator('ol')).toHaveCount(1)
+      // One numbered list of actions, not a duplicate of it; the first-aid guides (CASE-05) have lists of their own.
+      await expect(panel.locator('ol:not([data-testid="first-aid"] ol)')).toHaveCount(1)
       if (urgency === 'high') {
         await expect(panel.locator('a[href="tel:108"]').first()).toBeVisible()
         await expect(panel.getByTestId('reason-source').first()).toBeVisible()

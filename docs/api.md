@@ -124,6 +124,30 @@ audit entry (who, which case, when; never content).
 shows the notice as a draft until then. A consent for an old `notice_version` is refused with `NOTICE_OUTDATED`
 (409): the notice changed, so it has to be read again. `emergency_exception` cannot be recorded by a client.
 
+### First aid while waiting (CASE-05)
+
+Fixed guidance for the person with the patient until help arrives. The text is the same for every patient: nothing is
+generated, stored or sent about anyone.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/v2/first-aid?language=en\|hi\|mr` | The whole library: `version`, `status`, `reviewed`, `reviewed_by`, `reviewed_on`, `emergency_number` and `guides[]` (`id`, `title`, `steps[]`, `avoid[]`). Any signed-in person; holds no patient data |
+| GET | `/api/v2/cases/{id}/first-aid` | `{assessment_id, urgency, suggested[]}`: guide ids for the case's latest assessment. `suggested` is empty unless the final urgency is HIGH. `409 NO_ASSESSMENT` before any assessment |
+
+* **A draft until a clinician is named.** `healstation/firstaid/first_aid.yaml` carries `status: draft` and
+  `reviewed_by: null`. The API reports `reviewed: false` and the screen shows "draft guidance" until a reviewer's name
+  and date are recorded *and* the status is changed to `reviewed`. The Hindi and Marathi text has not been checked by a
+  native-speaking clinician either.
+* **Which guide comes first** is decided only by the categories the deterministic safety rules matched (heart, stroke,
+  breathing, severe bleeding, injury, unconscious, seizure, allergic reaction, snakebite, and poisoning for the three
+  toxin lanes). Nothing is inferred from the symptom text again, by a model or otherwise. A HIGH result that came from
+  vital signs, a lab value or a scan has no recognised type and gets no suggestion (the full list is still one tap
+  away). Self-harm has no guide on purpose: the emergency block already says not to leave the person alone and gives
+  the helpline.
+* Burns, drowning, choking, heat stroke and childbirth have guides but no safety rule recognises them yet, so they are
+  reached from the full list only.
+* No guide gives a medicine dose, and every one starts from calling 108 (both are tested).
+
 ### Referral slip (CASE-03)
 
 A printable A4 PDF for the clinician who receives the patient. Like every export it is an explicit, previewed and
