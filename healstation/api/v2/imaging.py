@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from healstation.api.errors import ApiError
 from healstation.api.v2.cases import load_case
 from healstation.ingest.dicom import viewer
-from healstation.jobs.imaging import DEID_DICOM, KEY_IMAGE
+from healstation.ingest.dicom.keyimages import key_images, scan_attachments
+from healstation.jobs.imaging import DEID_DICOM
 from healstation.runtime import Runtime, get_runtime
 from healstation.store.models import Attachment
 
@@ -32,21 +33,6 @@ README = (
 )
 
 
-def _scan_attachments(runtime: Runtime, case_id: str) -> list[Attachment]:
-    return [
-        a for a in runtime.attachments.list(case_id, purpose="attachment") if a.kind == "dicom" and a.stage == "READY"
-    ]
-
-
-def _key_images(runtime: Runtime, case_id: str, attachment_id: str) -> dict[int, list[dict]]:
-    by_series: dict[int, list[dict]] = {}
-    for row in runtime.attachments.derivatives(case_id, attachment_id, type_=KEY_IMAGE):
-        by_series.setdefault(int(row["content"]["series"]), []).append(row)
-    for rows in by_series.values():
-        rows.sort(key=lambda row: row["content"]["index"])
-    return by_series
-
-
 def _series_rows(runtime: Runtime, case_id: str, series_id: str) -> tuple[Attachment, int, list[dict]]:
     load_case(runtime, case_id)
     match = SERIES_ID.fullmatch(series_id)
@@ -54,7 +40,7 @@ def _series_rows(runtime: Runtime, case_id: str, series_id: str) -> tuple[Attach
     if attachment is None or attachment.kind != "dicom" or attachment.stage != "READY":
         raise ApiError("NOT_FOUND")
     number = int(match.group(2))
-    rows = _key_images(runtime, case_id, attachment.id).get(number)
+    rows = key_images(runtime, case_id, attachment.id).get(number)
     if not rows:
         raise ApiError("NOT_FOUND")
     return attachment, number, rows
@@ -95,8 +81,8 @@ def list_imaging(case_id: str, runtime: Runtime = Depends(get_runtime)):
     """Every series of every processed scan on this case, with its slices and the windows that make sense for it."""
     load_case(runtime, case_id)
     series = []
-    for attachment in _scan_attachments(runtime, case_id):
-        for number, rows in sorted(_key_images(runtime, case_id, attachment.id).items()):
+    for attachment in scan_attachments(runtime, case_id):
+        for number, rows in sorted(key_images(runtime, case_id, attachment.id).items()):
             series.append(_series_view(attachment, number, rows))
     return {"series": series}
 

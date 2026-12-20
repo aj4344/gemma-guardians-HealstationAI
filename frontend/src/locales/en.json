@@ -240,5 +240,17 @@
   "export_not_included": "Not included: the original uploads (deleted once read) and scan images (use the scan export).",
   "export_download": "Save the file",
   "export_cancel": "Cancel",
-  "export_saved": "Saved to this device. Keep it safe, and delete it when it is no longer needed."
+  "export_saved": "Saved to this device. Keep it safe, and delete it when it is no longer needed.",
+  "referral_button": "Referral slip (PDF)",
+  "referral_title": "The slip will contain",
+  "referral_reasons": "Reasons",
+  "referral_actions": "Advised actions",
+  "referral_vitals": "Vital signs",
+  "referral_labs": "Abnormal lab values",
+  "referral_images": "Scan images (identity removed)",
+  "referral_unfinished": "The full AI assessment has not finished. The slip will show the safety rules' result only and say so.",
+  "referral_left_out": "Left out on purpose: the symptom text, the patient's name, the area and the ABHA number. There is a line to write the name by hand.",
+  "referral_destination": "Refer to (hospital or centre, optional)",
+  "referral_make": "Make the PDF",
+  "referral_saved": "The slip was saved to this device. Print it or show it at the hospital, then delete the file."
 }

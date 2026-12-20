@@ -39,6 +39,8 @@ pylibjpeg-libjpeg>=2.3
 pypdf>=7.0                  # PDF text layer; runs only inside the sandboxed worker (PDF-01)
 pypdfium2>=4.30             # renders scanned pages for OCR; runs only inside the sandboxed worker
 pyyaml>=6.0                 # versioned clinical tables (critical lab values)
+fpdf2>=2.8                  # referral slip PDF (CASE-03); writes PDFs only, never reads them
+uharfbuzz>=0.40             # text shaping: Devanagari conjuncts in the Hindi/Marathi slip
 # onnxruntime (faster-whisper VAD) dropped Python 3.10 wheels in 1.24.
 onnxruntime<1.24 ; python_version < "3.11"
 

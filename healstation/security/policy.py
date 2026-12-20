@@ -73,6 +73,8 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", _CASE + r"/consent", CASE, "consent.record"),
     _rule("GET", _CASE + r"/export/preview", CASE),
     _rule("POST", _CASE + r"/export", CASE, "export.case"),
+    _rule("GET", _CASE + r"/referral/preview", CASE),
+    _rule("POST", _CASE + r"/referral", CASE, "referral.export"),
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
     _rule("GET", _CASE + r"/assist", CASE),

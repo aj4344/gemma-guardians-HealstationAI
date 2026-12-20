@@ -18,6 +18,7 @@ import { AdminNotice, LockScreen, SessionBar, SignInScreen } from './features/au
 import { useIdleTimeout } from './features/case/useIdleTimeout.js'
 import { EndVisitButton, IdleNotice } from './features/case/EndVisit.jsx'
 import { ExportData } from './features/case/ExportData.jsx'
+import { ReferralSlip } from './features/case/ReferralSlip.jsx'
 import { FastPathBanner } from './features/emergency/FastPathBanner.jsx'
 import { useDoctorSearch } from './features/case/useDoctorSearch.js'
 import { useConsultation } from './features/assessment/useConsultation.js'
@@ -206,6 +207,7 @@ function App() {
               <FileUpload addFiles={files.addFiles} assist={assist} items={files.items} readyCount={files.readyCount} removeItem={files.removeItem} retryItem={files.retryItem} t={t} theme={theme} />
               <ScanViewer assist={assist} caseId={caseId} language={language} scanKey={files.scanKey} t={t} />
               <SubmitSection confirmed={recorder.confirmed} consent={consent} emergencyException={emergencyException} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
+              {conversation.length > 0 && <ReferralSlip caseId={caseId} language={language} t={t} />}
               {hasVisitData && <ExportData caseId={caseId} language={language} t={t} />}
               {hasVisitData && <EndVisitButton onClick={resetConsultation} t={t} />}
             </PanelContent>

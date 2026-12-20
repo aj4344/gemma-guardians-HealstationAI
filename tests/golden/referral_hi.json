@@ -1,0 +1,70 @@
+{
+  "language": "hi",
+  "pseudonym": "<pseudonym>",
+  "when": "2026-12-20 14:35 IST",
+  "urgency": "high",
+  "complete": true,
+  "age": "58 वर्ष",
+  "sex": "पुरुष",
+  "reasons": [
+    {
+      "text": "Chest pain with sweating can mean a heart attack.",
+      "sources": [
+        "टाइप किया"
+      ]
+    },
+    {
+      "text": "Potassium 7.1 mmol/L is dangerously high.",
+      "sources": [
+        "रिपोर्ट पृ.1",
+        "सुरक्षा नियम"
+      ]
+    },
+    {
+      "text": "The head scan may show bleeding.",
+      "sources": [
+        "एआई द्वारा तस्वीर देखना"
+      ]
+    }
+  ],
+  "vitals": [
+    [
+      "नाड़ी",
+      "118 /मिनट"
+    ],
+    [
+      "ऑक्सीजन (SpO₂)",
+      "88 %"
+    ]
+  ],
+  "labs": [
+    {
+      "test": "पोटैशियम",
+      "result": "7.1 mmol/L",
+      "range": "3.5–5.1",
+      "flag": "गंभीर",
+      "from": "रिपोर्ट पृ.1, 2026-12-18",
+      "note": ""
+    },
+    {
+      "test": "हीमोग्लोबिन",
+      "result": "9.5 g/dL",
+      "range": "12.0–15.5",
+      "flag": "कम",
+      "from": "रिपोर्ट पृ.1, 2026-12-18",
+      "note": ""
+    }
+  ],
+  "actions": [
+    "Call 108 now.",
+    "Keep the patient lying down."
+  ],
+  "image_label": "एआई की टिप्पणियाँ — निदान नहीं — चिकित्सक/रेडियोलॉजिस्ट द्वारा समीक्षा आवश्यक",
+  "referred_by": "asha.sunita",
+  "destination": "District Hospital, Thane",
+  "footer": "<pseudonym> · 2026-12-20 14:35 IST · HealStation AI <version> · gemma4:e2b",
+  "images": [
+    "CT, श्रृंखला 1, चित्र 1/16",
+    "CT, श्रृंखला 1, चित्र 9/16"
+  ]
+}

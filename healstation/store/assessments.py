@@ -14,9 +14,10 @@ class AssessmentStore:
     def __init__(self, cases: CaseStore):
         self.cases = cases
 
-    def create(self, case_id: str, fast_path: dict, inputs_digest: str | None) -> str:
+    def create(self, case_id: str, fast_path: dict, inputs_digest: str | None, vitals: dict | None = None) -> str:
         assessment_id = new_id()
         sealer = self.cases.sealer(case_id)
+        given = {name: value for name, value in (vitals or {}).items() if value is not None}
         with self.cases.db.session() as session:
             session.add(
                 Assessment(
@@ -24,6 +25,7 @@ class AssessmentStore:
                     case_id=case_id,
                     inputs_digest=inputs_digest,
                     fast_path_enc=sealer.seal_json("assessments.fast_path", assessment_id, fast_path),
+                    vitals_enc=sealer.seal_json("assessments.vitals", assessment_id, given) if given else None,
                     urgency=fast_path.get("urgency"),
                 )
             )
@@ -60,6 +62,7 @@ class AssessmentStore:
                 "urgency": row.urgency,
                 "fast_path": sealer.open_json("assessments.fast_path", row.id, row.fast_path_enc),
                 "result": sealer.open_json("assessments.result", row.id, row.result_enc),
+                "vitals": sealer.open_json("assessments.vitals", row.id, row.vitals_enc) or {},
             }
             for row in rows
         ]

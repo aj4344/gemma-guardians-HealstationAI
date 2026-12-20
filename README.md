@@ -155,6 +155,12 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   blanked or the image is flagged), reduced to a few key images per series and stored encrypted. The original
   upload is deleted. See `docs/api.md` for limits and reason codes.
 
+- **Referral slip.** After an assessment the worker can make a printable PDF for the clinician at the hospital:
+  urgency, the reasons with where each came from, vital signs, abnormal lab values, advised actions and a few
+  de-identified scan thumbnails, in the worker's language and English. The worker sees what it holds first and
+  confirms; each slip is audited. It deliberately leaves out the symptom text, the name, the area and the ABHA number
+  (there is a line to write the name by hand). See `docs/api.md`.
+
 - **Photos** are re-encoded without metadata and checked for blur, darkness and low resolution — the worker gets
   advice in their language ("take it again in daylight"). A photo of a **lab report** is read like a PDF (OCR, then
   the same lab table and critical-value rules); a photo of a **patient** (wound, rash, eye) is kept with the visit.
@@ -177,6 +183,7 @@ The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The
 | GET | `/api/v2/cases/{id}/attachments/{att}/labs` | Lab values read from a PDF report, with sources and a short summary |
 | POST | `/api/v2/cases/{id}/transcriptions` | Voice recording → transcript to confirm |
 | POST | `/api/v2/cases/{id}/assess` | Safety rules answer at once; full assessment runs as a job |
+| GET, POST | `/api/v2/cases/{id}/referral/preview`, `.../referral` | What a referral slip would hold; the slip itself as a PDF (after confirmation, audited) |
 | GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |
 | GET | `/api/v2/health/live`, `/api/v2/health/ready` | Liveness; readiness with model, queue and storage state |
 
@@ -204,6 +211,7 @@ gemma-guardians-HealstationAI/
 │   ├── triage/             #   safety rules, Gemma client, prompts, fallback, localization
 │   ├── labs/               #   lab-report parsing, unit normalisation, critical-value floor
 │   ├── fusion/             #   clinical context with provenance, prompt budget
+│   ├── referral/           #   referral slip: what goes on it (content), how it is drawn (PDF)
 │   ├── evaluation/         #   vignette loader, safety metrics, release gate (QA-01..03)
 │   ├── speech/             #   speech-to-text, text-to-speech, response audio files
 │   ├── directory/          #   static specialist directory

@@ -117,7 +117,7 @@ def _start_assessment(runtime, case, body, language, vitals, response_language, 
     digest = hashlib.sha256(
         json.dumps([body.symptoms_confirmed, vitals, language], ensure_ascii=False).encode()
     ).hexdigest()
-    assessment_id = runtime.assessments.create(case_id, fast, digest)
+    assessment_id = runtime.assessments.create(case_id, fast, digest, vitals)
     payload = {
         "assessment_id": assessment_id,
         "symptoms": body.symptoms_confirmed,

@@ -141,6 +141,41 @@ export const downloadExport = async (caseId, language, fallback) => {
   return { blob: await response.blob(), filename }
 }
 
+// ── referral slip (CASE-03) ─────────────────────────────────────────────────────────────────────
+// Counts of what the slip would hold; no content. Nothing leaves the device by itself (INV-5).
+export const previewReferral = async (caseId, language, fallback) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/referral/preview`), {
+      headers: headersFor(language),
+      params: { language },
+      timeout: 15000,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// The PDF, after the person has seen the preview and confirmed. ``destination`` is the facility, typed by them.
+export const downloadReferral = async (caseId, language, destination, fallback) => {
+  let response
+  try {
+    response = await authedFetch(apiUrl(`${V2}/cases/${caseId}/referral`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headersFor(language) },
+      body: JSON.stringify({ confirm: true, language, destination: destination.trim() || null }),
+    })
+  } catch {
+    throw toFailure(null, fallback)
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw toFailure({ response: { data: body, status: response.status } }, fallback)
+  }
+  const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'referral.pdf'
+  return { blob: await response.blob(), filename }
+}
+
 // ── attachments ─────────────────────────────────────────────────────────────────────────
 export const uploadAttachment = async (caseId, file, language, fallback, { onProgress, signal } = {}) => {
   const form = new FormData()

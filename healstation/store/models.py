@@ -123,6 +123,8 @@ class Assessment(Base):
     inputs_digest: Mapped[str | None] = mapped_column(String(64))
     fast_path_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     result_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # The vital signs this assessment was made from (the referral slip prints them). Sealed with the case key.
+    vitals_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     # Kept in plaintext for de-identified quality metrics (PRD §8).
     urgency: Mapped[str | None] = mapped_column(String(16))
     sources_json: Mapped[str | None] = mapped_column(Text)

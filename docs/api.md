@@ -124,6 +124,31 @@ audit entry (who, which case, when; never content).
 shows the notice as a draft until then. A consent for an old `notice_version` is refused with `NOTICE_OUTDATED`
 (409): the notice changed, so it has to be read again. `emergency_exception` cannot be recorded by a client.
 
+### Referral slip (CASE-03)
+
+A printable A4 PDF for the clinician who receives the patient. Like every export it is an explicit, previewed and
+audited action (INV-5, PRIV-08): nothing is made until the person has seen what it holds and confirmed.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/v2/cases/{id}/referral/preview` | What the slip would hold, as counts (`reasons`, `actions`, `vital_signs`, `abnormal_lab_values`, `scan_images`), `complete` (false while the full AI assessment is unfinished), `referred_by` and `left_out`. No clinical content. Optional `assessment_id` and `language` |
+| POST | `/api/v2/cases/{id}/referral` | `{"confirm": true, "destination"?: "<facility, ≤ 120 characters>", "assessment_id"?, "language"?}` → `application/pdf` (`referral-<pseudonym>.pdf`). Audit action `referral.export` |
+
+* **Fields on the slip, and no others:** case pseudonym, age and sex, time (India time), urgency, reasons with where each
+  came from (typed, voice, vitals, report page, safety rules, AI assessment, AI picture reading), vital signs, abnormal
+  lab values (critical first, old results marked), advised actions, de-identified scan thumbnails (at most 4; images that
+  may carry identifying text are never used), who referred and to where. **Not** on it: the symptom text, the name, the
+  area, the ABHA number. There is a line to write the name by hand and a line for what was given before transfer.
+* Labels are printed in the worker's language and then in English (`hi`, `mr` have shaped Devanagari and the fonts are
+  embedded). Reasons and actions are printed as the assessment stored them, in the language it was made in.
+* The latest assessment is used unless `assessment_id` names another. If its full assessment has not finished the slip
+  says so and shows the safety rules' result only. **No assessment, or an assessment in which no rule fired and nothing
+  finished, gives `409 NO_ASSESSMENT`** — an unassessed patient is never given a slip that rates them (INV-3).
+* If any reason came from the AI's reading of a picture, the slip carries the INV-10 label
+  "AI observations — not a diagnosis — requires clinician/radiologist review".
+* The footer of every page carries the case pseudonym, the time and the application and model versions (PRIV-08).
+* Medical officers and health workers can make a slip for cases they may open; administrators cannot (403).
+
 ### Attachments
 
 `POST /api/v2/cases/{case_id}/attachments` — `multipart/form-data` with exactly one file part. Accepted:

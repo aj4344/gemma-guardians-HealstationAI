@@ -55,3 +55,17 @@ export const Preview = styled.div`
     cursor: pointer;
   }
 `
+
+export const DestinationField = styled.input`
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid ${(props) => props.theme.text};
+  background: transparent;
+  color: ${(props) => props.theme.text};
+  font: inherit;
+`
