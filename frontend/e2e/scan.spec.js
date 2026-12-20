@@ -2,6 +2,7 @@
 // without identifying anything (IMGX-06, IMGX-07, INV-7, PRIV-07).
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
+import { storageSnapshot } from './support.js'
 
 // The same synthetic study the backend tests use. It carries deliberate "patient" details in its headers.
 function ctStudy(slices = 20) {
@@ -71,13 +72,7 @@ test('a CT study is shown de-identified, with windows and scrolling, and exports
   expect(body.includes(Buffer.from('SENTINEL'))).toBe(false)
 
   // PRIV-07: nothing about the scan is kept in the browser.
-  const stored = await page.evaluate(async () => ({
-    local: Object.keys(localStorage).length,
-    session: Object.keys(sessionStorage).length,
-    databases: (await indexedDB.databases?.())?.length ?? 0,
-    caches: (await caches.keys()).length,
-  }))
-  expect(stored).toEqual({ local: 0, session: 0, databases: 0, caches: 0 })
+  expect(await storageSnapshot(page)).toEqual({ local: [], session: [], databases: [], cachedOutsideShell: [], otherWorkers: 0, cookies: '' })
 })
 
 test('the viewer shows the study in Hindi and goes away when the visit ends', async ({ page }) => {

@@ -109,6 +109,8 @@ acne.jpeg
 *.jpeg
 *.jpg
 *.png
+# ...but the app's own icons are source (frontend/scripts/make-icons.py draws them)
+!frontend/public/icons/*.png
 
 # IDE and dev tooling (not project code)
 .cursor/

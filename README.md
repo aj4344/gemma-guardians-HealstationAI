@@ -271,6 +271,9 @@ gemma-guardians-HealstationAI/
   is removed from every log line and traceback; so are phone, ABHA and Aadhaar numbers, e-mail addresses and
   coordinates, and query strings are dropped from access logs. Details and limits: `healstation/security/logs.py`.
 - Every `/api` response is `Cache-Control: no-store`, with a strict Content-Security-Policy and no external origins.
+- **The app opens offline (FE-04):** a service worker keeps the app's own files (page, scripts, styles, icons) on the device
+  and nothing else; an `/api` response is never read from or written to a cache (PRIV-07, tests in `frontend/test/pwa` and
+  `frontend/e2e/pwa.spec.js`). It needs https or `localhost`, so on a hub the tablets get it through the TLS proxy.
 - CORS is limited to `CORS_ALLOW_ORIGINS`; error responses never include internal details.
 - Uploads are identified by their contents (not their name or declared type), size-limited while they stream, and
   photos are re-encoded without any metadata.
@@ -311,7 +314,8 @@ python api.py                         # UI + API on http://127.0.0.1:8001
 pip install --require-hashes -r requirements-dev.lock
 python -m pytest                      # backend tests
 ruff check . && ruff format --check . # lint and format (same as CI)
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build && npm run check:bundle
+npx playwright test                   # browser tests (real backend, no model), incl. axe accessibility checks; run `npm run build` first
 sh scripts/lock_deps.sh               # after changing requirements*.txt
 ```
 
@@ -321,7 +325,8 @@ vignettes are an **unreviewed seed set**, so the gate reports `NOT_EVALUABLE` un
 See [docs/evaluation.md](docs/evaluation.md).
 
 CI runs the backend suite on Python 3.10 and 3.13, lint, dependency audits (`pip-audit`, `npm audit`),
-secret scanning (`gitleaks`) and the frontend build on every pull request.
+secret scanning (`gitleaks`) and the frontend lint, unit tests (coverage thresholds), build and 250 kB first-load budget
+on every pull request, and the browser tests including accessibility.
 
 ## Troubleshooting
 

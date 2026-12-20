@@ -27,6 +27,13 @@ export default defineConfig([
     },
   },
   {
+    // The app-shell worker has no window; it has `self`, `caches` and `clients`.
+    files: ['public/sw.js'],
+    languageOptions: {
+      globals: globals.serviceworker,
+    },
+  },
+  {
     // Config files and the Playwright tests run in Node, not in the browser.
     files: ['vite.config.js', 'playwright.config.js', 'e2e/**/*.js'],
     languageOptions: {

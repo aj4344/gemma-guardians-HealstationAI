@@ -65,6 +65,9 @@ The invariants this flow must keep are listed in PRD §5 (INV-1..INV-10).
 | `features/assessment/` | `useConsultation` (assess → job → result), result panel, loading overlay |
 | `features/emergency/` | `FastPathBanner`: what the safety rules found, shown before the full assessment finishes |
 | `i18n/translations.js` | en/hi/mr strings (moves to `locales/*.json` with FE-02) |
+| `lib/` | Small framework-free helpers: `speech.js` (a device voice, only if it is local), `dialog.js` (focus, Escape), `pwa.js` (registers the app-shell worker), `clipboard.js` |
+| `public/sw.js`, `public/manifest.webmanifest` | The app shell (FE-04): keeps the app's own files so it opens with no network; **never** an `/api` response |
+| `theme/themes.js` | Colours as tokens; a filled button uses the `*Bg` tokens so white text keeps 4.5:1 in both themes |
 
 ```mermaid
 sequenceDiagram
@@ -89,3 +92,13 @@ Patient data lives only in component state: nothing is written to `localStorage`
 IndexedDB, cookies or caches (an end-to-end test checks this after a full visit), and the visit is erased
 from the screen and the server on **End visit & erase**, after 15 minutes without activity, and when the
 page is closed.
+
+### Frontend quality gates
+
+| Gate | Command | What it holds |
+|---|---|---|
+| Unit tests (FE-07) | `npm test`, `npm run test:coverage` | API client, speech, result rendering, dialogs, the worker's rules; coverage of `src/api`, `src/lib`, `src/features/assessment` at least 70 % (lines/functions), 60 % (branches) |
+| Accessibility (FE-05) | `e2e/accessibility.spec.js` | axe-core WCAG 2.1 A/AA: no serious or critical finding on any screen listed there, in en/hi/mr and both themes; every control at least 48 px on a 390 px phone, and the page never wider than the screen |
+| First-load budget (FE-06) | `npm run check:bundle` | the scripts `index.html` loads up front, gzipped, at most 250 kB |
+| Offline shell (FE-04) | `e2e/pwa.spec.js`, `test/pwa/` | opens with the network off; only the app's own files are ever cached |
+| Size, i18n | `npm run check:size`, `npm run check:i18n` | files at most 600 lines; every string in all three locales |

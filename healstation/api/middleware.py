@@ -32,6 +32,7 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()",
     "Cross-Origin-Opener-Policy": "same-origin",
 }
+REVALIDATED_PATHS = frozenset({"/", "/index.html", "/sw.js", "/manifest.webmanifest"})
 _CLIENT_REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
@@ -69,7 +70,8 @@ class RequestContextMiddleware:
         request_id = supplied if _CLIENT_REQUEST_ID.fullmatch(supplied) else uuid.uuid4().hex
         token = set_request_id(request_id)
         sensitive_token = begin_sensitive_scope()
-        is_api = scope.get("path", "").startswith("/api")
+        path = scope.get("path", "")
+        is_api = path.startswith("/api")
 
         response_started = False
 
@@ -85,6 +87,10 @@ class RequestContextMiddleware:
                     # Responses carry patient data: never store them in any cache.
                     headers["Cache-Control"] = "no-store"
                     headers["Pragma"] = "no-cache"
+                elif path in REVALIDATED_PATHS:
+                    # The page, the app-shell worker and the manifest name the hashed files of one build: a copy
+                    # kept past an update would ask for files that are gone. Revalidation still answers 304.
+                    headers.setdefault("Cache-Control", "no-cache")
             await send(message)
 
         # Every string in a JSON body is patient content until proven otherwise: register it

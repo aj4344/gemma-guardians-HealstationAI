@@ -1,7 +1,7 @@
 // A whole visit through the real UI and the real v2 backend: uploads, voice, the emergency banner and what
 // happens to the patient's data when the visit ends (FE-03, PRIV-07).
 import { expect, test } from '@playwright/test'
-import { agree } from './support.js'
+import { agree, storageSnapshot } from './support.js'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -224,16 +224,6 @@ test.describe('voice input', () => {
 })
 
 test.describe('the end of a visit (PRIV-07)', () => {
-  const storageSnapshot = (page) =>
-    page.evaluate(async () => ({
-      local: Object.keys(localStorage),
-      session: Object.keys(sessionStorage),
-      databases: (await indexedDB.databases()).map((db) => db.name),
-      caches: await caches.keys(),
-      workers: (await navigator.serviceWorker.getRegistrations()).length,
-      cookies: document.cookie,
-    }))
-
   test('no patient data is kept in the browser, and ending the visit erases it from the server', async ({ page, request }) => {
     const cases = trackCases(page)
     await startConsultation(page)
@@ -244,7 +234,7 @@ test.describe('the end of a visit (PRIV-07)', () => {
     await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
     await expect(page.getByText('HIGH URGENCY:')).toBeVisible()
 
-    expect(await storageSnapshot(page)).toEqual({ local: [], session: [], databases: [], caches: [], workers: 0, cookies: '' })
+    expect(await storageSnapshot(page)).toEqual({ local: [], session: [], databases: [], cachedOutsideShell: [], otherWorkers: 0, cookies: '' })
     expect((await request.get(`/api/v2/cases/${cases[0]}`)).status()).toBe(200)
 
     await page.getByRole('button', { name: /End visit & erase/ }).click()
@@ -254,7 +244,7 @@ test.describe('the end of a visit (PRIV-07)', () => {
     await expect(page.getByText('HIGH URGENCY:')).toHaveCount(0)
     await expect(page.getByText('wound.png')).toHaveCount(0)
     await expect.poll(async () => (await request.get(`/api/v2/cases/${cases[0]}`)).status()).toBe(404)
-    expect(await storageSnapshot(page)).toEqual({ local: [], session: [], databases: [], caches: [], workers: 0, cookies: '' })
+    expect(await storageSnapshot(page)).toEqual({ local: [], session: [], databases: [], cachedOutsideShell: [], otherWorkers: 0, cookies: '' })
   })
 
   test('a visit left alone for 15 minutes is cleared and erased', async ({ page, request }) => {
