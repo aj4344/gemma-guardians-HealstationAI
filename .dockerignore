@@ -1,0 +1,38 @@
+# Nothing patient-related, secret or bulky ever enters the build context (OPS-01).
+.git
+.github
+.env
+.env.*
+!.env.example
+secrets
+*.key
+*.pem
+*.hsbak
+*.hse
+data
+audio_outputs
+backups
+eval/reports
+
+# Python and test leftovers
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.venv
+venv
+htmlcov
+.coverage
+
+# The front end is built inside the image, from source
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/test-results
+frontend/playwright-report
+
+# Not needed at run time
+tests
+docs
+scripts/spikes

@@ -1,0 +1,77 @@
+# HealStation AI on one machine (PRD OPS-01). Guide: docs/docker.md
+#
+#   1. Make a key and keep a sealed copy of it elsewhere:   see docs/docker.md "First start"
+#   2. docker compose up -d
+#   3. Pull the model once (needs internet, then never again): docker compose exec ollama ollama pull gemma4:e2b
+#   4. Open http://127.0.0.1:8001
+#
+# Nothing here is reachable from the network: the app is published on this machine's loopback address only, and
+# Ollama is not published at all. A clinic hub adds TLS with docker-compose.hub.yml.
+
+name: healstation
+
+services:
+  ollama:
+    # PIN THIS to a tested version (tag or digest) before field use: an unpinned image can change under a clinic.
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    # No "ports:": the model server is for the app only.
+
+  api:
+    build:
+      context: .
+    image: healstation-api:local
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-single}
+      OLLAMA_BASE_URL: http://ollama:11434
+      # The key is a secret file, never an environment value, and never inside the data volume.
+      KEK_FILE: /run/secrets/healstation_kek
+      KEK_USE_KEYRING: "false"
+      KEK_AUTO_CREATE: "false"
+      # The container listens on all its own interfaces, but its only published port is on the host's loopback
+      # address (above): this is the "reachable only through the proxy / this machine" the check asks about.
+      BEHIND_TLS_PROXY: "true"
+      LOCAL_STT_LOCAL_FILES_ONLY: "true"
+      # Optional: set in .env — see .env.example for every setting.
+      BACKUP_DIR: ${BACKUP_DIR_IN_CONTAINER:-}
+    secrets:
+      - healstation_kek
+    volumes:
+      - data:/data
+      - models:/models
+      # Backups go to an external drive: set HEALSTATION_BACKUP_HOST_DIR and BACKUP_DIR_IN_CONTAINER=/backups.
+      - ${HEALSTATION_BACKUP_HOST_DIR:-backups-unused}:/backups
+    # Hardening: nothing can be written except /data, /models, /backups and the in-memory /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=0700,uid=10001,gid=10001
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    # The API process is budgeted at 1.5 GB (PRD RES-05); the limit leaves room for a spike and stops a runaway.
+    mem_limit: 2g
+
+secrets:
+  healstation_kek:
+    file: ./secrets/kek.key
+
+volumes:
+  ollama:
+  data:
+  models:
+  backups-unused:

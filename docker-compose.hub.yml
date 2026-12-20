@@ -1,0 +1,47 @@
+# A clinic hub: add TLS in front of the same stack (PRD IAM-06, OPS-01). Guide: docs/docker.md, docs/mode-b.md
+#
+#   docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d
+#
+# Tablets reach https://$HEALSTATION_HOSTNAME (port 443). The API stays on the internal network; Caddy is the only
+# thing on the clinic network, with its own local certificate authority (no public CA, no telemetry).
+
+services:
+  api:
+    environment:
+      DEPLOYMENT_MODE: hub
+      # Believe X-Forwarded-* only from the proxy, at its fixed address.
+      TRUSTED_PROXY_IPS: 172.29.77.10
+      LOG_FORMAT: json
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.8}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "443:443"
+    environment:
+      HEALSTATION_HOSTNAME: ${HEALSTATION_HOSTNAME:-healstation.local}
+      HEALSTATION_UPSTREAM: api:8001
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    networks:
+      default:
+        ipv4_address: 172.29.77.10
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.77.0/24
+
+volumes:
+  caddy-data:
+  caddy-config:
