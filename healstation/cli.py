@@ -101,7 +101,7 @@ def run(args: argparse.Namespace, runtime) -> int:
 
 
 # ── backups and the key (OPS-06): these never start the server or open the live store for writing ──────────────
-STANDALONE = {"backup", "restore", "verify-backup", "export-key", "import-key"}
+STANDALONE = {"backup", "restore", "verify-backup", "export-key", "import-key", "generate-key"}
 
 
 def current_settings():
@@ -130,7 +130,7 @@ def run_standalone(args: argparse.Namespace) -> int:
 
     from healstation import backup
     from healstation.store import keyexport
-    from healstation.store.crypto import CryptoError, write_key_file
+    from healstation.store.crypto import CryptoError, new_key, write_key_file
 
     settings = current_settings()
     try:
@@ -153,15 +153,29 @@ def run_standalone(args: argparse.Namespace) -> int:
             print(
                 f"OK: made {report.created}, {report.files} files, schema {report.schema_revision}, database check: {report.integrity}."
             )
+        elif args.command == "generate-key":
+            out = Path(args.out)
+            if out.exists():
+                print(f"{out} already exists; it was not overwritten.", file=sys.stderr)
+                return 1
+            key = new_key()
+            write_key_file(out, key)
+            print(f"Wrote {out}. Key fingerprint: {keyexport.fingerprint(key)}")
         elif args.command == "export-key":
             passphrase = _read_password(args.passphrase_stdin, prompt="Passphrase to seal the key with: ")
             kek = current_kek(settings)
+            note = f"Key fingerprint: {keyexport.fingerprint(kek)} — write it on the copy you keep."
+            if args.out == "-":  # to a pipe: the sealed JSON is the only thing on standard output
+                sys.stdout.write(keyexport.seal_kek(kek, passphrase))
+                sys.stdout.flush()
+                print(note, file=sys.stderr)
+                return 0
             out = Path(args.out)
             if out.exists():
                 print(f"{out} already exists; it was not overwritten.", file=sys.stderr)
                 return 1
             out.write_text(keyexport.seal_kek(kek, passphrase), encoding="utf-8")
-            print(f"Wrote {out}. Key fingerprint: {keyexport.fingerprint(kek)} — write it on the copy you keep.")
+            print(f"Wrote {out}. {note}")
         elif args.command == "import-key":
             passphrase = _read_password(args.passphrase_stdin, confirm=False, prompt="Passphrase: ")
             kek, fingerprint = keyexport.open_kek(Path(args.source).read_text(encoding="utf-8"), passphrase)
@@ -219,8 +233,10 @@ def build_parser() -> argparse.ArgumentParser:
     export = sub.add_parser(
         "export-key", help="write the key-encryption key sealed under a passphrase, to keep elsewhere"
     )
-    export.add_argument("--out", required=True, metavar="FILE")
+    export.add_argument("--out", required=True, metavar="FILE", help="a new file, or - for standard output")
     export.add_argument("--passphrase-stdin", action="store_true", help="read the passphrase from standard input")
+    gen = sub.add_parser("generate-key", help="make a new key-encryption key file (refuses to overwrite one)")
+    gen.add_argument("--out", required=True, metavar="FILE")
     keyin = sub.add_parser("import-key", help="restore the key from a sealed export (on a new machine)")
     keyin.add_argument("--from", dest="source", required=True, metavar="FILE")
     keyin.add_argument("--out", metavar="FILE", help="where to put the key (default: KEK_FILE)")

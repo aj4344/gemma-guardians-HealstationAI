@@ -627,6 +627,27 @@ def test_export_and_import_the_key_on_a_new_machine(store, command, tmp_path):
     assert wrong[0] == 1 and not (tmp_path / "other.key").exists()
 
 
+def test_export_key_to_standard_output_keeps_the_pipe_clean(store, command):
+    code, out, err = command("export-key", "--out", "-", "--passphrase-stdin", stdin=PASSPHRASE + "\n")
+    assert code == 0
+    sealed = json.loads(out)  # nothing but the sealed document, so `> file` and pipes work
+    assert keyexport.open_kek(out, PASSPHRASE)[0] == store.kek and "sealed_key" in sealed
+    assert "Key fingerprint" in err and "Key fingerprint" not in out  # the human note goes to stderr
+    assert base64.b64encode(store.kek).decode() not in out
+
+
+def test_generate_key_makes_a_private_file_and_never_replaces_one(store, command, tmp_path):
+    target = tmp_path / "secrets" / "kek.key"
+    code, out, _ = command("generate-key", "--out", str(target))
+    key = base64.b64decode(target.read_text())
+    assert code == 0 and len(key) == 32 and keyexport.fingerprint(key) in out
+    assert key not in out.encode() and base64.b64encode(key).decode() not in out
+    assert (target.stat().st_mode & 0o077) == 0 or os.name == "nt"
+    again = command("generate-key", "--out", str(target))
+    assert again[0] == 1 and "already exists" in again[2]
+    assert base64.b64decode(target.read_text()) == key  # the first key is untouched
+
+
 # ── configuration checks (OPS-07) ────────────────────────────────────────────
 def test_a_backup_directory_inside_the_data_directory_stops_the_server(tmp_path):
     data = tmp_path / "data"
