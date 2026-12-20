@@ -127,6 +127,7 @@ def tablet(base: str, report: Report, stop: threading.Event, seed: int) -> None:
     rng = random.Random(seed)
     photo, voice = _png(), _wav()
     with httpx.Client(base_url=base, timeout=60) as http:
+        notice_version = http.get("/api/v2/consent/notice").json()["version"]
 
         def call(action: str, method: str, url: str, **kwargs) -> httpx.Response | None:
             started = time.perf_counter()
@@ -151,6 +152,15 @@ def tablet(base: str, report: Report, stop: threading.Event, seed: int) -> None:
             if created is None or created.status_code != 201:
                 continue
             case = created.json()["case_id"]
+            # As in the app: the patient hears the notice and agreement is recorded before an assessment (PRIV-05).
+            # Without it every non-emergency assessment is refused with 409 and never reaches the queue, which
+            # would leave this scenario unable to fill it.
+            call(
+                "consent",
+                "POST",
+                f"/api/v2/cases/{case}/consent",
+                json={"method": "verbal_recorded", "notice_version": notice_version},
+            )
             roll = rng.random()
             if roll < 0.35:
                 body, headers = _multipart("photo.png", "image/png", photo)
