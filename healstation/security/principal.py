@@ -16,6 +16,9 @@ CLINICAL_ROLES = frozenset({HEALTH_WORKER, MEDICAL_OFFICER, LOCAL})
 ADMIN_ROLES = frozenset({ADMIN, LOCAL})
 # De-identified quality and fairness figures (IAM-03).
 OVERSIGHT_ROLES = frozenset({MEDICAL_OFFICER, ADMIN, LOCAL})
+# Scrubbed problem-report snapshots hold symptom text, so they follow the clinical rule, not the oversight one: an
+# admin does not read them (QA-04, IAM-03).
+REVIEWER_ROLES = frozenset({MEDICAL_OFFICER, LOCAL})
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,10 @@ class Principal:
     @property
     def is_oversight(self) -> bool:
         return self.role in OVERSIGHT_ROLES
+
+    @property
+    def is_reviewer(self) -> bool:
+        return self.role in REVIEWER_ROLES
 
     def may_open_case(self, created_by: str | None, facility_id: str | None) -> bool:
         """Workers open the cases they created; medical officers also open their facility's cases."""

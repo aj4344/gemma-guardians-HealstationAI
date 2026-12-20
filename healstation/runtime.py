@@ -32,6 +32,7 @@ from healstation.store.followups import FollowUpStore
 from healstation.store.idempotency import IdempotencyStore
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
+from healstation.store.problem_reports import ProblemReportStore
 from healstation.store.retention import Sweeper
 from healstation.vision.service import CaseVision
 
@@ -72,6 +73,7 @@ class Runtime:
         self.assessments = AssessmentStore(self.cases)
         self.consents = ConsentStore(self.cases)
         self.follow_ups = FollowUpStore(self.cases)
+        self.problem_reports = ProblemReportStore(self.cases)
         self.labs = CaseLabs(self.attachments, self.settings)
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)

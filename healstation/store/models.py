@@ -77,6 +77,22 @@ class OutcomeStat(Base):
     language: Mapped[str] = mapped_column(String(8))
 
 
+class ProblemReport(Base):
+    """A worker's "this assessment looks wrong" note with a scrubbed snapshot of what was asked and answered (QA-04).
+
+    There is no case id, assessment id, pseudonym, facility or user here: the snapshot is sealed with a store-level
+    key (not a case key, so erasing the case does not destroy it) and holds no direct identifier. The audit log names
+    the report, never its content. Rows are deleted after ``PROBLEM_REPORT_RETENTION_DAYS``.
+    """
+
+    __tablename__ = "problem_reports"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_on: Mapped[date] = mapped_column(Date, index=True)
+    category: Mapped[str] = mapped_column(String(24))
+    snapshot_enc: Mapped[bytes] = mapped_column(LargeBinary)
+
+
 class Visit(Base):
     __tablename__ = "visits"
 

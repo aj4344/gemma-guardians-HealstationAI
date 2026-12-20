@@ -12,6 +12,7 @@ Access levels
     case        clinical, and the case in the path must be one the user may open
     job         clinical, and the job's case must be one the user may open
     oversight   medical officer or admin (de-identified quality figures)
+    review      medical officer (scrubbed problem-report snapshots: they hold symptom text, so not an admin)
     admin       admin
 """
 
@@ -20,16 +21,17 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, ADMIN = (
+PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN = (
     "public",
     "session",
     "clinical",
     "case",
     "job",
     "oversight",
+    "review",
     "admin",
 )
-ACCESS_LEVELS = (PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, ADMIN)
+ACCESS_LEVELS = (PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN)
 
 _CASE = r"/api/v2/cases/(?P<case_id>[0-9a-zA-Z_-]{1,64})"
 
@@ -79,6 +81,8 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", _CASE + r"/referral", CASE, "referral.export"),
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
+    _rule("POST", _CASE + r"/assessments/[0-9a-zA-Z_-]{1,64}/problem-report/preview", CASE),
+    _rule("POST", _CASE + r"/assessments/[0-9a-zA-Z_-]{1,64}/problem-report", CASE, "problem_report.create"),
     _rule("GET", _CASE + r"/assist", CASE),
     _rule("GET", _CASE + r"/first-aid", CASE),
     _rule("PUT", _CASE + r"/follow-up", CASE, "followup.set"),
@@ -98,6 +102,9 @@ RULES: tuple[Rule, ...] = (
     # ── quality figures: not for health workers (IAM-03) ─────────────────────
     _rule("GET", r"/api/v2/quality/fairness", OVERSIGHT),
     _rule("GET", r"/api/v2/quality/outcomes", OVERSIGHT),
+    _rule("GET", r"/api/v2/quality/problem-reports", REVIEW, "problem_report.view"),
+    _rule("GET", r"/api/v2/quality/problem-reports/export", REVIEW, "problem_report.export"),
+    _rule("DELETE", r"/api/v2/quality/problem-reports/[0-9a-f]{32}", REVIEW, "problem_report.delete"),
     # ── administration: accounts, the audit log, the API documentation ───────
     _rule("GET", r"/api/v2/admin/users", ADMIN),
     _rule("POST", r"/api/v2/admin/users", ADMIN, "user.create"),

@@ -108,6 +108,8 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         urgencyLevel: urgency,
         reasons: result.reasons || [],
         conflicts: result.conflicts || [],
+        assessmentId: started.assessmentId,
+        symptomsSent: patientText, // kept in memory only, for a problem report the worker may choose to send
         actions: result.actions || [],
         labs,
         emergencyNumbers: result.emergency_action_block?.emergency_numbers || null,

@@ -35,6 +35,9 @@ class KeyService:
         # Sub-key that signs the audit log's hash chain (IAM-05). Without the KEK nobody can
         # rewrite the log and produce a chain that still verifies.
         self.audit_key = derive_key(kek, "healstation/audit/v1")
+        # Seals "report a problem" snapshots (QA-04). They must outlive the case they came from, so they cannot
+        # use a case key (destroying that key is how a case is erased); they are scrubbed of identifiers instead.
+        self._report_key = derive_key(kek, "healstation/problem-reports/v1")
 
     def create_case_key(self, session: Session, case_id: str) -> bytes:
         key = new_key()
@@ -52,6 +55,13 @@ class KeyService:
         row = session.get(CaseKey, case_id)
         if row is not None:
             session.delete(row)
+
+    def seal_report(self, report_id: str, snapshot: Any) -> bytes:
+        text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+        return seal(self._report_key, text.encode("utf-8"), f"problem-report|{report_id}".encode())
+
+    def open_report(self, report_id: str, sealed: bytes) -> Any:
+        return json.loads(open_sealed(self._report_key, sealed, f"problem-report|{report_id}".encode()))
 
     def content_digest(self, data: bytes) -> str:
         return keyed_digest(self._digest_key, data)

@@ -445,3 +445,32 @@ export const listFollowUps = async (language, fallback) => {
     throw toFailure(error, fallback)
   }
 }
+
+// ── report a problem with an assessment (QA-04) ─────────────────────────────────────────────────────
+// The preview returns the symptom text as it would be kept (identifiers removed) so the worker can take names out
+// before sending. Nothing is stored until `sendProblemReport`.
+export const previewProblemReport = async (caseId, assessmentId, { symptoms, note }, language, fallback) => {
+  try {
+    const { data } = await axios.post(
+      apiUrl(`${V2}/cases/${caseId}/assessments/${assessmentId}/problem-report/preview`),
+      { symptoms, note: note || null },
+      { headers: headersFor(language), timeout: 15000 },
+    )
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+export const sendProblemReport = async (caseId, assessmentId, { category, symptoms, note }, language, fallback) => {
+  try {
+    const { data } = await axios.post(
+      apiUrl(`${V2}/cases/${caseId}/assessments/${assessmentId}/problem-report`),
+      { category, symptoms, note: note || null },
+      { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 15000 },
+    )
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}

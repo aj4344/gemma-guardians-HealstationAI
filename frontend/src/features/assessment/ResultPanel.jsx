@@ -5,6 +5,7 @@ import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
 import { ReasonList } from './ReasonList.jsx'
+import { ProblemReport } from './ProblemReport.jsx'
 import { ActionList, CallEmergency, ConflictNotice, LabTable } from './ResultDetails.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
 import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
@@ -87,6 +88,8 @@ export function ResultPanel({ caseId, conversation, downloadAudio, fairnessMetri
                     <LabTable reports={message.labs} t={t} />
 
                     <MessageContent>{message.content}</MessageContent>
+
+                    <ProblemReport caseId={caseId} assessmentId={message.assessmentId} symptoms={message.symptomsSent} language={language} t={t} />
 
                     {message.audioUrl && (
                       <AudioSection>

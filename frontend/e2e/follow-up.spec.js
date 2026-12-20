@@ -87,7 +87,8 @@ test('a day outside the record\'s life is refused in the worker\'s language, and
   await expect(page.getByRole('alert').filter({ hasText: 'फ़ॉलो-अप' })).toBeVisible()
   await expect(page.getByTestId('follow-up-saved')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'कल' }).click()
+  // exact: Playwright matches names by substring, and "आकलन" (assessment) contains "कल" (tomorrow)
+  await page.getByRole('button', { name: 'कल', exact: true }).click()
   await expect(page.getByTestId('follow-up-saved')).toBeVisible()
   await expect(page.getByTestId('end-visit-keep')).toBeVisible()
   await page.getByRole('button', { name: 'फ़ॉलो-अप हटाएं' }).click()

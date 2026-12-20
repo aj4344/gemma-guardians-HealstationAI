@@ -81,6 +81,8 @@ def _expected(access, who):
         return None
     if access == policy.OVERSIGHT:
         return None if role in {"medical_officer", "admin"} else (403, "FORBIDDEN")
+    if access == policy.REVIEW:
+        return None if role == "medical_officer" else (403, "FORBIDDEN")  # an admin does not read symptom text
     if access == policy.ADMIN:
         return None if role == "admin" else (403, "FORBIDDEN")
     raise AssertionError(access)
@@ -91,6 +93,8 @@ def _concrete(template, world, case=None):
         "case_id": case or world["case"],
         "job_id": world["job"],
         "attachment_id": "b" * 32,
+        "assessment_id": "c" * 32,
+        "report_id": "d" * 32,
         "series_id": "series1",
         "n": "1",
         "user_id": world["user"],

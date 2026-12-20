@@ -144,6 +144,31 @@ shows the notice as a draft until then. A consent for an old `notice_version` is
   "Start new consultation", signing out and the 15-minute idle clear all clear the screen and keep the record; closing
   the page does not erase it either. Without a follow-up everything erases as before.
 
+### Report a problem with an assessment (QA-04)
+
+A worker who thinks an assessment is wrong can say so. The server keeps a **scrubbed, sealed snapshot** of what was
+asked and answered, for a medical officer to review. Nothing leaves the device.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/v2/cases/{id}/assessments/{aid}/problem-report/preview` | `{"symptoms": "...", "note": "..."}` → `{snapshot, kept_days}`: exactly what would be kept, with identifiers removed, so the worker can take out names. Stores nothing |
+| POST | `/api/v2/cases/{id}/assessments/{aid}/problem-report` | `{"category": "urgency_too_low" \| "urgency_too_high" \| "reasons_wrong" \| "language_wrong" \| "other", "symptoms": "...", "note": "..."}` → `201 {report_id, kept_days}`. Audit action `problem_report.create` |
+| GET | `/api/v2/quality/problem-reports` | Medical officers only: `{retention_days, count, reports: [{report_id, created_on, category, snapshot}]}`. Audit `problem_report.view` |
+| GET | `/api/v2/quality/problem-reports/export` | The same as a downloadable JSON file. Audit `problem_report.export` |
+| DELETE | `/api/v2/quality/problem-reports/{report_id}` | Medical officers only. Audit `problem_report.delete` |
+
+* **What is kept.** The symptom text (as the worker left it), vitals, language, an age band and sex, and the
+  assessment's outputs: urgency, rules fired, reasons with generic sources (`report:p1`, never an attachment id),
+  actions, conflicts, the response text, and the versions that produced it (QA-06). It is built from a whitelist.
+* **What is not.** No case id, assessment id, pseudonym, exact age, area, ABHA number, file name, facility or user.
+  Phone, ABHA and Aadhaar-length numbers, dates, e-mail addresses and links are removed by rule, as are this case's own
+  identifiers. **Names cannot be found by rule**, so the worker sees the text first and the screen asks them to take
+  out any name or place. The audit entry names the report, never its content.
+* **Encryption and life.** Sealed with a store-level key (not a case key, so erasing the case does not destroy it),
+  deleted after `PROBLEM_REPORT_RETENTION_DAYS` (default 90) by the sweeper.
+* **Who reads them.** Medical officers (and the device owner on a single device). **An admin does not**: the snapshots
+  hold symptom text, and an admin opens no patient content (IAM-03). The PRD's "MO/admin" is read with that rule.
+
 ### First aid while waiting (CASE-05)
 
 Fixed guidance for the person with the patient until help arrives. The text is the same for every patient: nothing is

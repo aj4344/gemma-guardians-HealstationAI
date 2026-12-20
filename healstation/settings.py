@@ -49,6 +49,7 @@ class Settings:
 
     case_retention_days: int = config.CASE_RETENTION_DAYS
     outcome_stats_retention_days: int = config.OUTCOME_STATS_RETENTION_DAYS
+    problem_report_retention_days: int = config.PROBLEM_REPORT_RETENTION_DAYS
     retain_raw_uploads: bool = config.RETAIN_RAW_UPLOADS
     sweep_interval_seconds: int = config.SWEEP_INTERVAL_SECONDS
     audio_retention_seconds: int = config.AUDIO_RETENTION_SECONDS

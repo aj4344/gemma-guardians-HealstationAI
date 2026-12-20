@@ -181,6 +181,12 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   than five are hidden, and the rows are deleted after `OUTCOME_STATS_RETENTION_DAYS`. "End visit & erase" always
   erases. See `docs/api.md`.
 
+- **Report a problem.** Under each assessment, "Report a problem with this assessment" keeps a snapshot (what was
+  asked, what was answered, which rule versions) for the medical officer. Phone, ABHA and ID numbers, dates and links
+  are removed first and the worker sees the text and takes out any name before sending (names cannot be found by
+  rule). No case number is kept; the snapshot is encrypted, outlives the case, and is deleted after
+  `PROBLEM_REPORT_RETENTION_DAYS` (default 90). An admin cannot read them. See `docs/api.md`.
+
 - **Photos** are re-encoded without metadata and checked for blur, darkness and low resolution — the worker gets
   advice in their language ("take it again in daylight"). A photo of a **lab report** is read like a PDF (OCR, then
   the same lab table and critical-value rules); a photo of a **patient** (wound, rash, eye) is kept with the visit.
@@ -205,6 +211,8 @@ The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The
 | POST | `/api/v2/cases/{id}/assess` | Safety rules answer at once; full assessment runs as a job |
 | PUT | `/api/v2/cases/{id}/follow-up`, `/api/v2/cases/{id}/outcome` | Set the day to see the patient again; record how it went |
 | GET | `/api/v2/follow-ups`, `/api/v2/quality/outcomes` | The caller's follow-ups waiting for an outcome; outcome counts by urgency for medical officers (small groups hidden) |
+| POST | `/api/v2/cases/{id}/assessments/{aid}/problem-report[/preview]` | Report a problem with an assessment: a scrubbed snapshot is kept for the medical officer (preview first, so names can be taken out) |
+| GET, DELETE | `/api/v2/quality/problem-reports[/export]`, `.../{report_id}` | Medical officers (not admins): review, download and delete the snapshots |
 | GET | `/api/v2/first-aid`, `/api/v2/cases/{id}/first-aid` | The first-aid library (static text); which guides apply to the case's latest assessment |
 | GET, POST | `/api/v2/cases/{id}/referral/preview`, `.../referral` | What a referral slip would hold; the slip itself as a PDF (after confirmation, audited) |
 | GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |

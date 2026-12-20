@@ -79,6 +79,7 @@ def authorize(runtime: Runtime, method: str, path: str, token: str | None, csrf:
         policy.CASE: principal.is_clinical,
         policy.JOB: principal.is_clinical,
         policy.OVERSIGHT: principal.is_oversight,
+        policy.REVIEW: principal.is_reviewer,
         policy.ADMIN: principal.is_admin,
     }[access]
     if not allowed:
