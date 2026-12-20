@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { getReadiness } from '../../api/v2.js'
 
-export function useApiStatus(language) {
+// `enabled` is false until the person is signed in: the readiness check needs a session on a hub.
+export function useApiStatus(language, enabled = true) {
   const [apiStatus, setApiStatus] = useState('checking');
   const [sttHealth, setSttHealth] = useState(null);
   const [modelState, setModelState] = useState(null); // 'ready' | 'offline' | 'model_missing' | 'disabled'
@@ -21,7 +22,7 @@ export function useApiStatus(language) {
   // API Connection Check: poll until the backend answers; one loop per
   // language selection, cancelled when the language changes or on unmount.
   useEffect(() => {
-    if (!language) return undefined;
+    if (!language || !enabled) return undefined;
     let cancelled = false;
     let retryTimer = null;
 
@@ -52,7 +53,7 @@ export function useApiStatus(language) {
       cancelled = true;
       clearTimeout(retryTimer);
     };
-  }, [language]);
+  }, [language, enabled]);
 
   return { apiStatus, sttHealth, modelState, isOnline };
 }

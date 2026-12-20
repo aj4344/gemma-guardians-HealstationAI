@@ -7,7 +7,31 @@ import { defineConfig } from '@playwright/test'
 // with no AI model reachable, so assessments take the deterministic rules-based path and the
 // suite runs the same offline, on any machine.
 const port = Number(process.env.E2E_PORT || 8021)
+const hubPort = port + 1
+const pinPort = port + 2
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'healstation-e2e-'))
+
+function server({ name, port: listenOn, script = ['api.py'], env = {} }) {
+  return {
+    command: `${process.env.PYTHON || 'python'} ${script.join(' ')}`,
+    cwd: '..',
+    url: `http://127.0.0.1:${listenOn}/api/v2/health/live`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      API_PORT: String(listenOn),
+      DATA_DIR: path.join(scratch, name, 'data'),
+      KEK_FILE: path.join(scratch, name, 'kek.key'),
+      KEK_USE_KEYRING: 'false',
+      LOCAL_TTS_ENABLED: 'false',
+      LOG_LEVEL: 'warning',
+      // Nothing listens here: the assessment falls back to the rules, deterministically.
+      OLLAMA_BASE_URL: 'http://127.0.0.1:9',
+      FRONTEND_DIST_DIR: path.resolve('dist'),
+      ...env,
+    },
+  }
+}
 
 export default defineConfig({
   testDir: 'e2e',
@@ -27,22 +51,16 @@ export default defineConfig({
     },
     permissions: ['microphone'],
   },
-  webServer: {
-    command: `${process.env.PYTHON || 'python'} api.py`,
-    cwd: '..',
-    url: `http://127.0.0.1:${port}/api/v2/health/live`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-    env: {
-      API_PORT: String(port),
-      DATA_DIR: path.join(scratch, 'data'),
-      KEK_FILE: path.join(scratch, 'kek.key'),
-      KEK_USE_KEYRING: 'false',
-      LOCAL_TTS_ENABLED: 'false',
-      LOG_LEVEL: 'warning',
-      // Nothing listens here: the assessment falls back to the rules, deterministically.
-      OLLAMA_BASE_URL: 'http://127.0.0.1:9',
-      FRONTEND_DIST_DIR: path.resolve('dist'),
-    },
-  },
+  // The same backend, started three ways: an ordinary single device (most tests), a PHC hub with accounts and a
+  // single device with a PIN (e2e/auth.spec.js). Each has its own data and key.
+  webServer: [
+    server({ name: 'single', port }),
+    server({
+      name: 'hub',
+      port: hubPort,
+      script: ['scripts/e2e_server.py', 'hub'],
+      env: { DEPLOYMENT_MODE: 'hub', KEK_AUTO_CREATE: 'true', ALLOW_INSECURE_LAN: 'true' },
+    }),
+    server({ name: 'pin', port: pinPort, script: ['scripts/e2e_server.py', 'pin'] }),
+  ],
 })

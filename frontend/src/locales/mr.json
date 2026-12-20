@@ -209,5 +209,20 @@
   "window_lung": "फुफ्फुस",
   "window_bone": "हाड",
   "window_soft": "मऊ ऊतक",
-  "window_full": "पूर्ण श्रेणी"
+  "window_full": "पूर्ण श्रेणी",
+  "auth_signin_title": "साइन इन करा",
+  "auth_username": "वापरकर्ता नाव",
+  "auth_password": "पासवर्ड",
+  "auth_signin_button": "साइन इन",
+  "auth_signing_in": "साइन इन होत आहे…",
+  "auth_session_ended": "तुमचे सत्र संपले. पुढे जाण्यासाठी पुन्हा साइन इन करा.",
+  "auth_signed_in_as": "{name} म्हणून साइन इन",
+  "auth_signout": "साइन आउट",
+  "auth_lock_title": "अॅप लॉक आहे",
+  "auth_pin": "PIN",
+  "auth_unlock_button": "अनलॉक करा",
+  "auth_lock_button": "लॉक करा",
+  "auth_admin_title": "अॅडमिन खाते",
+  "auth_admin_note": "हे खाते वापरकर्ते आणि ऑडिट लॉग सांभाळते. ते रुग्णांच्या नोंदी उघडू शकत नाही. रुग्णांचे मूल्यांकन करण्यासाठी आरोग्य कार्यकर्ता किंवा वैद्यकीय अधिकारी खात्याने साइन इन करा.",
+  "auth_emergency_call": "वैद्यकीय आणीबाणी? आत्ता 108 वर कॉल करा — साइन इन आवश्यक नाही"
 }

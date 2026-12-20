@@ -52,3 +52,20 @@ Not part of a hub, but the same machinery: `python -m healstation.cli set-pin` o
 makes the app lock itself after `DEVICE_LOCK_IDLE_MINUTES` and ask for a PIN. It keeps casual users away from
 a case left on screen. It is not encryption (case data is protected by the key-encryption key; use the
 operating system's disk encryption to protect the device itself).
+
+If the PIN state cannot be read (the database is unreadable), the device stays locked: the last known answer
+stands, and a device that has not yet read it is treated as locked. A storage fault is never an open door.
+
+## What the web app does
+
+- **Signed out (hub) or locked (PIN):** only the sign-in or lock screen is shown, with a "Call 108" link, which
+  needs no account. Nothing about a patient is requested before sign-in.
+- **Session ends in the middle of a visit** (idle timeout, sign-out from another tablet, an administrator
+  disabling the account): the patient leaves the screen, the visit data held in memory is cleared and the
+  sign-in screen takes over. Nothing is stored in the browser (PRIV-07). On a PIN lock the visit is *kept* on
+  screen behind the lock and returns after unlocking, because the lock only hides it.
+- **Administrators** see a notice, not patient records (IAM-03). Accounts are managed with the command line.
+- The CSRF token is kept in memory only and sent as `X-CSRF-Token` on every request that changes something.
+
+The Playwright suite covers these flows against throw-away servers (`scripts/e2e_server.py` seeds the accounts
+and the PIN used by `frontend/e2e/auth.spec.js`).

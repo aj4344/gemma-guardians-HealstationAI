@@ -105,7 +105,8 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
       onAssessed();
     } catch (error) {
       if (controller.signal.aborted) return; // the visit ended
-      console.error('Consultation error:', error.code || error.name);
+      // An ended session is not a fault: the sign-in screen takes over (and the visit is cleared).
+      if (error.code !== 'UNAUTHORIZED') console.error('Consultation error:', error.code || error.name);
       // The server's message is localized and safe to show; a failure is never shown as "low risk" (INV-3).
       addMessage({ type: 'error', content: toFailure(error, t.network_error).message || t.assessment_failed });
     } finally {

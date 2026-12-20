@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ThemeProvider } from 'styled-components'
 import { FaUser } from 'react-icons/fa'
 import DoctorRecommendations from './components/DoctorRecommendations'
@@ -13,6 +13,8 @@ import { useRecorder } from './features/intake/useRecorder.js'
 import { useIntake } from './features/intake/useIntake.js'
 import { useAttachments } from './features/attachments/useAttachments.js'
 import { useCase } from './features/case/useCase.js'
+import { useSession } from './features/auth/useSession.js'
+import { AdminNotice, LockScreen, SessionBar, SignInScreen } from './features/auth/AuthScreens.jsx'
 import { useIdleTimeout } from './features/case/useIdleTimeout.js'
 import { EndVisitButton, IdleNotice } from './features/case/EndVisit.jsx'
 import { FastPathBanner } from './features/emergency/FastPathBanner.jsx'
@@ -47,8 +49,12 @@ function App() {
   const t = TRANSLATIONS[language] || TRANSLATIONS['en'];
   const theme = isDarkMode ? darkTheme : lightTheme;
 
+  // Who is using the screen. When a hub session ends, the visit on screen is cleared before anyone else signs in.
+  const sessionEnded = useRef(() => {});
+  const session = useSession({ language, t, onEnded: () => sessionEnded.current() });
+
   // Each hook owns one part of the visit's state. The visit's case lives on the server and is erased with it.
-  const { apiStatus, sttHealth, modelState, isOnline } = useApiStatus(language);
+  const { apiStatus, sttHealth, modelState, isOnline } = useApiStatus(language, session.status === 'ready');
   const { caseId, ensureCase, currentCaseId, endVisit } = useCase(language, t.network_error);
   const recorder = useRecorder({ language, t, ensureCase });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
@@ -109,7 +115,14 @@ function App() {
     resetIntake();
     files.reset();
     resetDoctorSearch();
-    endVisit();
+    return endVisit();
+  };
+  sessionEnded.current = resetConsultation;
+
+  // Signing out erases the visit first, while the server still knows who is asking.
+  const handleSignOut = async () => {
+    await resetConsultation();
+    await session.signOut();
   };
 
   const hasVisitData = Boolean(
@@ -124,16 +137,33 @@ function App() {
     },
   });
 
+  // After the PIN lock's idle period the device locks itself; a visit in progress stays behind the lock screen.
+  useIdleTimeout({
+    enabled: session.status === 'ready' && session.pinLock,
+    ms: session.idleSeconds * 1000,
+    onIdle: session.lock,
+  });
+
   // Language Selection Screen
   if (showLanguageSelector) {
     return <LanguageSelectScreen handleLanguageSelect={handleLanguageSelect} language={language} theme={theme} />;
+  }
+
+  if (session.status === 'loading') return null;
+  if (session.status === 'signin') {
+    return <SignInScreen t={t} theme={theme} onSubmit={session.signIn} busy={session.busy} failure={session.failure} expired={session.expired} />;
+  }
+  if (session.status === 'admin') {
+    return <AdminNotice t={t} theme={theme} user={session.user} onSignOut={session.signOut} />;
   }
 
   // Main App
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
-      <AppContainer>
+      {session.status === 'locked' && <LockScreen t={t} theme={theme} onSubmit={session.unlock} busy={session.busy} failure={session.failure} />}
+      <AppContainer inert={session.status === 'locked' || undefined} aria-hidden={session.status === 'locked' || undefined}>
+        <SessionBar t={t} user={session.user} pinLock={session.pinLock} onSignOut={handleSignOut} onLock={session.lock} />
         {idleCleared && <IdleNotice onDismiss={() => setIdleCleared(false)} t={t} />}
         <AppHeader apiStatus={apiStatus} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} modelState={modelState} t={t} />
 

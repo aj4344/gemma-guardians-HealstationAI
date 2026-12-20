@@ -6,6 +6,7 @@
 //  * errors are turned into one shape, `ApiFailure`, whose `message` is safe to show to the worker.
 import axios from 'axios'
 import { apiUrl } from '../config'
+import { authedFetch } from './session.js'
 
 const V2 = '/api/v2'
 
@@ -74,7 +75,7 @@ export const createCase = async (language, fallback) => {
 // Ends the visit on the server: the case and everything attached to it are erased (crypto-shred).
 // `keepalive` lets the request finish while the page is closing; failures are not worth reporting.
 export const eraseCase = (caseId, { keepalive = false } = {}) =>
-  fetch(apiUrl(`${V2}/cases/${caseId}`), { method: 'DELETE', keepalive }).then(
+  authedFetch(apiUrl(`${V2}/cases/${caseId}`), { method: 'DELETE', keepalive }).then(
     (response) => response.ok || response.status === 404,
     () => false,
   )
@@ -237,7 +238,7 @@ const sleep = (ms, signal) =>
 export const watchJob = async (jobId, language, { onProgress, signal } = {}) => {
   try {
     let final = null
-    const response = await fetch(apiUrl(`${V2}/jobs/${jobId}/events`), {
+    const response = await authedFetch(apiUrl(`${V2}/jobs/${jobId}/events`), {
       headers: headersFor(language, { Accept: 'text/event-stream' }),
       signal,
     })

@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from healstation.security.principal import ADMIN, LOCAL_PRINCIPAL, ROLES, Principal
 from healstation.settings import Settings
@@ -114,7 +115,10 @@ class AuthService:
         self._lock = threading.Lock()
         self._unknown_failures: dict[str, tuple[int, datetime]] = {}  # name → (failures, locked until)
         self._attempt_times: deque[float] = deque()
-        self._pin_cache: tuple[float, bool] = (0.0, False)
+        # (when it was read, whether a PIN is set). Until the first successful read the answer is the closed one:
+        # a device whose PIN state cannot be known is treated as locked, never as open.
+        self._pin_cache: tuple[float, bool] = (float("-inf"), True)
+        self.pin_enabled()
 
     # ── accounts ──────────────────────────────────────────────────────────────
 
@@ -367,13 +371,17 @@ class AuthService:
 
     def pin_enabled(self) -> bool:
         """Whether a PIN is set. Cached for two seconds: the CLI sets it from another process, and every
-        request asks."""
+        request asks. If the database cannot be read the last answer stands (or "locked", before the first
+        one): a storage fault must never open a locked device."""
         now = time.monotonic()
         checked_at, enabled = self._pin_cache
         if now - checked_at < 2.0:
             return enabled
-        with self.db.session() as session:
-            enabled = session.get(DevicePin, 1) is not None
+        try:
+            with self.db.session() as session:
+                enabled = session.get(DevicePin, 1) is not None
+        except (SQLAlchemyError, OSError):
+            return enabled
         self._pin_cache = (now, enabled)
         return enabled
 
@@ -390,13 +398,13 @@ class AuthService:
                 row.pin_hash, row.failed_attempts, row.locked_until = self.hasher.hash(pin), 0, None
                 row.updated_at = self.clock()
             session.execute(update(UserSession).where(UserSession.user_id.is_(None)).values(revoked=True))
-        self._pin_cache = (0.0, False)
+        self._pin_cache = (float("-inf"), True)
 
     def clear_pin(self) -> None:
         with self.db.session() as session:
             session.execute(DevicePin.__table__.delete())
             session.execute(update(UserSession).where(UserSession.user_id.is_(None)).values(revoked=True))
-        self._pin_cache = (0.0, False)
+        self._pin_cache = (float("-inf"), False)
 
     def unlock(self, pin: str) -> Login:
         """Check the PIN and open a device session. Throttled like a password: the PIN has few possibilities."""

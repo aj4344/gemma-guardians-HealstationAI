@@ -209,5 +209,20 @@
   "window_lung": "फेफड़े",
   "window_bone": "हड्डी",
   "window_soft": "कोमल ऊतक",
-  "window_full": "पूरी रेंज"
+  "window_full": "पूरी रेंज",
+  "auth_signin_title": "साइन इन करें",
+  "auth_username": "उपयोगकर्ता नाम",
+  "auth_password": "पासवर्ड",
+  "auth_signin_button": "साइन इन",
+  "auth_signing_in": "साइन इन हो रहा है…",
+  "auth_session_ended": "आपका सत्र समाप्त हो गया। जारी रखने के लिए फिर से साइन इन करें।",
+  "auth_signed_in_as": "{name} के रूप में साइन इन",
+  "auth_signout": "साइन आउट",
+  "auth_lock_title": "ऐप लॉक है",
+  "auth_pin": "PIN",
+  "auth_unlock_button": "अनलॉक करें",
+  "auth_lock_button": "लॉक करें",
+  "auth_admin_title": "एडमिन खाता",
+  "auth_admin_note": "यह खाता उपयोगकर्ताओं और ऑडिट लॉग को संभालता है। यह मरीज़ों के रिकॉर्ड नहीं खोल सकता। मरीज़ों का आकलन करने के लिए स्वास्थ्य कार्यकर्ता या चिकित्सा अधिकारी के खाते से साइन इन करें।",
+  "auth_emergency_call": "चिकित्सा आपातकाल? अभी 108 पर कॉल करें — साइन इन की ज़रूरत नहीं"
 }

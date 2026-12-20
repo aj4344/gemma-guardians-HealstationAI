@@ -150,3 +150,39 @@ def test_cli_sets_and_clears_the_pin(runtime, monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO("1111\n"))
     assert cli.main(["set-pin", "--pin-stdin"], runtime_factory=lambda: runtime) == 1
     assert "4 to 8 digits" in capsys.readouterr().err
+
+
+def test_a_storage_fault_never_opens_a_locked_device(phone, pinned, monkeypatch):
+    """If the PIN state cannot be read, the last answer stands: an unreadable database is not an open door."""
+    pinned.auth._pin_cache = (float("-inf"), True)  # a stale entry, so the next request has to read again
+
+    def broken():
+        raise OSError("disk error")
+
+    monkeypatch.setattr(pinned.db.engine, "connect", broken)
+    assert pinned.auth.pin_enabled() is True
+    reply = phone.get("/api/v2/health/ready")
+    assert reply.status_code == 401 and reply.json()["error"]["code"] == "UNAUTHORIZED"
+    assert "disk error" not in reply.text
+
+
+def test_a_device_whose_pin_state_was_never_read_is_treated_as_locked(runtime, monkeypatch):
+    from healstation.security.auth import AuthService
+
+    def broken():
+        raise OSError("disk error")
+
+    monkeypatch.setattr(runtime.db.engine, "connect", broken)
+    fresh = AuthService(runtime.db, bytes(32), runtime.settings)
+    assert fresh.pin_enabled() is True
+
+
+def test_a_device_without_a_pin_keeps_answering_when_the_database_fails(client, runtime, monkeypatch):
+    assert runtime.auth.pin_enabled() is False  # read once while the database was healthy
+    runtime.auth._pin_cache = (float("-inf"), False)
+
+    def broken():
+        raise OSError("disk error")
+
+    monkeypatch.setattr(runtime.db.engine, "connect", broken)
+    assert runtime.auth.pin_enabled() is False

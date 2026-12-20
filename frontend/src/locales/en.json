@@ -209,5 +209,20 @@
   "window_lung": "Lung",
   "window_bone": "Bone",
   "window_soft": "Soft tissue",
-  "window_full": "Full range"
+  "window_full": "Full range",
+  "auth_signin_title": "Sign in",
+  "auth_username": "Username",
+  "auth_password": "Password",
+  "auth_signin_button": "Sign in",
+  "auth_signing_in": "Signing in…",
+  "auth_session_ended": "Your session ended. Sign in again to continue.",
+  "auth_signed_in_as": "Signed in as {name}",
+  "auth_signout": "Sign out",
+  "auth_lock_title": "App locked",
+  "auth_pin": "PIN",
+  "auth_unlock_button": "Unlock",
+  "auth_lock_button": "Lock",
+  "auth_admin_title": "Administrator account",
+  "auth_admin_note": "This account manages users and the audit log. It cannot open patient records. Sign in with a health worker or medical officer account to assess patients.",
+  "auth_emergency_call": "Medical emergency? Call 108 now — no sign-in needed"
 }
