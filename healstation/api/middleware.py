@@ -52,6 +52,15 @@ def _mark_json_strings(value, depth: int = 0) -> None:
             _mark_json_strings(item, depth + 1)
 
 
+def _count_response(scope: Scope, status: int) -> None:
+    """One count per API response: method and status class only, never the path (OPS-05)."""
+    runtime = getattr(scope["app"].state, "runtime", None) if scope.get("app") is not None else None
+    if runtime is not None:
+        runtime.metrics.count(
+            "healstation_http_requests_total", method=scope.get("method", ""), status_class=f"{status // 100}xx"
+        )
+
+
 class RequestContextMiddleware:
     """Assigns a request id and adds no-store and security headers to every response."""
 
@@ -79,6 +88,8 @@ class RequestContextMiddleware:
             nonlocal response_started
             if message["type"] == "http.response.start":
                 response_started = True
+                if is_api:
+                    _count_response(scope, message["status"])
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
                 for name, value in SECURITY_HEADERS.items():

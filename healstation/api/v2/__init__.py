@@ -15,6 +15,7 @@ from healstation.api.v2 import (
     health,
     imaging,
     jobs,
+    metrics,
     quality,
     referral,
     reports,
@@ -23,6 +24,7 @@ from healstation.api.v2 import (
 
 router = APIRouter()
 router.include_router(health.router)
+router.include_router(metrics.router)
 router.include_router(auth.router)
 router.include_router(admin.router)
 router.include_router(quality.router)

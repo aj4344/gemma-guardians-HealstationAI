@@ -219,6 +219,7 @@ The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The
 | GET, POST | `/api/v2/cases/{id}/referral/preview`, `.../referral` | What a referral slip would hold; the slip itself as a PDF (after confirmation, audited) |
 | GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |
 | GET | `/api/v2/health/live`, `/api/v2/health/ready` | Liveness; readiness with model, queue and storage state |
+| GET | `/api/v2/metrics` | Prometheus text: queue, job durations, refused uploads, model and disk state. No patient data in it; administrators or a scraper on this machine only ([docs/operations.md](docs/operations.md)) |
 
 The original `/api/...` endpoints (consultation, transcription, emergency triage, hospital and doctor
 search, audio) still work and are marked deprecated; they are removed in 1.1. Request and response

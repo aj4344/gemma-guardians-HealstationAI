@@ -505,6 +505,13 @@ with `JOB_INTERRUPTED`.
 emergency safety rules keep answering in every one of those cases, and the response says so
 (`"emergency_rules": "available"`, `"ai_model": "offline"`). Nothing in either response is patient data.
 
+### Metrics (OPS-05)
+
+`GET /api/v2/metrics` returns Prometheus text (`text/plain; version=0.0.4`). On a single device anyone at the device
+may read it; on a hub it needs an administrator's session **or** a connection made directly on the machine (from
+`127.0.0.1` or `::1` with no `X-Forwarded-*` header — a request that came through the reverse proxy is not direct).
+What it contains, what it leaves out on purpose and how to scrape it: [operations.md](operations.md).
+
 ## Versions
 
 `/api/v2` is the API to build on. The original `/api/...` endpoints (below) still work, are marked `deprecated`

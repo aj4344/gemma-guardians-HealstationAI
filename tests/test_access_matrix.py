@@ -83,7 +83,7 @@ def _expected(access, who):
         return None if role in {"medical_officer", "admin"} else (403, "FORBIDDEN")
     if access == policy.REVIEW:
         return None if role == "medical_officer" else (403, "FORBIDDEN")  # an admin does not read symptom text
-    if access == policy.ADMIN:
+    if access in (policy.ADMIN, policy.METRICS):  # a test client is not a local scraper, so metrics = admin
         return None if role == "admin" else (403, "FORBIDDEN")
     raise AssertionError(access)
 

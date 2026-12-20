@@ -14,6 +14,7 @@ Access levels
     oversight   medical officer or admin (de-identified quality figures)
     review      medical officer (scrubbed problem-report snapshots: they hold symptom text, so not an admin)
     admin       admin
+    metrics     admin, or a request made directly on this machine (a local scraper); never a clinical user alone
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN = (
+PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN, METRICS = (
     "public",
     "session",
     "clinical",
@@ -30,8 +31,9 @@ PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN = (
     "oversight",
     "review",
     "admin",
+    "metrics",
 )
-ACCESS_LEVELS = (PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN)
+ACCESS_LEVELS = (PUBLIC, SESSION, CLINICAL, CASE, JOB, OVERSIGHT, REVIEW, ADMIN, METRICS)
 
 _CASE = r"/api/v2/cases/(?P<case_id>[0-9a-zA-Z_-]{1,64})"
 
@@ -113,6 +115,7 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", r"/api/v2/admin/users/(?P<user_id>[0-9a-f]{32})/unlock", ADMIN, "user.unlock"),
     _rule("GET", r"/api/v2/admin/audit", ADMIN),
     _rule("GET", r"/api/v2/admin/audit/verify", ADMIN, "audit.verify"),
+    _rule("GET", r"/api/v2/metrics", METRICS),
     _rule("GET", r"/docs|/docs/oauth2-redirect|/redoc|/openapi\.json", ADMIN),
     # ── the original /api endpoints (deprecated; removed in 1.1) ─────────────
     _rule("GET", r"/api/(stt-health|ollama-status|ollama-health|health-check|emergency-info)", SESSION),

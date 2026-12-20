@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from typing import Literal
 
 import anyio
@@ -100,6 +101,7 @@ def _start_assessment(runtime, case, body, language, vitals, response_language, 
     case_id = case.id
     pending = runtime.labs.pending(case_id) + runtime.vision.pending(case_id)
     # Critical values already read from this case's reports count before any model runs (PDF-04, INV-1).
+    started = time.perf_counter()
     fast = fast_path.evaluate(
         body.symptoms_confirmed,
         language,
@@ -108,6 +110,7 @@ def _start_assessment(runtime, case, body, language, vitals, response_language, 
         symptom_sources=body.symptom_sources,
         image_findings=runtime.vision.escalations(case_id),
     )
+    runtime.metrics.observe("healstation_fast_path_seconds", time.perf_counter() - started)
 
     # Consent comes before anything is kept (PRIV-05). The safety rules above ran in memory and stored nothing:
     # an emergency they found goes ahead on the patient's vital interest; anything else waits for consent, and

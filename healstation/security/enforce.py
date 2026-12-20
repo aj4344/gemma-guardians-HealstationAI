@@ -41,7 +41,9 @@ class Decision:
         return None
 
 
-def authorize(runtime: Runtime, method: str, path: str, token: str | None, csrf: str | None) -> Decision:
+def authorize(
+    runtime: Runtime, method: str, path: str, token: str | None, csrf: str | None, direct_local: bool = False
+) -> Decision:
     matched = policy.match(method, path)
     rule, groups = matched if matched else (None, {})
 
@@ -59,6 +61,9 @@ def authorize(runtime: Runtime, method: str, path: str, token: str | None, csrf:
     decision = Decision(principal, rule, groups, token=token)
 
     if rule is not None and rule.access == policy.PUBLIC:
+        return decision
+    # Figures with no patient data may be read by a scraper running on this machine itself (OPS-05).
+    if rule is not None and rule.access == policy.METRICS and direct_local:
         return decision
     if not principal.authenticated:
         decision.error = "UNAUTHORIZED"
@@ -81,6 +86,7 @@ def authorize(runtime: Runtime, method: str, path: str, token: str | None, csrf:
         policy.OVERSIGHT: principal.is_oversight,
         policy.REVIEW: principal.is_reviewer,
         policy.ADMIN: principal.is_admin,
+        policy.METRICS: principal.is_admin,
     }[access]
     if not allowed:
         decision.error, decision.audit_refusal = "FORBIDDEN", True

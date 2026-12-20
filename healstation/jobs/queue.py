@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from healstation.observability.metrics import Metrics
 from healstation.security.context import reset_request_id, sensitive_scope, set_request_id
 from healstation.store.cases import CaseStore, new_id
 from healstation.store.keys import CaseKeyMissing, FieldSealer
@@ -103,7 +104,15 @@ class JobContext:
 
 
 class JobQueue:
-    def __init__(self, cases: CaseStore, pools: dict[str, int], max_depth: int, clock: Callable[[], datetime] = utcnow):
+    def __init__(
+        self,
+        cases: CaseStore,
+        pools: dict[str, int],
+        max_depth: int,
+        clock: Callable[[], datetime] = utcnow,
+        metrics: Metrics | None = None,
+    ):
+        self.metrics = metrics
         self.cases = cases
         self.db = cases.db
         self.pools = dict(pools)
@@ -199,6 +208,8 @@ class JobQueue:
             if not full:
                 self._counted.add(job_id)
         if full:
+            if self.metrics is not None:
+                self.metrics.count("healstation_queue_full_total", job_type=job_type)
             raise QueueFull(self.retry_after(spec.resource))
         try:
             sealer = self._sealer(case_id)
@@ -299,7 +310,10 @@ class JobQueue:
             reset_request_id(tag_token)
             with self._lock:
                 self._running.pop(job_id, None)
-            self._durations.setdefault(spec.resource, deque(maxlen=20)).append(time.monotonic() - started)
+            elapsed = time.monotonic() - started
+            self._durations.setdefault(spec.resource, deque(maxlen=20)).append(elapsed)
+            if self.metrics is not None:
+                self.metrics.observe("healstation_job_duration_seconds", elapsed, job_type=job.type)
 
     def _finish(self, job_id: str, status: str, *, result: dict | None = None, error_code: str | None = None) -> bool:
         """Record a terminal state once; later outcomes (a late result after a timeout) are ignored.
@@ -333,7 +347,14 @@ class JobQueue:
             self._release(job_id)
             with self._lock:
                 self._finalizing.discard(job_id)
-        logger.info("Job finished", extra={"hs": {"job_type": job.type, "status": status, "reason_code": error_code}})
+        fields: dict[str, Any] = {"job_type": job.type, "status": status, "reason_code": error_code}
+        with self._lock:
+            running = self._running.get(job_id)
+        if running is not None:
+            fields["duration_ms"] = int((time.monotonic() - running[0].started) * 1000)
+        if self.metrics is not None:
+            self.metrics.count("healstation_jobs_finished_total", job_type=job.type, status=status)
+        logger.info("Job finished", extra={"hs": fields})
         return True
 
     def _notify_failure(self, job: Job, code: str) -> None:

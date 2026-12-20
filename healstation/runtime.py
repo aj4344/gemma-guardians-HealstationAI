@@ -18,6 +18,7 @@ from healstation.ingest.malware import build_scanner
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.labs.service import CaseLabs
+from healstation.observability.metrics import Metrics
 from healstation.security.audit import AuditLog
 from healstation.security.auth import AuthService
 from healstation.settings import Settings
@@ -70,7 +71,9 @@ class Runtime:
         self.blobs = BlobStore(self.settings.data_dir)
         self.cases = CaseStore(self.db, self.keys, self.blobs, self.settings, clock=clock)
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
+        self.metrics = Metrics()
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
+        self.attachments.metrics = self.metrics
         self.assessments = AssessmentStore(self.cases)
         self.consents = ConsentStore(self.cases)
         self.follow_ups = FollowUpStore(self.cases)
@@ -79,7 +82,9 @@ class Runtime:
         self.labs = CaseLabs(self.attachments, self.settings)
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)
-        self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
+        self.queue = JobQueue(
+            self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock, metrics=self.metrics
+        )
         self.malware_scanner = build_scanner(self.settings)
         self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)
         self._stop_event = threading.Event()

@@ -60,6 +60,22 @@ def record_audit(
         logger.error("Audit entry not written", extra={"hs": {"error_type": type(error).__name__}})
 
 
+LOOPBACK = frozenset({"127.0.0.1", "::1"})
+PROXY_HEADERS = (b"forwarded", b"x-forwarded-for", b"x-forwarded-host", b"x-forwarded-proto", b"x-real-ip")
+
+
+def is_direct_local(scope: Scope) -> bool:
+    """True for a connection made from this machine that did not come through the reverse proxy.
+
+    The proxy runs on this machine too, so a loopback address alone proves nothing; what separates a local
+    scraper from a tablet is that the proxy adds ``X-Forwarded-*`` to every request it passes on (Caddy does,
+    and a client cannot remove what the proxy adds)."""
+    client = scope.get("client")
+    if not client or client[0] not in LOOPBACK:
+        return False
+    return not any(name in PROXY_HEADERS for name, _ in scope.get("headers") or [])
+
+
 class AuthMiddleware:
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -73,7 +89,13 @@ class AuthMiddleware:
             runtime = await anyio.to_thread.run_sync(runtime_of, scope["app"])
         method, path = scope["method"], scope["path"]
         decision: Decision = await anyio.to_thread.run_sync(
-            authorize, runtime, method, path, session_cookie(scope), _header(scope, CSRF_HEADER)
+            authorize,
+            runtime,
+            method,
+            path,
+            session_cookie(scope),
+            _header(scope, CSRF_HEADER),
+            is_direct_local(scope),
         )
         state = scope.setdefault("state", {})
         state["principal"] = decision.principal

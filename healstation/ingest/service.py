@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 
 from healstation.api.errors import ApiError
 from healstation.ingest.filetypes import FileType, TypeRejected, detect
+from healstation.observability.metrics import Metrics
 from healstation.settings import Settings
 from healstation.store.blobs import BlobWriter
 from healstation.store.cases import CaseStore, new_id
@@ -99,11 +100,13 @@ class QuarantineSink:
         try:
             self.detected = detect(header, content_type, filename, self.allowed_kinds)
         except TypeRejected as rejected:
+            self.service._count_rejection(None, rejected.code)
             raise ApiError(rejected.code) from None
         self.filename = filename
         self.limit = self.service.limit_for(self.detected.kind)
         # Refuse early when the declared request size already exceeds the limit.
         if self.declared_length is not None and self.declared_length > self.limit + 64 * 1024:
+            self.service._count_rejection(self.detected.kind, "FILE_TOO_LARGE")
             raise ApiError("FILE_TOO_LARGE")
         key = self.service.cases.key(self.case_id)
         with self.service.cases.db.session() as session:
@@ -124,8 +127,10 @@ class QuarantineSink:
     def write(self, data: bytes) -> None:
         self.size += len(data)
         if self.size > self.limit:
+            self.service._count_rejection(self.detected.kind, "FILE_TOO_LARGE")
             raise ApiError("FILE_TOO_LARGE")
         if self.size > self.remaining:
+            self.service._count_rejection(self.detected.kind, "STORAGE_FULL")
             raise ApiError("STORAGE_FULL")
         self._digest.update(data)
         self._writer.write(data)
@@ -158,6 +163,8 @@ class AttachmentService:
         self.processors: set[tuple[str, str]] = set()
         # Called with the attachment row once an upload is quarantined (starts processing).
         self.on_quarantined: Callable[[Attachment], Any] | None = None
+        # Counts of refused uploads (OPS-05); set by the runtime.
+        self.metrics: Metrics | None = None
 
     def limit_for(self, kind: str) -> int:
         s = self.settings
@@ -287,7 +294,12 @@ class AttachmentService:
                 row.reason_code = reason_code
                 row.raw_blob_id = None
                 row.summary_enc = None
+        self._count_rejection(attachment.kind, reason_code)
         logger.info("Upload rejected", extra={"hs": {"kind": attachment.kind, "reason_code": reason_code}})
+
+    def _count_rejection(self, kind: str | None, reason_code: str) -> None:
+        if self.metrics is not None:
+            self.metrics.count("healstation_upload_rejections_total", kind=kind or "other", reason_code=reason_code)
 
     def delete(self, attachment: Attachment) -> None:
         self._delete_files(attachment)
