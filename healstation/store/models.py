@@ -7,9 +7,9 @@ Schema changes go through an Alembic migration in ``store/migrations/versions``;
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -49,6 +49,32 @@ class Case(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     erased_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Follow-up (CASE-04): a date and one of a fixed set of words; neither is clinical text.
+    follow_up_on: Mapped[date | None] = mapped_column(Date, index=True)
+    outcome: Mapped[str | None] = mapped_column(String(16))
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Which de-identified outcome row this case's outcome went into, so a correction updates it. Cleared on erase,
+    # which severs the only link between the row and the patient.
+    outcome_stat_id: Mapped[str | None] = mapped_column(String(32))
+
+
+class OutcomeStat(Base):
+    """One recorded follow-up outcome, with nothing that identifies a person (CASE-04, QA-03).
+
+    Age is a band, the time is an ISO week, there is no case id, facility or place, and the quality endpoint hides
+    any group smaller than a few people. Rows are deleted after ``OUTCOME_STATS_RETENTION_DAYS``.
+    """
+
+    __tablename__ = "outcome_stats"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    recorded_on: Mapped[date] = mapped_column(Date, index=True)
+    week: Mapped[str] = mapped_column(String(8))  # e.g. 2026-W51
+    urgency: Mapped[str] = mapped_column(String(8))  # high | medium | low | unrated
+    outcome: Mapped[str] = mapped_column(String(16))
+    age_band: Mapped[str] = mapped_column(String(8))
+    sex: Mapped[str] = mapped_column(String(16))
+    language: Mapped[str] = mapped_column(String(8))
 
 
 class Visit(Base):

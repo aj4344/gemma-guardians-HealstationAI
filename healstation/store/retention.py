@@ -5,7 +5,8 @@ Runs at startup and every SWEEP_INTERVAL_SECONDS:
 - removes partial uploads, orphaned blobs and directories of erased cases
   (at startup at once: nothing can still be writing; later only once stale);
 - prunes finished jobs and idempotency records after a day;
-- deletes spoken-response audio past AUDIO_RETENTION_SECONDS.
+- deletes spoken-response audio past AUDIO_RETENTION_SECONDS;
+- deletes de-identified follow-up outcomes past OUTCOME_STATS_RETENTION_DAYS.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ class Sweeper:
         self.audio_cleanup = audio_cleanup
 
     def sweep(self, *, startup: bool = False) -> dict[str, int]:
-        counts = {"cases_erased": 0, "files_removed": 0, "uploads_abandoned": 0, "jobs_pruned": 0}
+        counts = {"cases_erased": 0, "files_removed": 0, "uploads_abandoned": 0, "jobs_pruned": 0, "outcomes_pruned": 0}
         cases = self.runtime.cases
         for case_id in cases.expired_case_ids():
             if cases.erase(case_id):
@@ -54,6 +55,7 @@ class Sweeper:
         counts["jobs_pruned"] = self.runtime.queue.prune(now - timedelta(days=FINISHED_JOB_DAYS))
         with cases.db.session() as session:
             session.execute(delete(IdempotencyKey).where(IdempotencyKey.created_at < now - timedelta(days=1)))
+        counts["outcomes_pruned"] = self.runtime.follow_ups.prune(self.runtime.settings.outcome_stats_retention_days)
         if self.audio_cleanup is not None:
             self.audio_cleanup()
         if any(counts.values()):

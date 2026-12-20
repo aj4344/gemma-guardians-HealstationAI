@@ -19,6 +19,8 @@ import { useIdleTimeout } from './features/case/useIdleTimeout.js'
 import { EndVisitButton, IdleNotice } from './features/case/EndVisit.jsx'
 import { ExportData } from './features/case/ExportData.jsx'
 import { ReferralSlip } from './features/case/ReferralSlip.jsx'
+import { FollowUps } from './features/case/FollowUps.jsx'
+import { FollowUpSetter } from './features/case/FollowUpSetter.jsx'
 import { FastPathBanner } from './features/emergency/FastPathBanner.jsx'
 import { useDoctorSearch } from './features/case/useDoctorSearch.js'
 import { useConsultation } from './features/assessment/useConsultation.js'
@@ -47,7 +49,7 @@ function App() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showAboutSection, setShowAboutSection] = useState(false);
   const [showAyushmanCard, setShowAyushmanCard] = useState(false);
-  const [idleCleared, setIdleCleared] = useState(false);
+  const [idleCleared, setIdleCleared] = useState(null); // null | 'erased' | 'kept'
 
   const t = TRANSLATIONS[language] || TRANSLATIONS['en'];
   const theme = isDarkMode ? darkTheme : lightTheme;
@@ -58,7 +60,9 @@ function App() {
 
   // Each hook owns one part of the visit's state. The visit's case lives on the server and is erased with it.
   const { apiStatus, sttHealth, modelState, isOnline } = useApiStatus(language, session.status === 'ready');
-  const { caseId, ensureCase, currentCaseId, endVisit } = useCase(language, t.network_error);
+  const { caseId, ensureCase, currentCaseId, endVisit, keepForFollowUp } = useCase(language, t.network_error);
+  const [hasFollowUp, setHasFollowUp] = useState(false);
+  const [followUpsKey, setFollowUpsKey] = useState(0);
   const recorder = useRecorder({ language, t, ensureCase });
   const consent = useConsent({ language, t, enabled: session.status === 'ready' });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
@@ -115,15 +119,20 @@ function App() {
 
   // End the visit: everything about this patient leaves the screen and the server. Used by the "End visit &
   // erase" button, by "start a new consultation", and after a period of inactivity (PRIV-03, PRIV-07).
-  const resetConsultation = () => {
+  // `options.erase`: true always erases, false keeps the record; by default the record is kept only when a follow-up
+  // day was set (CASE-04).
+  const resetConsultation = (options) => {
     resetConversation();
     recorder.reset();
     resetIntake();
     consent.reset();
     files.reset();
     resetDoctorSearch();
-    return endVisit();
+    setHasFollowUp(false);
+    return endVisit(options).then(() => setFollowUpsKey((key) => key + 1));
   };
+  const eraseVisit = () => resetConsultation({ erase: true });
+  const keepVisit = () => resetConsultation({ erase: false });
   sessionEnded.current = resetConsultation;
 
   // Signing out erases the visit first, while the server still knows who is asking.
@@ -140,7 +149,7 @@ function App() {
     ms: IDLE_TIMEOUT_MS,
     onIdle: () => {
       resetConsultation();
-      setIdleCleared(true);
+      setIdleCleared(hasFollowUp ? 'kept' : 'erased');
     },
   });
 
@@ -171,7 +180,7 @@ function App() {
       {session.status === 'locked' && <LockScreen t={t} theme={theme} onSubmit={session.unlock} busy={session.busy} failure={session.failure} />}
       <AppContainer inert={session.status === 'locked' || undefined} aria-hidden={session.status === 'locked' || undefined}>
         <SessionBar t={t} user={session.user} pinLock={session.pinLock} onSignOut={handleSignOut} onLock={session.lock} />
-        {idleCleared && <IdleNotice onDismiss={() => setIdleCleared(false)} t={t} />}
+        {idleCleared && <IdleNotice kept={idleCleared === 'kept'} onDismiss={() => setIdleCleared(null)} t={t} />}
         <AppHeader apiStatus={apiStatus} isDarkMode={isDarkMode} isOnline={isOnline} language={language} setIsDarkMode={setIsDarkMode} setLanguage={setLanguage} setShowAboutSection={setShowAboutSection} setShowAyushmanCard={setShowAyushmanCard} sttHealth={sttHealth} modelState={modelState} t={t} />
 
         <MainContent>
@@ -185,6 +194,7 @@ function App() {
             </PanelHeader>
 
             <PanelContent>
+              {!hasVisitData && <FollowUps language={language} refreshKey={followUpsKey} t={t} />}
               <VoiceInput
                 clearRecording={recorder.reset}
                 confirmTranscription={recorder.confirmTranscription}
@@ -209,7 +219,8 @@ function App() {
               <SubmitSection confirmed={recorder.confirmed} consent={consent} emergencyException={emergencyException} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
               {conversation.length > 0 && <ReferralSlip caseId={caseId} language={language} t={t} />}
               {hasVisitData && <ExportData caseId={caseId} language={language} t={t} />}
-              {hasVisitData && <EndVisitButton onClick={resetConsultation} t={t} />}
+              {conversation.length > 0 && <FollowUpSetter caseId={caseId} language={language} onChange={(has) => { setHasFollowUp(has); keepForFollowUp(has); }} t={t} />}
+              {hasVisitData && <EndVisitButton onClick={eraseVisit} onKeep={hasFollowUp ? keepVisit : undefined} t={t} />}
             </PanelContent>
           </Panel>
 

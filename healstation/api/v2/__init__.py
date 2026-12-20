@@ -11,6 +11,7 @@ from healstation.api.v2 import (
     cases,
     consent,
     firstaid,
+    followups,
     health,
     imaging,
     jobs,
@@ -32,5 +33,6 @@ router.include_router(assist.router)
 router.include_router(assess.router)
 router.include_router(referral.router)
 router.include_router(firstaid.router)
+router.include_router(followups.router)
 router.include_router(jobs.router)
 router.include_router(transcriptions.router)

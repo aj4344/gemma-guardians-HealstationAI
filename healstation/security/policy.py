@@ -66,6 +66,7 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", r"/api/v2/auth/password", SESSION, "user.password_change"),
     _rule("GET", r"/api/v2/consent/notice", SESSION),
     _rule("GET", r"/api/v2/first-aid", SESSION),
+    _rule("GET", r"/api/v2/follow-ups", CLINICAL),
     # ── cases ────────────────────────────────────────────────────────────────
     _rule("POST", r"/api/v2/cases", CLINICAL, "case.create"),
     _rule("GET", _CASE, CASE, "case.view"),
@@ -80,6 +81,8 @@ RULES: tuple[Rule, ...] = (
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
     _rule("GET", _CASE + r"/assist", CASE),
     _rule("GET", _CASE + r"/first-aid", CASE),
+    _rule("PUT", _CASE + r"/follow-up", CASE, "followup.set"),
+    _rule("PUT", _CASE + r"/outcome", CASE, "outcome.record"),
     _rule("GET", _CASE + r"/attachments", CASE),
     _rule("POST", _CASE + r"/attachments", CASE, "attachment.upload"),
     _rule("GET", _CASE + r"/attachments/[0-9a-zA-Z_-]{1,64}", CASE),
@@ -94,6 +97,7 @@ RULES: tuple[Rule, ...] = (
     _rule("GET", r"/api/v2/jobs/(?P<job_id>[0-9a-zA-Z_-]{1,64})/events", JOB),
     # ── quality figures: not for health workers (IAM-03) ─────────────────────
     _rule("GET", r"/api/v2/quality/fairness", OVERSIGHT),
+    _rule("GET", r"/api/v2/quality/outcomes", OVERSIGHT),
     # ── administration: accounts, the audit log, the API documentation ───────
     _rule("GET", r"/api/v2/admin/users", ADMIN),
     _rule("POST", r"/api/v2/admin/users", ADMIN, "user.create"),

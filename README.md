@@ -167,6 +167,14 @@ Read [Deployment](#deployment) before exposing it to anyone else.
   **The text is a draft until a clinician is named in `healstation/firstaid/first_aid.yaml`, and the screen says so.**
   See `docs/api.md`.
 
+- **Follow-ups.** After an assessment the worker can set the day to see the patient again. "End visit, keep for
+  follow-up" then clears the screen but keeps the record (until that day, and never past the retention period); it
+  returns on the home screen as a due follow-up, overdue ones first, showing only the pseudonym, age, sex and area.
+  One tap records how it went (admitted, treated, sent further, died, not known). The outcome is also kept as a row
+  with **no case id, name, place or facility** (an age band and the week only) for the quality figures; groups smaller
+  than five are hidden, and the rows are deleted after `OUTCOME_STATS_RETENTION_DAYS`. "End visit & erase" always
+  erases. See `docs/api.md`.
+
 - **Photos** are re-encoded without metadata and checked for blur, darkness and low resolution — the worker gets
   advice in their language ("take it again in daylight"). A photo of a **lab report** is read like a PDF (OCR, then
   the same lab table and critical-value rules); a photo of a **patient** (wound, rash, eye) is kept with the visit.
@@ -189,6 +197,8 @@ The backend serves interactive OpenAPI docs at `http://127.0.0.1:8001/docs`. The
 | GET | `/api/v2/cases/{id}/attachments/{att}/labs` | Lab values read from a PDF report, with sources and a short summary |
 | POST | `/api/v2/cases/{id}/transcriptions` | Voice recording → transcript to confirm |
 | POST | `/api/v2/cases/{id}/assess` | Safety rules answer at once; full assessment runs as a job |
+| PUT | `/api/v2/cases/{id}/follow-up`, `/api/v2/cases/{id}/outcome` | Set the day to see the patient again; record how it went |
+| GET | `/api/v2/follow-ups`, `/api/v2/quality/outcomes` | The caller's follow-ups waiting for an outcome; outcome counts by urgency for medical officers (small groups hidden) |
 | GET | `/api/v2/first-aid`, `/api/v2/cases/{id}/first-aid` | The first-aid library (static text); which guides apply to the case's latest assessment |
 | GET, POST | `/api/v2/cases/{id}/referral/preview`, `.../referral` | What a referral slip would hold; the slip itself as a PDF (after confirmation, audited) |
 | GET | `/api/v2/jobs/{id}`, `/api/v2/jobs/{id}/events` | Job status; live progress (Server-Sent Events) |

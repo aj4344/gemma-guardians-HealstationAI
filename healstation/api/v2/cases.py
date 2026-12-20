@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 import anyio
@@ -65,6 +65,8 @@ class CaseView(CaseCreated):
     sex: Sex | None = None
     area: str | None = None
     abha_number: str | None = None
+    follow_up_on: date | None = None
+    outcome: str | None = None
 
 
 @router.post("", status_code=201, response_model=CaseCreated)
@@ -115,6 +117,8 @@ def get_case(case_id: str, runtime: Runtime = Depends(get_runtime)):
         expires_at=case.expires_at,
         age=case.age,
         sex=case.sex,
+        follow_up_on=case.follow_up_on,
+        outcome=case.outcome,
         **details,
     )
 

@@ -173,6 +173,10 @@ class CaseStore:
             case.area_enc = None
             case.abha_enc = None
             case.created_by = None
+            case.follow_up_on = None
+            case.outcome = None
+            case.outcome_at = None
+            case.outcome_stat_id = None  # the de-identified outcome row can no longer be tied to this case
         self.blobs.delete_case(case_id)
         logger.info("Case erased", extra={"hs": {"event": "case_erased"}})
         return True

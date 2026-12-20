@@ -28,6 +28,7 @@ from healstation.store.cases import CaseStore
 from healstation.store.consents import ConsentStore
 from healstation.store.crypto import KekSettings, load_kek
 from healstation.store.db import Database
+from healstation.store.followups import FollowUpStore
 from healstation.store.idempotency import IdempotencyStore
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
@@ -70,6 +71,7 @@ class Runtime:
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
         self.consents = ConsentStore(self.cases)
+        self.follow_ups = FollowUpStore(self.cases)
         self.labs = CaseLabs(self.attachments, self.settings)
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)

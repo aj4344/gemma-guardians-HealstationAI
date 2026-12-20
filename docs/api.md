@@ -124,6 +124,26 @@ audit entry (who, which case, when; never content).
 shows the notice as a draft until then. A consent for an old `notice_version` is refused with `NOTICE_OUTDATED`
 (409): the notice changed, so it has to be read again. `emergency_exception` cannot be recorded by a client.
 
+### Follow-ups and outcomes (CASE-04)
+
+| Method | Path | Description |
+|---|---|---|
+| PUT | `/api/v2/cases/{id}/follow-up` | `{"follow_up_on": "YYYY-MM-DD" \| null}` → `{follow_up_on, outcome, outcome_at, earliest, latest}`. The day must be between today (India time) and the day the record is deleted, else `422 FOLLOW_UP_DATE_INVALID`. `null` removes it. Audit action `followup.set` |
+| PUT | `/api/v2/cases/{id}/outcome` | `{"outcome": "admitted" \| "treated" \| "referred_on" \| "died" \| "unknown"}`. Takes the case off the due list and writes the de-identified figure row. Can be corrected by sending another. Audit action `outcome.record` (the audit entry never says what the outcome was) |
+| GET | `/api/v2/follow-ups` | The follow-ups waiting for an outcome that the caller may open (a worker their own, a medical officer their facility's, an admin none), overdue first: `case_id, pseudonym, age, sex, area, urgency, follow_up_on, overdue, expires_at`. No symptoms, results or notes. `urgency` is the highest any assessment gave, `null` if nobody rated the patient |
+| GET | `/api/v2/quality/outcomes` | Medical officers and admins: counts of outcomes by urgency (`high`, `medium`, `low`, `unrated`), plus `waiting_for_outcome` and `overdue`. Any group smaller than `min_group_size` (5) is `null`, and there are no row totals, so a hidden group cannot be found by subtraction. These are raw counts for a clinician to read, not an under-triage rate |
+
+* **The record is never kept longer than usual.** A follow-up day cannot be later than the record's expiry
+  (`CASE_RETENTION_DAYS`: 7 days on one device, 30 on a PHC hub). A follow-up does not extend retention.
+* **What survives erasure.** Recording an outcome writes one row to `outcome_stats`: urgency, outcome, an age band
+  (`0-4, 5-14, 15-44, 45-59, 60+`), sex, language and the ISO week. It has no case id, pseudonym, facility or place.
+  The case row holds the only pointer to it, and erasing the case clears that pointer, so the row can no longer be tied
+  to anyone. Rows are deleted after `OUTCOME_STATS_RETENTION_DAYS` (default 365). A very small facility could still
+  be re-identified from a rare combination in the raw table by someone with the database file; the API hides small groups.
+* **Screen behaviour.** "End visit & erase" always erases. With a follow-up set, "End visit, keep for follow-up",
+  "Start new consultation", signing out and the 15-minute idle clear all clear the screen and keep the record; closing
+  the page does not erase it either. Without a follow-up everything erases as before.
+
 ### First aid while waiting (CASE-05)
 
 Fixed guidance for the person with the patient until help arrives. The text is the same for every patient: nothing is

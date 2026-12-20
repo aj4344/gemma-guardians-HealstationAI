@@ -407,3 +407,41 @@ export const getFirstAidForCase = async (caseId, language, fallback) => {
     throw toFailure(error, fallback)
   }
 }
+
+// ── follow-ups and outcomes (CASE-04) ───────────────────────────────────────────────────────────
+// `day` is a YYYY-MM-DD string, or null to remove the follow-up. The server keeps it inside the record's life.
+export const setFollowUp = async (caseId, day, language, fallback) => {
+  try {
+    const { data } = await axios.put(
+      apiUrl(`${V2}/cases/${caseId}/follow-up`),
+      { follow_up_on: day },
+      { headers: headersFor(language), timeout: 15000 },
+    )
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+export const recordOutcome = async (caseId, outcome, language, fallback) => {
+  try {
+    const { data } = await axios.put(
+      apiUrl(`${V2}/cases/${caseId}/outcome`),
+      { outcome },
+      { headers: headersFor(language), timeout: 15000 },
+    )
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// The caller's follow-ups still waiting for an outcome, overdue first.
+export const listFollowUps = async (language, fallback) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/follow-ups`), { headers: headersFor(language), timeout: 15000 })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}

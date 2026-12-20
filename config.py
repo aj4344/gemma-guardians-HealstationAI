@@ -132,6 +132,8 @@ KEK_AUTO_CREATE = env_bool("KEK_AUTO_CREATE", not IS_HUB)
 
 # ── Retention (PRD Appendix A, decision D6) ───────────────────────────────────
 CASE_RETENTION_DAYS = env_int("CASE_RETENTION_DAYS", 30 if IS_HUB else 7)
+# De-identified follow-up outcomes (no case id, name or place) kept for the quality figures, then deleted.
+OUTCOME_STATS_RETENTION_DAYS = env_int("OUTCOME_STATS_RETENTION_DAYS", 365)
 # Raw uploads are deleted as soon as extraction finishes unless this is set.
 RETAIN_RAW_UPLOADS = env_bool("RETAIN_RAW_UPLOADS", False)
 SWEEP_INTERVAL_SECONDS = env_int("SWEEP_INTERVAL_SECONDS", 3600)
