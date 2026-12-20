@@ -32,6 +32,7 @@ from healstation.store.crypto import KekSettings, load_kek
 from healstation.store.db import Database
 from healstation.store.followups import FollowUpStore
 from healstation.store.idempotency import IdempotencyStore
+from healstation.store.keycheck import verify_key
 from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
 from healstation.store.problem_reports import ProblemReportStore
@@ -66,6 +67,8 @@ class Runtime:
             logger.info("Key-encryption key loaded", extra={"hs": {"kek_source": source}})
         self.db = Database(self.settings.db_path)
         self.db.migrate()
+        key_state = verify_key(self.settings.data_dir, self.db, kek)  # raises KeyMismatchError for the wrong key
+        logger.info("Key checked against the data", extra={"hs": {"key_check": key_state}})
         self.keys = KeyService(kek)
         self.audit = AuditLog(self.db, self.keys.audit_key, clock=clock)
         self.auth = AuthService(self.db, kek, self.settings, clock=clock, hasher=password_hasher)

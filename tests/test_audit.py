@@ -133,6 +133,7 @@ def test_chain_is_keyed_by_the_installation_key(tmp_path):
     again = Runtime(settings, kek=key)
     assert again.audit.verify().ok
     again.stop()
+    (settings.data_dir / "key-check").unlink()  # with no cases there is nothing else to stop a different key
     wrong = Runtime(settings, kek=new_key())
     assert not wrong.audit.verify().ok
     wrong.stop()

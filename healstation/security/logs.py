@@ -33,7 +33,7 @@ REDACTED = "[redacted]"
 ALLOWED_FIELDS = frozenset(
     {
         "event", "kind", "purpose", "stage", "status", "reason_code", "error_type", "job_type", "attempts",
-        "size_bytes", "duration_ms", "queue_depth", "kek_source", "mode", "method", "route", "status_code",
+        "size_bytes", "duration_ms", "queue_depth", "kek_source", "key_check", "mode", "method", "route", "status_code",
         "cases_erased", "files_removed", "uploads_abandoned", "jobs_pruned", "count", "stt_model", "device",
     }
 )  # fmt: skip

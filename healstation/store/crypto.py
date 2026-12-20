@@ -128,7 +128,17 @@ def load_kek(settings: KekSettings) -> tuple[bytes, str]:
     if settings.env_value:
         return _decode_kek(settings.env_value, "HEALSTATION_KEK"), "env"
     if settings.file and settings.file.is_file():
-        return _decode_kek(settings.file.read_text(encoding="ascii"), "KEK_FILE"), "file"
+        try:
+            text = settings.file.read_text(encoding="ascii")
+        except UnicodeDecodeError as error:
+            raise KeyUnavailableError("KEK_FILE is not a key file (it is not base64 text)") from error
+        except OSError as error:
+            # Typically a container whose user cannot read a secret file owned by someone else.
+            raise KeyUnavailableError(
+                f"KEK_FILE exists but cannot be read ({error.strerror or type(error).__name__}). "
+                "The account that runs the server must be able to read it; in Docker, see docs/docker.md."
+            ) from error
+        return _decode_kek(text, "KEK_FILE"), "file"
     store = _keyring() if settings.use_keyring else None
     if store is not None:
         try:

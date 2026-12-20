@@ -143,3 +143,19 @@ mitigations are bounded retention and a plain statement, not a trick:
 one-way **fingerprint** of the key, so whoever restores can check they hold the right one. The passphrase is stored
 nowhere: a forgotten passphrase is as final as a lost key. `import-key` verifies the fingerprint, refuses to replace
 an existing key file, and a hostile export file cannot make the machine allocate more memory than the format needs.
+
+`export-key --out -` writes the sealed document to standard output (and the fingerprint note to standard error), which is
+how it is used from a container; `generate-key --out FILE` makes a new key file and never replaces an existing one.
+
+### Starting with the wrong key
+
+The data folder keeps `key-check`, a one-way fingerprint of the key it was created with. Start the server (or run any
+`healstation.cli` command that opens the store) with a different key and it stops with
+*"The key-encryption key … is not the one this data was created with"*, before anything is written. The usual causes:
+a regenerated `secrets/kek.key`, a volume from another machine, a keyring entry from another account.
+
+* **Right key exists:** put it back, or `import-key` from the sealed export, and start again. Nothing was changed.
+* **No key anywhere:** the cases, their files and the audit chain cannot be read, by design. Move the old data folder
+  aside (keep it: the key may turn up) and start with a new, empty `DATA_DIR`.
+* A folder from before this check existed has no `key-check`; it is accepted only if the key opens one of its cases,
+  and the file is then written. Deleting `key-check` therefore does not let a wrong key in once there is any case.
