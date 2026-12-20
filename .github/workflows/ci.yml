@@ -77,7 +77,10 @@ jobs:
       - run: npm run lint
       - run: npm run check:size
       - run: npm run check:i18n
+      - run: npm run test:coverage
       - run: npm run build
+      - name: Initial JavaScript within the 250 kB budget (FE-06)
+        run: npm run check:bundle
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 

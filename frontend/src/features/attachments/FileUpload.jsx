@@ -78,7 +78,7 @@ export function FileUpload({ addFiles, assist, items, readyCount, removeItem, re
             <FileCard key={item.id} data-state={item.state}>
               <FilePreview>
                 {item.previewUrl ? (
-                  <img src={item.previewUrl} alt="" />
+                  <img src={item.previewUrl} alt="" loading="lazy" decoding="async" />
                 ) : item.isScan ? (
                   <FaXRay size={32} color="#2563eb" />
                 ) : (

@@ -12,6 +12,7 @@
     "test:e2e": "npm run build && playwright test",
     "check:size": "node scripts/check-file-size.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

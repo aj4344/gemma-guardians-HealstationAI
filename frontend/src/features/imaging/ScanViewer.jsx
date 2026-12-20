@@ -34,7 +34,9 @@ function Series({ assist, caseId, series, t }) {
       </ViewerHeading>
 
       <Frame>
+        {/* Not lazy: this is the one picture the worker came to see, and one slice is loaded at a time. */}
         <img
+          decoding="async"
           src={sliceUrl(caseId, series.series_id, slice.n, preset)}
           alt={fill(t.scan_alt, { n: slice.n + 1, total, window: windowName })}
         />
