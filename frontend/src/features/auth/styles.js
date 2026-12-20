@@ -61,7 +61,7 @@ export const Submit = styled.button`
   min-height: 48px;
   border: 0;
   border-radius: 8px;
-  background: ${(props) => props.theme.primary};
+  background: ${(props) => props.theme.primaryBg};
   color: #fff;
   font: inherit;
   font-weight: 700;

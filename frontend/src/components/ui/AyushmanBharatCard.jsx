@@ -1,7 +1,8 @@
 // AyushmanBharatCard.jsx - Ayushman Bharat (PM-JAY) Health Insurance Eligibility Checker
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import { AnimatePresence } from 'framer-motion';
+import { useDialog } from '../../lib/dialog.js';
 import { FaTimes, FaHospital, FaCheckCircle, FaInfoCircle, FaQrcode, FaIdCard } from 'react-icons/fa';
 
 import { Backdrop, ModalContainer, ModalHeader, TitleSection, TitleGroup, Title, Subtitle, CloseButton, Description, Form, FormGroup, Label, Input, Select, RadioGroup, RadioLabel, SubmitButton, ResultsContainer, ResultTitle, ResultMessage, HealthCard, CardHeader, CardTitle, CardBody, CardRow, BeneficiaryID, CoverageInfo, BenefitsList, BenefitItem, FindHospitalsButton } from './AyushmanBharatCard.styles.js';
@@ -25,6 +26,8 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
   const [isEligible, setIsEligible] = useState(false);
 
   const t = translations || {};
+  const dialog = useDialog(onClose);
+  const field = useId(); // ties each label to its control (FE-05)
 
   const indianStates = [
     'Maharashtra', 'Karnataka', 'Tamil Nadu', 'Gujarat', 'Rajasthan',
@@ -66,18 +69,23 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
           transition={{ duration: 0.3 }}
+          ref={dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ayushman-title"
+          tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
         >
           <ModalHeader>
             <TitleSection>
               <FaHospital className="icon" />
               <TitleGroup>
-                <Title>{t.ayushman_title || 'Ayushman Bharat - PM-JAY'}</Title>
+                <Title id="ayushman-title">{t.ayushman_title || 'Ayushman Bharat - PM-JAY'}</Title>
                 <Subtitle>{t.ayushman_subtitle || 'Pradhan Mantri Jan Arogya Yojana'}</Subtitle>
               </TitleGroup>
             </TitleSection>
-            <CloseButton onClick={onClose}>
-              <FaTimes />
+            <CloseButton onClick={onClose} aria-label={t.close_label} title={t.close_label}>
+              <FaTimes aria-hidden="true" />
             </CloseButton>
           </ModalHeader>
 
@@ -88,8 +96,9 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
           {!showResults ? (
             <Form onSubmit={checkEligibility}>
               <FormGroup>
-                <Label>{t.name_label || 'Full Name:'}</Label>
+                <Label htmlFor={`${field}-name`}>{t.name_label || 'Full Name:'}</Label>
                 <Input
+                  id={`${field}-name`}
                   type="text"
                   name="name"
                   value={formData.name}
@@ -100,8 +109,9 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
               </FormGroup>
 
               <FormGroup>
-                <Label>{t.age_label || 'Age:'}</Label>
+                <Label htmlFor={`${field}-age`}>{t.age_label || 'Age:'}</Label>
                 <Input
+                  id={`${field}-age`}
                   type="number"
                   name="age"
                   value={formData.age}
@@ -114,8 +124,9 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
               </FormGroup>
 
               <FormGroup>
-                <Label>{t.state_label || 'State:'}</Label>
+                <Label htmlFor={`${field}-state`}>{t.state_label || 'State:'}</Label>
                 <Select
+                  id={`${field}-state`}
                   name="state"
                   value={formData.state}
                   onChange={handleInputChange}
@@ -129,8 +140,8 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
               </FormGroup>
 
               <FormGroup>
-                <Label>{t.income_label || 'Annual Family Income:'}</Label>
-                <RadioGroup>
+                <Label id={`${field}-income`}>{t.income_label || 'Annual Family Income:'}</Label>
+                <RadioGroup role="radiogroup" aria-labelledby={`${field}-income`}>
                   <RadioLabel $checked={formData.income === 'below_2l'}>
                     <input
                       type="radio"
@@ -166,8 +177,8 @@ const AyushmanBharatCard = ({ onClose, translations }) => {
               </FormGroup>
 
               <FormGroup>
-                <Label>{t.area_label || 'Area Type:'}</Label>
-                <RadioGroup>
+                <Label id={`${field}-area`}>{t.area_label || 'Area Type:'}</Label>
+                <RadioGroup role="radiogroup" aria-labelledby={`${field}-area`}>
                   <RadioLabel $checked={formData.areaType === 'rural'}>
                     <input
                       type="radio"

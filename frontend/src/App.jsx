@@ -271,7 +271,7 @@ function App() {
         )}
 
         {showAboutSection && (
-          <AboutSection onClose={() => setShowAboutSection(false)} />
+          <AboutSection onClose={() => setShowAboutSection(false)} t={t} />
         )}
 
         {showAyushmanCard && (

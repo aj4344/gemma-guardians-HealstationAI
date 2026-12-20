@@ -23,7 +23,7 @@ export const FindDoctorsButtonContainer = styled.div`
 `;
 
 export const FindDoctorsButton = styled.button`
-  background: linear-gradient(135deg, #4299e1 0%, #48bb78 100%);
+  background: linear-gradient(135deg, #2b6cb0 0%, #276749 100%);
   color: white;
   border: none;
   padding: 1.2rem 2.5rem;
@@ -56,7 +56,7 @@ export const FindDoctorsButton = styled.button`
   &:hover {
     transform: translateY(-3px);
     box-shadow: 0 12px 30px rgba(66, 153, 225, 0.4);
-    background: linear-gradient(135deg, #3182ce 0%, #38a169 100%);
+    background: linear-gradient(135deg, #2c5282 0%, #22543d 100%);
   }
   
   &:active {

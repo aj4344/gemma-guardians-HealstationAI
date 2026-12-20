@@ -23,6 +23,23 @@ button {
   font-family: inherit;
 }
 
+/* A finger needs 48 px (PRD FE-05). Applied to touch screens only, so a desktop keeps its compact controls. */
+@media (pointer: coarse) {
+  button,
+  select,
+  summary,
+  [role='button'],
+  textarea,
+  input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']) {
+    min-height: 48px;
+  }
+
+  button,
+  [role='button'] {
+    min-width: 48px;
+  }
+}
+
 input, textarea, select {
   font-family: inherit;
 }

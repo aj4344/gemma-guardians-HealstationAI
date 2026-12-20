@@ -68,7 +68,7 @@ export const RecommendationHeader = styled.div`
     position: absolute;
     top: -10px;
     right: -10px;
-    background: ${props => props.theme.primary};
+    background: ${props => props.theme.primaryBg};
     color: white;
     border: none;
     border-radius: 50%;
@@ -82,7 +82,7 @@ export const RecommendationHeader = styled.div`
     transition: all 0.3s ease;
     
     &:hover {
-      background: ${props => props.theme.primaryHover || '#0056b3'};
+      background: ${props => props.theme.primaryBgHover};
       transform: scale(1.1);
     }
   }
@@ -92,7 +92,7 @@ export const SpecialtyBadge = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   color: white;
   padding: 0.5rem 1rem;
   border-radius: 20px;
@@ -175,7 +175,7 @@ export const FacilityIcon = styled.div`
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -300,11 +300,11 @@ export const ActionButton = styled.button`
   gap: 0.5rem;
   
   &.primary {
-    background: ${props => props.theme.primary};
+    background: ${props => props.theme.primaryBg};
     color: white;
     
     &:hover {
-      background: ${props => props.theme.primaryHover};
+      background: ${props => props.theme.primaryBgHover};
     }
   }
   
@@ -314,7 +314,7 @@ export const ActionButton = styled.button`
     border: 1px solid ${props => props.theme.primary};
     
     &:hover {
-      background: ${props => props.theme.primary};
+      background: ${props => props.theme.primaryBg};
       color: white;
     }
   }
@@ -357,7 +357,7 @@ export const FilterSection = styled.div`
     }
     
     &::-webkit-scrollbar-thumb {
-      background: ${props => props.theme.primary};
+      background: ${props => props.theme.primaryBg};
       border-radius: 10px;
     }
   }
@@ -367,14 +367,14 @@ export const FilterButton = styled.button`
   padding: 0.5rem 1rem;
   border: 1px solid ${props => props.theme.border};
   border-radius: 20px;
-  background: ${props => props.$active ? props.theme.primary : 'transparent'};
+  background: ${props => props.$active ? props.theme.primaryBg : 'transparent'};
   color: ${props => props.$active ? 'white' : props.theme.textSecondary};
   font-size: 0.9rem;
   cursor: pointer;
   transition: all 0.3s ease;
   
   &:hover {
-    background: ${props => props.theme.primary};
+    background: ${props => props.theme.primaryBg};
     color: white;
   }
   
@@ -461,7 +461,7 @@ export const CitySearchInput = styled.input`
 `;
 
 export const CitySearchButton = styled.button`
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   color: white;
   border: none;
   padding: 0.75rem 1.5rem;
@@ -476,12 +476,12 @@ export const CitySearchButton = styled.button`
   gap: 0.5rem;
   
   &:hover {
-    background: ${props => props.theme.primaryDark || props.theme.primary};
+    background: ${props => props.theme.primaryBgHover};
     transform: translateY(-1px);
   }
   
   &:disabled {
-    background: ${props => props.theme.textSecondary};
+    background: ${props => props.theme.mutedBg};
     cursor: not-allowed;
     transform: none;
   }

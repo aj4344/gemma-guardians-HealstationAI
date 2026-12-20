@@ -34,6 +34,27 @@ describe('the urgency banner', () => {
     const { container } = renderThemed(<UrgencyBannerView urgencyLevel={null} t={t} />)
     expect(container).not.toHaveTextContent(t.urgency_low_label)
   })
+
+  it('interrupts a screen reader for an emergency and only informs it for the rest (FE-05)', () => {
+    const { rerender } = renderThemed(<UrgencyBannerView urgencyLevel="high" t={t} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(t.urgency_high_label)
+    rerender(<UrgencyBannerView urgencyLevel="medium" t={t} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(t.urgency_medium_label)
+    rerender(<UrgencyBannerView urgencyLevel="low" t={t} />)
+    expect(screen.getByRole('status')).toHaveTextContent(t.urgency_low_label)
+  })
+
+  it('hides the picture from a screen reader, which hears the label instead', () => {
+    const { container } = renderThemed(<UrgencyBannerView urgencyLevel="high" t={t} />)
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent('🚨')
+  })
+
+  it('announces nothing for a level it does not know', () => {
+    renderThemed(<UrgencyBannerView urgencyLevel={undefined} t={t} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })
 
 describe('reasons and where they came from', () => {

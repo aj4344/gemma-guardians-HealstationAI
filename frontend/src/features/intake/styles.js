@@ -93,7 +93,7 @@ export const RecordButton = styled.button`
   height: 70px;
   border-radius: 50%;
   border: none;
-  background: ${props => props.$recording ? '#ff4757' : props.theme.primary};
+  background: ${props => props.$recording ? props.theme.dangerBg : props.theme.primaryBg};
   color: white;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -126,7 +126,7 @@ export const SmallButton = styled.button`
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   color: white;
   border: none;
   border-radius: 20px;
@@ -135,7 +135,7 @@ export const SmallButton = styled.button`
   transition: all 0.2s ease;
   
   &:hover:not(:disabled) {
-    background: ${props => props.theme.primaryHover};
+    background: ${props => props.theme.primaryBgHover};
   }
 `;
 

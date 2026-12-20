@@ -84,11 +84,11 @@ const LocationButton = styled.button`
   transition: all 0.3s ease;
   
   &.primary {
-    background: ${props => props.theme.primary};
+    background: ${props => props.theme.primaryBg};
     color: white;
     
     &:hover {
-      background: ${props => props.theme.primaryHover};
+      background: ${props => props.theme.primaryBgHover};
       transform: translateY(-2px);
     }
   }

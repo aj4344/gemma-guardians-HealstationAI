@@ -19,7 +19,7 @@ export const DebugPanel = styled.div`
 
 export const DebugTitle = styled.div`
   font-weight: bold;
-  color: #4299e1;
+  color: ${props => props.theme.primary};
   margin-bottom: 0.25rem;
 `;
 
@@ -39,7 +39,7 @@ export const ErrorPanel = styled.div`
 
 export const ErrorTitle = styled.div`
   font-weight: bold;
-  color: #f56565;
+  color: ${props => props.theme.error};
   margin-bottom: 0.25rem;
 `;
 
@@ -50,7 +50,7 @@ export const AudioErrorMessage = styled.div`
 `;
 
 export const RetryButton = styled.button`
-  background: ${props => props.theme.error};
+  background: ${props => props.theme.dangerBg};
   color: white;
   border: none;
   padding: 0.25rem 0.5rem;
@@ -59,7 +59,7 @@ export const RetryButton = styled.button`
   cursor: pointer;
   
   &:hover {
-    background: ${props => props.theme.danger};
+    background: ${props => props.theme.dangerBg};
   }
 `;
 
@@ -126,7 +126,7 @@ export const ProgressBar = styled.div`
 
 export const Progress = styled.div`
   height: 100%;
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   transition: width 0.1s ease;
 `;
 
@@ -146,7 +146,7 @@ export const SpeedButton = styled.button`
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  background: ${props => props.$error ? props.theme.error : props.theme.border};
+  background: ${props => props.$error ? props.theme.dangerBg : props.theme.border};
   border: none;
   border-radius: 20px;
   cursor: ${props => props.disabled ? 'not-allowed' : 'pointer'};
@@ -155,7 +155,7 @@ export const SpeedButton = styled.button`
   opacity: ${props => props.disabled ? 0.5 : 1};
   
   &:hover:not(:disabled) {
-    background: ${props => props.$error ? props.theme.danger : props.theme.primary};
+    background: ${props => props.$error ? props.theme.dangerBg : props.theme.primaryBg};
     color: white;
   }
 `;
@@ -178,7 +178,7 @@ export const DebugControls = styled.div`
 `;
 
 export const TestButton = styled.button`
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   color: white;
   border: none;
   padding: 0.25rem 0.5rem;
@@ -187,7 +187,7 @@ export const TestButton = styled.button`
   cursor: pointer;
   
   &:hover {
-    background: ${props => props.theme.primaryHover};
+    background: ${props => props.theme.primaryBgHover};
   }
 `;
 
@@ -219,7 +219,7 @@ export const SpeedOption = styled.button`
   display: block;
   width: 100%;
   padding: 0.5rem 1rem;
-  background: ${props => props.$active ? props.theme.primary : 'transparent'};
+  background: ${props => props.$active ? props.theme.primaryBg : 'transparent'};
   color: ${props => props.$active ? 'white' : props.theme.text};
   border: none;
   cursor: pointer;
@@ -227,6 +227,6 @@ export const SpeedOption = styled.button`
   text-align: left;
   
   &:hover {
-    background: ${props => props.$active ? props.theme.primaryHover : props.theme.border};
+    background: ${props => props.$active ? props.theme.primaryBgHover : props.theme.border};
   }
 `;

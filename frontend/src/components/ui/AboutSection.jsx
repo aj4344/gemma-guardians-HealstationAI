@@ -2,6 +2,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { motion } from 'framer-motion';
+import { useDialog } from '../../lib/dialog.js';
 import { FaTimes, FaStethoscope, FaCode, FaRobot, FaGlobeAsia } from 'react-icons/fa';
 import { media } from '../../styles/breakpoints';
 
@@ -217,7 +218,8 @@ const IconContainer = styled.div`
   margin-bottom: 0.5rem;
 `;
 
-const AboutSection = ({ onClose }) => {
+const AboutSection = ({ onClose, t = {} }) => {
+  const dialog = useDialog(onClose);
   return (
     <Backdrop
       initial={{ opacity: 0 }}
@@ -226,6 +228,11 @@ const AboutSection = ({ onClose }) => {
       onClick={onClose}
     >
       <ModalContainer
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         initial={{ scale: 0.9, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -233,11 +240,11 @@ const AboutSection = ({ onClose }) => {
         transition={{ type: "spring", damping: 20 }}
       >
         <ModalHeader>
-          <Title>
+          <Title id="about-title">
             <FaStethoscope size={30} /> About HealStation AI
           </Title>
-          <CloseButton onClick={onClose}>
-            <FaTimes />
+          <CloseButton onClick={onClose} aria-label={t.close_label} title={t.close_label}>
+            <FaTimes aria-hidden="true" />
           </CloseButton>
         </ModalHeader>
         

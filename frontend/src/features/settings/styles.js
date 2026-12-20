@@ -5,9 +5,17 @@ export const Header = styled.header`
   border-bottom: 1px solid ${props => props.theme.border};
   padding: 1rem 2rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem 1rem;
   box-shadow: ${props => props.theme.shadow};
+
+  /* On a phone the controls drop under the title; without this the row is wider than the screen and the whole page
+     shrinks to fit it, which makes every word tiny. */
+  @media (max-width: 768px) {
+    padding: 0.75rem 1rem;
+  }
 `;
 
 export const Logo = styled.div`
@@ -22,8 +30,9 @@ export const Logo = styled.div`
 
 export const HeaderControls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
 `;
 
 export const AboutButton = styled.button`
@@ -87,14 +96,14 @@ export const StatusBadge = styled.div`
   font-size: 0.75rem;
   font-weight: 600;
   background: ${props => props.$connected ? 'rgba(72, 187, 120, 0.1)' : 'rgba(245, 101, 101, 0.1)'};
-  color: ${props => props.$connected ? '#48bb78' : '#f56565'};
+  color: ${props => props.$connected ? props.theme.success : props.theme.error};
   border: 1px solid ${props => props.$connected ? 'rgba(72, 187, 120, 0.3)' : 'rgba(245, 101, 101, 0.3)'};
 `;
 
 export const ThemeButton = styled.button`
-  width: 40px;
-  height: 40px;
-  background: ${props => props.theme.primary};
+  width: 48px;
+  height: 48px;
+  background: ${props => props.theme.primaryBg};
   border: none;
   color: white;
   border-radius: 50%;

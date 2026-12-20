@@ -16,7 +16,7 @@ export function AppHeader({ apiStatus, isDarkMode, isOnline, language, setIsDark
       <HeaderControls>
         <LanguageSelect>
           <FaGlobe />
-          <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+          <select aria-label={t.language_label} value={language} onChange={(e) => setLanguage(e.target.value)}>
             {LANGUAGES.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
           </select>
         </LanguageSelect>
@@ -52,8 +52,12 @@ export function AppHeader({ apiStatus, isDarkMode, isOnline, language, setIsDark
           <FaHeart /> {t.ayushman_button}
         </AyushmanButton>
 
-        <ThemeButton onClick={() => setIsDarkMode(!isDarkMode)}>
-          {isDarkMode ? <FaSun /> : <FaMoon />}
+        <ThemeButton
+          aria-label={isDarkMode ? t.theme_to_light : t.theme_to_dark}
+          title={isDarkMode ? t.theme_to_light : t.theme_to_dark}
+          onClick={() => setIsDarkMode(!isDarkMode)}
+        >
+          {isDarkMode ? <FaSun aria-hidden="true" /> : <FaMoon aria-hidden="true" />}
         </ThemeButton>
       </HeaderControls>
     </Header>

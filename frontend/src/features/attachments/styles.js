@@ -99,12 +99,12 @@ export const RemoveButton = styled.button`
   height: 24px;
   border-radius: 50%;
   border: none;
-  background: rgba(245, 101, 101, 0.9);
+  background: ${props => props.theme.dangerBg};
   color: white;
   cursor: pointer;
   font-size: 14px;
   
   &:hover {
-    background: #f56565;
+    background: ${props => props.theme.dangerBg};
   }
 `;

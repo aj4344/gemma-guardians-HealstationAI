@@ -304,5 +304,9 @@
   "visit_cleared_idle_kept": "The screen was cleared after 15 minutes without activity. The record was kept for the follow-up.",
   "speak_listen": "Listen to the reply",
   "speak_stop": "Stop",
-  "speak_failed": "This device could not speak the reply. The written reply above has the same words."
+  "speak_failed": "This device could not speak the reply. The written reply above has the same words.",
+  "language_label": "Language",
+  "theme_to_dark": "Switch to the dark theme",
+  "theme_to_light": "Switch to the light theme",
+  "close_label": "Close"
 }

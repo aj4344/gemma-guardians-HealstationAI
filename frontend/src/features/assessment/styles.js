@@ -121,7 +121,7 @@ export const DiagnosisButton = styled.button`
   gap: 0.75rem;
   width: 100%;
   padding: 1rem 2rem;
-  background: ${props => props.$ready ? props.theme.success : props.theme.textSecondary};
+  background: ${props => props.$ready ? props.theme.successBg : props.theme.mutedBg};
   color: white;
   border: none;
   border-radius: 8px;
@@ -228,7 +228,7 @@ export const ActionButton = styled.button`
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: ${props => props.theme.primary};
+  background: ${props => props.theme.primaryBg};
   color: white;
   border: none;
   border-radius: 20px;
@@ -237,7 +237,7 @@ export const ActionButton = styled.button`
   transition: all 0.2s ease;
   
   &:hover {
-    background: ${props => props.theme.primaryHover};
+    background: ${props => props.theme.primaryBgHover};
   }
 `;
 
@@ -268,7 +268,7 @@ export const ResetButton = styled.button`
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: ${props => props.theme.danger};
+  background: ${props => props.theme.dangerBg};
   color: white;
   border: none;
   border-radius: 8px;

@@ -73,7 +73,7 @@ export const WindowButton = styled.button`
   padding: 0 0.9rem;
   border-radius: 999px;
   border: 1px solid ${(props) => (props.$active ? props.theme.primary : props.theme.border)};
-  background: ${(props) => (props.$active ? props.theme.primary : 'transparent')};
+  background: ${(props) => (props.$active ? props.theme.primaryBg : 'transparent')};
   color: ${(props) => (props.$active ? '#fff' : props.theme.text)};
   font: inherit;
   cursor: pointer;

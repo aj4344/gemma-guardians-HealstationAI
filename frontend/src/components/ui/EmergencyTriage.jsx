@@ -23,6 +23,7 @@ import axios from 'axios';
 import { API_BASE_URL, openExternal } from '../../config';
 
 import { translations } from './EmergencyTriage.translations.js';
+import { useDialog } from '../../lib/dialog.js';
 import { EmergencyOverlay, EmergencyContainer, CloseButton, TriageHeader, TriageBadge, TriageTitle, TriageSubtitle, ActionSection, PrimaryActionButton, SecondaryActions, SecondaryActionButton, ScoreSection, ScoreTitle, ScoreGrid, ScoreCard, HospitalSection, HospitalTitle, HospitalCard, HospitalName, HospitalDetails, DetectedConditions, ConditionTitle, ConditionList, Disclaimer, LocationWarning, EnableLocationButton, LocationStatusBadge, LoadingContainer, SymptomInputSection, SymptomInput, QuickCheckButton, QuickSymptomButtons, QuickSymptomButton } from './EmergencyTriage.styles.js';
 
 // ============ TRIAGE LEVEL CONFIG ============
@@ -53,6 +54,7 @@ export const EmergencyTriage = ({
   const [isRequestingLocation, setIsRequestingLocation] = useState(false);
 
   const t = translations[language] || translations.en;
+  const dialog = useDialog(onClose, isOpen);
 
   // Request user location with retry logic for timeout
   const requestLocation = useCallback((retryCount = 0, useHighAccuracy = false) => {
@@ -250,13 +252,18 @@ export const EmergencyTriage = ({
         exit={{ opacity: 0 }}
       >
         <EmergencyContainer
+          ref={dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.title}
+          tabIndex={-1}
           $triageColor={triageResult ? triageConfig.color : '#DC2626'}
           initial={{ scale: 0.9, y: 20 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.9, y: 20 }}
         >
-          <CloseButton onClick={onClose} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
-            <FaTimes />
+          <CloseButton onClick={onClose} aria-label={t.close} title={t.close} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
+            <FaTimes aria-hidden="true" />
           </CloseButton>
 
           <TriageHeader>

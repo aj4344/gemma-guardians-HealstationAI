@@ -228,7 +228,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false, t }) => {
             }}
             style={{
               marginLeft: '10px',
-              background: '#f56565',
+              background: '#c53030',
               color: 'white',
               border: 'none',
               padding: '4px 8px',
@@ -247,7 +247,7 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false, t }) => {
             }}
             style={{
               marginLeft: '5px',
-              background: '#4299e1',
+              background: '#2b6cb0',
               color: 'white',
               border: 'none',
               padding: '4px 8px',
