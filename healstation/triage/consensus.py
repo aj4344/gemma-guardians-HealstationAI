@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from healstation.fusion import conflicts as fusion_conflicts
+
 
 def build_consensus_explanation(
     patient_text: str | None,
@@ -43,7 +45,8 @@ def build_consensus_explanation(
     typed_risk = _high_risk(typed_norm) if has_typed else False
     trans_risk = _high_risk(trans_norm) if has_trans else False
 
-    conflict = bool(has_typed and has_trans and typed_risk != trans_risk)
+    pair = fusion_conflicts.typed_vs_transcript(typed_text, transcription_text, final_urgency)
+    conflict = bool(has_typed and has_trans and typed_risk != trans_risk) or pair is not None
     if not has_typed and not has_trans:
         resolution_reason = "Limited inputs across modalities; consensus used available signals."
     elif conflict:
@@ -53,6 +56,7 @@ def build_consensus_explanation(
 
     return {
         "conflict": conflict,
+        "conflicts": [pair.public("en")] if pair else [],  # FUS-04: the two sources that disagree
         "final_urgency": final_urgency,
         "resolution_reason": resolution_reason,
         "signals": {

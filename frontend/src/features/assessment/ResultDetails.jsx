@@ -1,6 +1,6 @@
 import { FaPhoneAlt } from 'react-icons/fa'
 import { sourceLabel } from './reasonSources.js'
-import { ActionsBox, CallLink, LabsBox, LabsTable } from './details.styles.js'
+import { ActionsBox, CallLink, ConflictBox, LabsBox, LabsTable } from './details.styles.js'
 import { SourceChip } from './reasons.styles.js'
 
 // What to do now, as a numbered checklist (CASE-02).
@@ -78,5 +78,19 @@ export function LabTable({ reports, t }) {
         </tbody>
       </LabsTable>
     </LabsBox>
+  )
+}
+
+// Which two sources disagreed (FUS-04). The urgency already uses the higher one; this tells the worker to check.
+// The server writes each message in the visit's language.
+export function ConflictNotice({ conflicts, t }) {
+  if (!conflicts?.length) return null
+  return (
+    <ConflictBox data-testid="conflict-notice" role="note">
+      <h5>{t.conflict_title}</h5>
+      {conflicts.map((conflict) => (
+        <p key={`${conflict.kind}-${conflict.between.join('-')}`}>{conflict.message}</p>
+      ))}
+    </ConflictBox>
   )
 }

@@ -5,7 +5,7 @@ import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
 import { ReasonList } from './ReasonList.jsx'
-import { ActionList, CallEmergency, LabTable } from './ResultDetails.jsx'
+import { ActionList, CallEmergency, ConflictNotice, LabTable } from './ResultDetails.jsx'
 import { copyToClipboard } from '../../lib/clipboard.js'
 import { FastPathBanner } from '../emergency/FastPathBanner.jsx'
 import { FirstAid } from '../emergency/FirstAid.jsx'
@@ -80,6 +80,7 @@ export function ResultPanel({ caseId, conversation, downloadAudio, fairnessMetri
                     {message.modelUnavailable && <ErrorMessage data-testid="model-offline">{t.model_offline_notice}</ErrorMessage>}
 
                     <ReasonList reasons={message.reasons} t={t} title={t.reasons_title} />
+                    <ConflictNotice conflicts={message.conflicts} t={t} />
 
                     {fastPath?.urgency !== 'high' && <CallEmergency urgency={urgencyLevel} numbers={message.emergencyNumbers} t={t} />}
                     <ActionList actions={message.actions} t={t} />

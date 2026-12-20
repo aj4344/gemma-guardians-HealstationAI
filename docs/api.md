@@ -372,6 +372,14 @@ event ("history of stroke", "पिछले साल … पड़ा था")
 `emergency_action_block` is `null`. It is never `null` urgency and never `low` (see `docs/evaluation.md`,
 `red-flags-v4`).
 
+The full result carries `conflict` (boolean) and `conflicts[]` (FUS-04): when the worker's words are explicitly
+mild ("just a mild cold", "हल्की सर्दी") but the vital signs, a report value or an AI picture warning is critical,
+each pair is listed as `{kind: "text_vs_vitals" | "text_vs_report" | "text_vs_image", between: ["symptoms",
+"vitals" | "report:<id>:p<n>" | "image:<id>"], used_urgency, message}`. `message` is localized. A conflict is a
+note: the urgency is already the higher of the sources and a conflict never changes it (INV-2). Text that merely
+does not mention a problem is not a contradiction and raises none. The v1 `consensus_explanation.conflicts`
+names the typed-versus-recording pair the same way.
+
 A critical value (table `healstation/labs/critical_labs.yaml`, currently **a draft awaiting clinician
 approval**; its version and status are in every result's `versions.rules.critical_labs`) sets `high`. A critical
 value in a report older than `LAB_RESULT_MAX_AGE_DAYS` sets only `medium` (`old_critical_labs`) and the reason says

@@ -20,6 +20,7 @@ to a local Ollama server for Gemma 4. Decisions behind this layout are recorded 
 | `healstation/triage/pipeline.py` | The triage decision: rules → model → fallback → vitals floor |
 | `healstation/triage/schema.py` | The model's output contract (required fields, tidy-ups, the one repair request) |
 | `healstation/fusion/context.py` | The clinical context of an assessment, each item tagged with its source, and the budget that decides what the model is shown |
+| `healstation/fusion/conflicts.py` | Which two sources disagreed (mild words against critical vitals, a report value or a picture warning; typed text against the recording); recorded, never changes the urgency |
 | `healstation/triage/localization.py` | User-facing triage text in en/hi/mr |
 | `healstation/triage/consensus.py` | Explainability summary across inputs |
 | `healstation/speech/` | faster-whisper STT, pyttsx3 TTS, response-audio files |

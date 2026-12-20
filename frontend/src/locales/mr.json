@@ -178,6 +178,7 @@
   "years_suffix": "वर्षे",
   "files_count": "{count}/{max} फाइल्स",
   "actions_title": "आता काय करावे",
+  "conflict_title": "जुळत नसलेली माहिती",
   "labs_title": "अहवालातून वाचलेले निकाल",
   "labs_col_test": "तपासणी",
   "labs_col_value": "निकाल",

@@ -107,6 +107,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         specialistRecommendation: specialist,
         urgencyLevel: urgency,
         reasons: result.reasons || [],
+        conflicts: result.conflicts || [],
         actions: result.actions || [],
         labs,
         emergencyNumbers: result.emergency_action_block?.emergency_numbers || null,

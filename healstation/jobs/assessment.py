@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from config import LOCAL_GEMMA_MODEL, LOCAL_GEMMA_NUM_CTX, LOCAL_GEMMA_NUM_PREDICT
 from healstation import __version__
+from healstation.fusion import conflicts as fusion_conflicts
 from healstation.fusion import context as fusion
 from healstation.jobs.queue import JobContext, JobSpec, payload_strings
 from healstation.labs import critical
@@ -86,13 +87,20 @@ def build_result(
     symptom_sources: list[str] | None = None,
     context: dict | None = None,
     language: str = "en",
+    symptoms: str = "",
 ) -> dict[str, Any]:
     triage = outcome.triage_data
     # INV-2: whatever any rule decided is the floor; the assessment can only raise it.
     urgency = max_urgency(fast_path.get("urgency"), triage["urgency"])
     reasons = merge_reasons(fast_path, outcome, symptom_sources or ["typed"])
+    # FUS-04: say which two sources disagreed. The urgency above is already the higher of them.
+    conflicts = [
+        c.public(language) for c in fusion_conflicts.against_evidence(symptoms, {**fast_path, "urgency": urgency})
+    ]
     return {
         "urgency": urgency,
+        "conflict": bool(conflicts),
+        "conflicts": conflicts,
         "reasons": reasons,
         "actions": triage["actions"],
         "specialist": triage["specialist"],
@@ -210,6 +218,7 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
                 symptom_sources=sources,
                 context=context,
                 language=p["language"],
+                symptoms=p["symptoms"],
             )
         )
         ctx.check()
@@ -235,6 +244,7 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
             symptom_sources=sources,
             context=context,
             language=p["language"],
+            symptoms=p["symptoms"],
         )
         result["model_state"] = model_state
 

@@ -65,3 +65,20 @@ export const LabsTable = styled.table`
     background: rgba(221, 107, 32, 0.14);
   }
 `
+
+// Two sources that disagreed (FUS-04): shown beside the result, never instead of it.
+export const ConflictBox = styled.div`
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid #b7791f;
+  border-radius: 6px;
+  background: rgba(183, 121, 31, 0.12);
+  h5 {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
+  }
+  p {
+    margin: 0.25rem 0;
+    line-height: 1.5;
+  }
+`

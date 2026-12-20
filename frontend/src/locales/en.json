@@ -178,6 +178,7 @@
   "years_suffix": "years",
   "files_count": "{count}/{max} files",
   "actions_title": "What to do now",
+  "conflict_title": "Information that does not agree",
   "labs_title": "Results read from the reports",
   "labs_col_test": "Test",
   "labs_col_value": "Result",

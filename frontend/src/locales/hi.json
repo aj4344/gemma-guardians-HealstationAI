@@ -178,6 +178,7 @@
   "years_suffix": "वर्ष",
   "files_count": "{count}/{max} फ़ाइलें",
   "actions_title": "अभी क्या करें",
+  "conflict_title": "जानकारी जो आपस में मेल नहीं खाती",
   "labs_title": "रिपोर्ट से पढ़े गए नतीजे",
   "labs_col_test": "जाँच",
   "labs_col_value": "नतीजा",
