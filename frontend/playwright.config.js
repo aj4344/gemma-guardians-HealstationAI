@@ -9,6 +9,7 @@ import { defineConfig } from '@playwright/test'
 const port = Number(process.env.E2E_PORT || 8021)
 const hubPort = port + 1
 const pinPort = port + 2
+const ttsPort = port + 3
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'healstation-e2e-'))
 
 function server({ name, port: listenOn, script = ['api.py'], env = {} }) {
@@ -52,7 +53,8 @@ export default defineConfig({
     permissions: ['microphone'],
   },
   // The same backend, started three ways: an ordinary single device (most tests), a PHC hub with accounts and a
-  // single device with a PIN (e2e/auth.spec.js). Each has its own data and key.
+  // single device with a PIN (e2e/auth.spec.js) and a single device with a (stand-in) offline voice
+  // (e2e/speech.spec.js). Each has its own data and key.
   webServer: [
     server({ name: 'single', port }),
     server({
@@ -62,5 +64,11 @@ export default defineConfig({
       env: { DEPLOYMENT_MODE: 'hub', KEK_AUTO_CREATE: 'true', ALLOW_INSECURE_LAN: 'true' },
     }),
     server({ name: 'pin', port: pinPort, script: ['scripts/e2e_server.py', 'pin'] }),
+    server({
+      name: 'tts',
+      port: ttsPort,
+      script: ['scripts/e2e_server.py', 'tts'],
+      env: { LOCAL_TTS_ENABLED: 'true' },
+    }),
   ],
 })

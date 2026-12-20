@@ -24,6 +24,7 @@ import { FollowUpSetter } from './features/case/FollowUpSetter.jsx'
 import { FastPathBanner } from './features/emergency/FastPathBanner.jsx'
 import { useDoctorSearch } from './features/case/useDoctorSearch.js'
 import { useConsultation } from './features/assessment/useConsultation.js'
+import { useDeviceVoice } from './features/assessment/useDeviceVoice.js'
 import { LanguageSelectScreen } from './features/settings/LanguageSelectScreen.jsx'
 import { GlobalStyle } from './theme/GlobalStyle.js'
 import { AppContainer, Footer, MainContent, Panel, PanelContent, PanelHeader } from './components/layout.styles.js'
@@ -65,6 +66,7 @@ function App() {
   const [followUpsKey, setFollowUpsKey] = useState(0);
   const recorder = useRecorder({ language, t, ensureCase });
   const consent = useConsent({ language, t, enabled: session.status === 'ready' });
+  const deviceVoice = useDeviceVoice(language);
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
   const files = useAttachments({ language, t, ensureCase, currentCaseId });
   const assist = useAssist({ caseId, readyKey: files.readyKey, language });
@@ -96,6 +98,7 @@ function App() {
     reset: resetConversation,
   } = useConsultation({
     language,
+    voice: deviceVoice,
     t,
     transcription: recorder.transcription,
     textInput,

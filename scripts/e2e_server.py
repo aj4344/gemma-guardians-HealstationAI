@@ -2,6 +2,7 @@
 
     python scripts/e2e_server.py hub   # accounts: phc.admin, asha.sunita (worker), dr.rao (medical officer)
     python scripts/e2e_server.py pin   # a single device with PIN 4821
+    python scripts/e2e_server.py tts   # a single device whose offline voice is a stand-in that writes a short WAV
 
 The environment (DATA_DIR, KEK_FILE, DEPLOYMENT_MODE, ...) comes from the test configuration.
 """
@@ -33,6 +34,26 @@ def prepare(kind: str) -> None:
         runtime.db.dispose()
 
 
+def stub_voice() -> None:
+    """pyttsx3 and an audio device are not in the test environment: speak with a real, silent, one-second WAV."""
+    import wave
+
+    from healstation.speech import response_audio
+
+    def speak(text, output_path, language="en"):
+        with wave.open(output_path, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(8000)
+            out.writeframes(b"\x00\x00" * 8000)
+        return output_path
+
+    response_audio.text_to_speech_for_api = speak
+
+
 if __name__ == "__main__":
-    prepare(sys.argv[1] if len(sys.argv) > 1 else "")
+    kind = sys.argv[1] if len(sys.argv) > 1 else ""
+    prepare(kind)
+    if kind == "tts":
+        stub_voice()
     uvicorn.run("api:app", host=API_HOST, port=API_PORT, reload=False, log_config=None)

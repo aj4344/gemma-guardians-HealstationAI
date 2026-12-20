@@ -273,11 +273,18 @@ export const uploadRecording = async (caseId, blob, language, fallback, { signal
 // Resolves with { fastPath, jobId, assessmentId }. When the queue is full the server still answers with the
 // fast-path result (the safety rules never wait for the queue); that comes back as `queueFull` so the
 // caller can show it at once and offer a retry.
-export const startAssessment = async (caseId, { symptoms, vitals, language, sources }, fallback) => {
+export const startAssessment = async (caseId, { symptoms, vitals, language, sources, speech }, fallback) => {
   try {
     const { data } = await axios.post(
       apiUrl(`${V2}/cases/${caseId}/assess`),
-      { symptoms_confirmed: symptoms, vitals: vitals || undefined, language, symptom_sources: sources?.length ? sources : undefined },
+      {
+        symptoms_confirmed: symptoms,
+        vitals: vitals || undefined,
+        language,
+        symptom_sources: sources?.length ? sources : undefined,
+        // 'none' = this device speaks the reply itself (TTS-01); the server then makes no audio.
+        speech: speech || undefined,
+      },
       { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 30000 },
     )
     return {

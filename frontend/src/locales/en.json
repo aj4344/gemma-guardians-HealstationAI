@@ -301,5 +301,8 @@
   "followup_recorded": "Recorded. It will appear in the quality figures without any name.",
   "followup_erase_now": "Erase this record now",
   "followup_error": "The follow-up list could not be loaded.",
-  "visit_cleared_idle_kept": "The screen was cleared after 15 minutes without activity. The record was kept for the follow-up."
+  "visit_cleared_idle_kept": "The screen was cleared after 15 minutes without activity. The record was kept for the follow-up.",
+  "speak_listen": "Listen to the reply",
+  "speak_stop": "Stop",
+  "speak_failed": "This device could not speak the reply. The written reply above has the same words."
 }

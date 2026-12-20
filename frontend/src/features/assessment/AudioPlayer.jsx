@@ -166,14 +166,10 @@ export const AudioPlayer = ({ audioUrl, autoPlay = false, t }) => {
         console.log('🎵 Audio playing');
       }
     } catch (error) {
-      console.error('🎵 Play/pause failed:', error);
+      // A browser may refuse to start sound until the person taps again; either way say so in their language.
+      console.error('🎵 Play/pause failed:', error.name);
       setIsPlaying(false);
-      
-      if (error.name === 'NotAllowedError') {
-        alert('Audio playback blocked by browser. Please click play again.');
-      } else {
-        alert(`Audio playback failed: ${error.message}`);
-      }
+      setAudioError(t.audio_error);
     }
   };
 

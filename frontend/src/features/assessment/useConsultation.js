@@ -9,7 +9,7 @@ const STAGES = {
   speaking: { stage: 'audio', message: 'stage_speaking' },
 }
 
-export function useConsultation({ language, t, transcription, textInput, vitalSigns, ensureCase, consent, onAssessed }) {
+export function useConsultation({ language, t, transcription, textInput, vitalSigns, ensureCase, consent, onAssessed, voice = null }) {
   const [conversation, setConversation] = useState([]);
   const [isGeneratingDiagnosis, setIsGeneratingDiagnosis] = useState(false);
   const [loadingStage, setLoadingStage] = useState('analyzing');
@@ -46,7 +46,12 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
       const caseId = await ensureCase();
       const sources = [textInput && 'typed', transcription && 'transcript'].filter(Boolean);
       await consent.ensureRecorded(caseId); // without it an emergency still goes ahead; the server decides
-      const started = await startAssessment(caseId, { symptoms: patientText, language, sources }, t.network_error);
+      // A device with its own voice for the language speaks the reply itself; otherwise the server makes it.
+      const started = await startAssessment(
+        caseId,
+        { symptoms: patientText, language, sources, speech: voice ? 'none' : 'server' },
+        t.network_error,
+      );
       setPendingReports(started.pendingReports);
       setEmergencyException(started.consent === 'emergency_exception');
 
@@ -102,7 +107,8 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
       addMessage({
         type: 'doctor',
         content: result.doctor_response,
-        audioUrl: result.audio_url ? apiUrl(result.audio_url) : null,
+        audioUrl: !voice && result.audio_url ? apiUrl(result.audio_url) : null,
+        voice,
         autoPlay: true,
         specialistRecommendation: specialist,
         urgencyLevel: urgency,
@@ -131,7 +137,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         setLoadingMessage('');
       }
     }
-  }, [consent, ensureCase, language, onAssessed, t, textInput, transcription, vitalSigns]);
+  }, [consent, ensureCase, language, onAssessed, t, textInput, transcription, vitalSigns, voice]);
 
   const downloadAudio = async (audioUrl, timestamp) => {
     try {

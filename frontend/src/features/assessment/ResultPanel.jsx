@@ -4,6 +4,7 @@ import { ActionButton, ActionButtons, AudioLabel, AudioSection, CheckItem, Check
 import { UrgencyBannerView } from './UrgencyBannerView.jsx'
 import { FairnessMetrics } from './FairnessMetrics.jsx'
 import { AudioPlayer } from './AudioPlayer.jsx'
+import { SpokenReply } from './SpokenReply.jsx'
 import { ReasonList } from './ReasonList.jsx'
 import { ProblemReport } from './ProblemReport.jsx'
 import { ActionList, CallEmergency, ConflictNotice, LabTable } from './ResultDetails.jsx'
@@ -90,6 +91,13 @@ export function ResultPanel({ caseId, conversation, downloadAudio, fairnessMetri
                     <MessageContent>{message.content}</MessageContent>
 
                     <ProblemReport caseId={caseId} assessmentId={message.assessmentId} symptoms={message.symptomsSent} language={language} t={t} />
+
+                    {message.voice && (
+                      <AudioSection>
+                        <AudioLabel>🎵 {t.audio_title}</AudioLabel>
+                        <SpokenReply text={message.content} voice={message.voice} autoPlay={message.autoPlay} t={t} />
+                      </AudioSection>
+                    )}
 
                     {message.audioUrl && (
                       <AudioSection>

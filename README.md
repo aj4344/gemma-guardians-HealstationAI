@@ -129,8 +129,9 @@ Read [Deployment](#deployment) before exposing it to anyone else.
 - English, Hindi and Marathi for input, results and voice output
 - Deterministic safety rules ahead of the model (toxin lane, red flags, critical vitals)
 - Structured triage output with reasons, actions, specialist and confidence
-- Offline speech-to-text (faster-whisper) and text-to-speech (pyttsx3); a spoken reply is kept sealed under the
-  case's key for an hour and heard only through the case
+- Offline speech-to-text (faster-whisper). The reply is spoken by the browser's own voice when the device has one
+  for the language (nothing is made on the server); otherwise by offline text-to-speech (pyttsx3), kept sealed under
+  the case's key for an hour and heard only through the case
 - Offline facility list: emergency hospitals and which departments a facility lists. The list shipped with the
   product is a **prototype that nobody has checked**: every result says so, a capability the list does not state is
   shown as unknown (never "yes"), there are no named doctors, ratings or fees, and a travel time is only ever an
