@@ -261,21 +261,30 @@ class BlobStore:
 
     def iter_files(self) -> Iterator[tuple[str, str, Path]]:
         """Every blob or partial file on disk as (case id, blob id, path)."""
-        if not self.cases_dir.is_dir():
+        # A visit can be erased (its folder removed) while another request counts storage or the sweeper walks the
+        # tree. A folder that vanishes between listing and opening is simply gone: it must not fail an upload.
+        try:
+            case_dirs = list(self.cases_dir.iterdir())
+        except FileNotFoundError:
             return
-        for case_dir in self.cases_dir.iterdir():
-            if not case_dir.is_dir():
+        for case_dir in case_dirs:
+            try:
+                entries = list(case_dir.iterdir()) if case_dir.is_dir() else []
+            except (FileNotFoundError, NotADirectoryError):
                 continue
-            for path in case_dir.iterdir():
+            for path in entries:
                 name = path.name
                 blob_id = name.split(".", 1)[0]
                 yield case_dir.name, blob_id, path
 
     def iter_case_ids(self) -> Iterator[str]:
-        if self.cases_dir.is_dir():
-            for case_dir in self.cases_dir.iterdir():
-                if case_dir.is_dir():
-                    yield case_dir.name
+        try:
+            case_dirs = list(self.cases_dir.iterdir())
+        except FileNotFoundError:
+            return
+        for case_dir in case_dirs:
+            if case_dir.is_dir():
+                yield case_dir.name
 
 
 _ID_CHARS = frozenset("0123456789abcdef")

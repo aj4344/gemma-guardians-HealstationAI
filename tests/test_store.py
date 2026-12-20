@@ -217,3 +217,61 @@ def test_kek_loading_order_and_errors(tmp_path, monkeypatch):
     assert "not base64" not in str(error.value)
     with pytest.raises(KeyUnavailableError):
         load_kek(KekSettings(env_value=base64.b64encode(b"short").decode()))
+
+
+def test_a_key_file_the_server_cannot_read_is_reported_plainly(tmp_path, monkeypatch):
+    """A container user that does not own the secret file is the usual first-start mistake."""
+    monkeypatch.setattr(crypto, "_keyring", lambda: None)
+    key_file = tmp_path / "kek.key"
+    key_file.write_text(base64.b64encode(crypto.new_key()).decode())
+    real_read = type(key_file).read_text
+
+    def refuse(self, *args, **kwargs):
+        if self == key_file:
+            raise PermissionError(13, "Permission denied")
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(type(key_file), "read_text", refuse)
+    with pytest.raises(KeyUnavailableError) as error:
+        load_kek(KekSettings(file=key_file, auto_create=False))
+    message = str(error.value)
+    assert "cannot be read" in message and "Permission denied" in message and "docs/docker.md" in message
+    assert key_file.name not in message  # the message never carries the key or anything derived from it
+
+
+def test_a_binary_key_file_is_not_mistaken_for_a_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(crypto, "_keyring", lambda: None)
+    key_file = tmp_path / "kek.key"
+    key_file.write_bytes(b"\xff\xfe\x00binary")
+    with pytest.raises(KeyUnavailableError, match="not a key file"):
+        load_kek(KekSettings(file=key_file, auto_create=False))
+
+
+def test_counting_storage_survives_a_visit_being_erased_at_the_same_moment(tmp_path, monkeypatch):
+    """A load test caught this: erasing a visit while an upload counted storage gave that upload a 500."""
+    from pathlib import Path
+
+    blobs = BlobStore(tmp_path)
+    gone, kept = new_id(), new_id()
+    blobs.case_dir(gone).mkdir()
+    blobs.case_dir(kept).mkdir()
+    (blobs.case_dir(kept) / f"{new_id()}.hse").write_bytes(b"x" * 100)
+    real_iterdir = Path.iterdir
+
+    def racing(self):
+        if self.name == gone:
+            raise FileNotFoundError(2, "No such file or directory", str(self))  # erased after it was listed
+        return real_iterdir(self)
+
+    monkeypatch.setattr(Path, "iterdir", racing)
+    assert blobs.usage_bytes() == 100
+    assert [case for case, _blob, _path in blobs.iter_files()] == [kept]
+    assert set(blobs.iter_case_ids()) == {gone, kept}  # listing only needs the folder names
+
+
+def test_counting_storage_with_no_case_folder_at_all(tmp_path):
+    import shutil as _shutil
+
+    blobs = BlobStore(tmp_path)
+    _shutil.rmtree(blobs.cases_dir)
+    assert blobs.usage_bytes() == 0 and list(blobs.iter_case_ids()) == []
