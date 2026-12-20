@@ -224,5 +224,12 @@
   "auth_lock_button": "Lock",
   "auth_admin_title": "Administrator account",
   "auth_admin_note": "This account manages users and the audit log. It cannot open patient records. Sign in with a health worker or medical officer account to assess patients.",
-  "auth_emergency_call": "Medical emergency? Call 108 now — no sign-in needed"
+  "auth_emergency_call": "Medical emergency? Call 108 now — no sign-in needed",
+  "consent_title": "Patient consent",
+  "consent_read_notice": "Read the notice to the patient",
+  "consent_hide_notice": "Hide the notice",
+  "consent_draft": "Draft wording, not yet reviewed",
+  "consent_emergency_hint": "In an emergency the safety checks run even without consent.",
+  "consent_unavailable": "The notice could not be loaded. In an emergency the safety checks still run.",
+  "consent_emergency_used": "This was assessed without consent because it is an emergency. Record the patient's consent as soon as they are able."
 }

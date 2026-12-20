@@ -13,6 +13,7 @@ import pytest
 import uvicorn
 
 import api
+from healstation.consent.notice import NOTICE_VERSION
 from healstation.speech import response_audio, stt
 from healstation.triage import model_client
 
@@ -119,6 +120,11 @@ def test_burst_of_assessments_is_refused_with_retry_after_while_the_fast_path_an
 
     runtime.settings.timeout_llm_s = 30
     case_id = httpx.post(f"{server}/api/v2/cases", timeout=10).json()["case_id"]
+    httpx.post(
+        f"{server}/api/v2/cases/{case_id}/consent",
+        json={"method": "verbal_recorded", "notice_version": NOTICE_VERSION},
+        timeout=10,
+    ).raise_for_status()
 
     def assess(i):
         started = time.perf_counter()

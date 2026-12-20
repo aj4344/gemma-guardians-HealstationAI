@@ -80,6 +80,33 @@ export const eraseCase = (caseId, { keepalive = false } = {}) =>
     () => false,
   )
 
+// ── consent (PRIV-05) ───────────────────────────────────────────────────────────────────
+// The notice to read to the patient, in their language. `reviewed` is false until counsel has approved it.
+export const getNotice = async (language, fallback) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/consent/notice`), {
+      params: { language },
+      headers: headersFor(language),
+      timeout: 10000,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+export const recordConsent = async (caseId, { noticeVersion, language }, fallback) => {
+  try {
+    await axios.post(
+      apiUrl(`${V2}/cases/${caseId}/consent`),
+      { method: 'verbal_recorded', notice_version: noticeVersion, language },
+      { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 15000 },
+    )
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
 // ── attachments ─────────────────────────────────────────────────────────────────────────
 export const uploadAttachment = async (caseId, file, language, fallback, { onProgress, signal } = {}) => {
   const form = new FormData()
@@ -184,11 +211,28 @@ export const startAssessment = async (caseId, { symptoms, vitals, language, sour
       { symptoms_confirmed: symptoms, vitals: vitals || undefined, language, symptom_sources: sources?.length ? sources : undefined },
       { headers: headersFor(language, { 'Idempotency-Key': randomKey() }), timeout: 30000 },
     )
-    return { fastPath: data.fast_path, jobId: data.job_id, assessmentId: data.assessment_id, pendingReports: data.pending_reports || 0, queueFull: null }
+    return {
+      fastPath: data.fast_path,
+      jobId: data.job_id,
+      assessmentId: data.assessment_id,
+      pendingReports: data.pending_reports || 0,
+      consent: data.consent,
+      queueFull: null,
+      consentRequired: null,
+    }
   } catch (error) {
     const failure = toFailure(error, fallback)
-    if (failure.code === 'QUEUE_FULL' && failure.data?.fast_path) {
-      return { fastPath: failure.data.fast_path, jobId: null, assessmentId: failure.data.assessment_id, pendingReports: failure.data.pending_reports || 0, queueFull: failure }
+    // Both refusals still carry what the safety rules found: the worker sees it at once.
+    if ((failure.code === 'QUEUE_FULL' || failure.code === 'CONSENT_REQUIRED') && failure.data?.fast_path) {
+      return {
+        fastPath: failure.data.fast_path,
+        jobId: null,
+        assessmentId: failure.data.assessment_id,
+        pendingReports: failure.data.pending_reports || 0,
+        consent: failure.data.consent,
+        queueFull: failure.code === 'QUEUE_FULL' ? failure : null,
+        consentRequired: failure.code === 'CONSENT_REQUIRED' ? failure : null,
+      }
     }
     throw failure
   }

@@ -9,6 +9,7 @@ from healstation.api.v2 import (
     attachments,
     auth,
     cases,
+    consent,
     health,
     imaging,
     jobs,
@@ -22,6 +23,7 @@ router.include_router(auth.router)
 router.include_router(admin.router)
 router.include_router(quality.router)
 router.include_router(cases.router)
+router.include_router(consent.router)
 router.include_router(attachments.router)
 router.include_router(imaging.router)
 router.include_router(assist.router)

@@ -20,7 +20,7 @@ async function signIn(page, username, password = PASSWORD) {
 }
 
 async function acceptDisclaimer(page) {
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: /I Understand/ }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }

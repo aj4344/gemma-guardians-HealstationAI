@@ -1,10 +1,11 @@
 // A lab report in a visit: the worker uploads a PDF, and a critical value in it raises the result (PDF-04, FUS-03).
 import { expect, test } from '@playwright/test'
+import { agree } from './support.js'
 
 async function startConsultation(page, { language = /English/, accept = /I Understand/ } = {}) {
   await page.goto('/')
   await page.getByRole('button', { name: language }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: accept }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }
@@ -79,6 +80,7 @@ test('a normal report changes nothing and a mild complaint is still not called l
   await startConsultation(page)
   await page.locator('textarea').first().fill('Mild cough for two days')
   await attach(page, 'lab.pdf', pdf([`Reported on: ${today()}`, 'Potassium 4.1 mmol/L 3.5 - 5.1']))
+  await agree(page)
   await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
 
   await expect(page.getByTestId('lab-table').locator('tr[data-flag="critical"]')).toHaveCount(0)
@@ -101,6 +103,7 @@ test('a value the report gives no range for is not called normal', async ({ page
   await startConsultation(page)
   await page.locator('textarea').first().fill('Mild cough for two days')
   await attach(page, 'lab.pdf', pdf([`Reported on: ${today()}`, 'Sodium 140 mmol/L']))
+  await agree(page)
   await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
   const row = page.getByTestId('lab-table').locator('tbody tr').first()
   await expect(row).toHaveAttribute('data-flag', 'unknown')

@@ -9,7 +9,7 @@ const STAGES = {
   speaking: { stage: 'audio', message: 'stage_speaking' },
 }
 
-export function useConsultation({ language, t, transcription, textInput, vitalSigns, ensureCase, onAssessed }) {
+export function useConsultation({ language, t, transcription, textInput, vitalSigns, ensureCase, consent, onAssessed }) {
   const [conversation, setConversation] = useState([]);
   const [isGeneratingDiagnosis, setIsGeneratingDiagnosis] = useState(false);
   const [loadingStage, setLoadingStage] = useState('analyzing');
@@ -19,6 +19,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
   const [fairnessMetrics, setFairnessMetrics] = useState(null);
   const [fastPath, setFastPath] = useState(null);
   const [pendingReports, setPendingReports] = useState(0);
+  const [emergencyException, setEmergencyException] = useState(false);
   const work = useRef(null);
 
   const addMessage = (message) =>
@@ -37,18 +38,28 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     setIsGeneratingDiagnosis(true);
     setFastPath(null);
     setPendingReports(0);
+    setEmergencyException(false);
     setLoadingStage('analyzing');
     setLoadingMessage(t.stage_rules);
 
     try {
       const caseId = await ensureCase();
       const sources = [textInput && 'typed', transcription && 'transcript'].filter(Boolean);
+      await consent.ensureRecorded(caseId); // without it an emergency still goes ahead; the server decides
       const started = await startAssessment(caseId, { symptoms: patientText, language, sources }, t.network_error);
       setPendingReports(started.pendingReports);
+      setEmergencyException(started.consent === 'emergency_exception');
 
       // The safety rules have answered: show an emergency now, whatever the full assessment does next.
       setFastPath(started.fastPath);
       if (started.fastPath?.urgency === 'high') setUrgencyLevel('high');
+
+      if (started.consentRequired) {
+        // Nothing was kept. Show what the safety rules found, and ask for the patient's consent.
+        consent.markNeeded();
+        addMessage({ type: 'error', content: started.consentRequired.message });
+        return;
+      }
 
       if (!started.jobId) {
         // Queue full: the rules result above stands, the worker may try again in a moment.
@@ -117,7 +128,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
         setLoadingMessage('');
       }
     }
-  }, [ensureCase, language, onAssessed, t, textInput, transcription, vitalSigns]);
+  }, [consent, ensureCase, language, onAssessed, t, textInput, transcription, vitalSigns]);
 
   const downloadAudio = async (audioUrl, timestamp) => {
     try {
@@ -138,6 +149,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     work.current?.abort();
     work.current = null;
     setIsGeneratingDiagnosis(false);
+    setEmergencyException(false);
     setLoadingStage('analyzing');
     setLoadingMessage('');
     setConversation([]);
@@ -158,6 +170,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     fairnessMetrics,
     fastPath,
     pendingReports,
+    emergencyException,
     handleSubmit,
     downloadAudio,
     reset,

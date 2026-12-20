@@ -16,7 +16,7 @@ from healstation.security import context
 from healstation.security.logs import HygieneFormatter, JsonFormatter, redact
 from healstation.speech import stt
 from healstation.triage import model_client, pipeline
-from tests.helpers import audio_bytes, new_case, png_bytes, record, upload
+from tests.helpers import audio_bytes, new_case, png_bytes, record, record_consent, upload
 
 SENTINEL = "zebra-striped rash on my left elbow"
 LAT, LON = "18.520430", "73.856744"
@@ -113,6 +113,7 @@ def test_v2_case_assessment_and_job(caplog, runtime, monkeypatch):
     )
     client = TestClient(api.app)
     case_id = client.post("/api/v2/cases", json={"area": f"{SENTINEL} village", "age": 40}).json()["case_id"]
+    record_consent(client, case_id)
     body = client.post(f"/api/v2/cases/{case_id}/assess", json={"symptoms_confirmed": SENTINEL}).json()
     runtime.queue.wait(body["job_id"])
     client.get(f"/api/v2/jobs/{body['job_id']}")

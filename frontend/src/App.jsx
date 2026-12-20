@@ -30,6 +30,7 @@ import { FileUpload } from './features/attachments/FileUpload.jsx'
 import { ScanViewer } from './features/imaging/ScanViewer.jsx'
 import { useAssist } from './features/imaging/useAssist.js'
 import { SubmitSection } from './features/assessment/SubmitSection.jsx'
+import { useConsent } from './features/consent/useConsent.js'
 import { ResultPanel } from './features/assessment/ResultPanel.jsx'
 import { FindDoctorsButton, FindDoctorsButtonContainer, FindDoctorsDescription } from './features/case/styles.js'
 import { DiagnosisLoading } from './features/assessment/DiagnosisLoading.jsx'
@@ -57,6 +58,7 @@ function App() {
   const { apiStatus, sttHealth, modelState, isOnline } = useApiStatus(language, session.status === 'ready');
   const { caseId, ensureCase, currentCaseId, endVisit } = useCase(language, t.network_error);
   const recorder = useRecorder({ language, t, ensureCase });
+  const consent = useConsent({ language, t, enabled: session.status === 'ready' });
   const { textInput, setTextInput, vitalSigns, setVitalSigns, reset: resetIntake } = useIntake();
   const files = useAttachments({ language, t, ensureCase, currentCaseId });
   const assist = useAssist({ caseId, readyKey: files.readyKey, language });
@@ -82,6 +84,7 @@ function App() {
     fairnessMetrics,
     fastPath,
     pendingReports,
+    emergencyException,
     handleSubmit,
     downloadAudio,
     reset: resetConversation,
@@ -92,6 +95,7 @@ function App() {
     textInput,
     vitalSigns,
     ensureCase,
+    consent,
     onAssessed,
   });
 
@@ -113,6 +117,7 @@ function App() {
     resetConversation();
     recorder.reset();
     resetIntake();
+    consent.reset();
     files.reset();
     resetDoctorSearch();
     return endVisit();
@@ -199,7 +204,7 @@ function App() {
               <TextInput isGeneratingDiagnosis={isGeneratingDiagnosis} setTextInput={setTextInput} setVitalSigns={setVitalSigns} t={t} textInput={textInput} theme={theme} vitalSigns={vitalSigns} />
               <FileUpload addFiles={files.addFiles} assist={assist} items={files.items} readyCount={files.readyCount} removeItem={files.removeItem} retryItem={files.retryItem} t={t} theme={theme} />
               <ScanViewer assist={assist} caseId={caseId} language={language} scanKey={files.scanKey} t={t} />
-              <SubmitSection confirmed={recorder.confirmed} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
+              <SubmitSection confirmed={recorder.confirmed} consent={consent} emergencyException={emergencyException} handleSubmit={handleSubmit} hasFiles={files.items.length > 0} isGeneratingDiagnosis={isGeneratingDiagnosis} isTranscribing={recorder.isTranscribing} t={t} textInput={textInput} transcription={recorder.transcription} />
               {hasVisitData && <EndVisitButton onClick={resetConsultation} t={t} />}
             </PanelContent>
           </Panel>

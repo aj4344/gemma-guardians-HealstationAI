@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 import api
 from healstation.security import policy
 from tests.conftest import PASSWORD
+from tests.helpers import record_consent
 
 AUTH_CODES = {"UNAUTHORIZED", "FORBIDDEN", "CSRF_FAILED"}
 DOC_ROUTES = [("GET", "/docs"), ("GET", "/redoc"), ("GET", "/openapi.json"), ("GET", "/docs/oauth2-redirect")]
@@ -44,6 +45,7 @@ def world(hub, signin):
         "anon": TestClient(api.app, base_url="https://testserver"),
     }
     case = people["w1"].post("/api/v2/cases", json={"language": "en"}).json()["case_id"]
+    record_consent(people["w1"], case)
     started = people["w1"].post(f"/api/v2/cases/{case}/assess", json={"symptoms_confirmed": "mild cough for two days"})
     job = started.json()["job_id"]
     hub.queue.wait(job)

@@ -2,6 +2,7 @@
 // and a way to call 108 when it is HIGH — in each language, for each urgency the rules can produce here.
 // The suite runs with no AI model, so every result below comes from the safety rules and is deterministic.
 import { expect, test } from '@playwright/test'
+import { agree } from './support.js'
 
 const LANGUAGES = {
   en: {
@@ -36,9 +37,10 @@ const ALLOWED = /\b(AI|AM|PM|Gemma|HealStation|ASHA|BP|SpO2|bpm)\b/g
 async function assess(page, language, text) {
   await page.goto('/')
   await page.getByRole('button', { name: language.pick }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: language.accept }).click()
   await page.locator('textarea').first().fill(text)
+  await agree(page)
   await page.getByRole('button', { name: language.go }).click()
   await expect(page.getByTestId('actions')).toBeVisible()
   return page.getByTestId('result-panel')

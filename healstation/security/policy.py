@@ -64,10 +64,13 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", r"/api/v2/auth/logout", SESSION, "user.logout"),
     _rule("POST", r"/api/v2/auth/lock", SESSION, "device.lock"),
     _rule("POST", r"/api/v2/auth/password", SESSION, "user.password_change"),
+    _rule("GET", r"/api/v2/consent/notice", SESSION),
     # ── cases ────────────────────────────────────────────────────────────────
     _rule("POST", r"/api/v2/cases", CLINICAL, "case.create"),
     _rule("GET", _CASE, CASE, "case.view"),
     _rule("DELETE", _CASE, CASE, "case.erase"),
+    _rule("GET", _CASE + r"/consent", CASE),
+    _rule("POST", _CASE + r"/consent", CASE, "consent.record"),
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
     _rule("GET", _CASE + r"/assist", CASE),

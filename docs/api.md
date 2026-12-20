@@ -97,6 +97,18 @@ compared (its multipart boundary changes on every attempt), so use a **new key f
 Create body (all optional): `{"language": "en|hi|mr", "age": 0-130, "sex": "female|male|other|unknown",
 "area": "≤120 chars", "abha_number": "14 digits"}`. Cases expire after `CASE_RETENTION_DAYS`.
 
+### Notice and consent (PRIV-05)
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/v2/consent/notice?language=en\|hi\|mr` | `{version, language, reviewed, title, points[{heading, text}], agreement}` — the text to read to the patient, with this installation's retention period filled in |
+| POST | `/api/v2/cases/{case_id}/consent` | `201 {method, notice_version, language, at}` — body `{"method": "verbal_recorded" \| "signed", "notice_version": "<version>", "language"?}` |
+| GET | `/api/v2/cases/{case_id}/consent` | `{status: "recorded" \| "emergency_exception" \| "missing", current_notice_version, consents[]}` |
+
+`reviewed` is `false` until counsel and native-speaking clinicians have approved the wording (PRD D7); the app
+shows the notice as a draft until then. A consent for an old `notice_version` is refused with `NOTICE_OUTDATED`
+(409): the notice changed, so it has to be read again. `emergency_exception` cannot be recorded by a client.
+
 ### Attachments
 
 `POST /api/v2/cases/{case_id}/attachments` — `multipart/form-data` with exactly one file part. Accepted:
@@ -305,6 +317,17 @@ once with a fixed correction request, and if it is still invalid the rules-based
 
 `GET /api/v2/cases/{case_id}/assessments` lists a case's assessments with their fast-path and full results.
 
+**Consent comes first.** A case without a consent record cannot be assessed: the safety rules still run
+(in memory, nothing is kept) and the answer is `409 CONSENT_REQUIRED` carrying the `fast_path` result, with
+`job_id` and `assessment_id` null. The one exception is an emergency: if the rules rate the case `high`, the
+assessment goes ahead on the patient's vital interest, the case records `emergency_exception` (once, audited as
+`case.assess` with `consent=emergency_exception`) and the response says `"consent": "emergency_exception"`.
+The exception does not cover a later non-emergency assessment of the same case. Retrying with the same
+`Idempotency-Key` after consent is recorded runs the assessment (a 409 is not replayed). Uploads and voice
+recordings are accepted before consent — they are stored encrypted, expire with the case and are erased with
+it — only the assessment is gated. Consent records are deleted with the case; the audit log keeps the
+`consent.record` entries (who, which case reference, which notice version), never content.
+
 ### Live progress (Server-Sent Events)
 
 `GET /api/v2/jobs/{job_id}/events` streams one job's progress as `text/event-stream`:
@@ -349,6 +372,9 @@ in `/openapi.json`, answer with `Deprecation: true` and a `Link: </api/v2/cases>
 and will be removed in release 1.1 once the web app has moved to v2.
 
 ## Version 1 (deprecated)
+
+The v1 endpoints keep no patient data (nothing is stored), so they have no case to attach consent to and are not
+gated by it. They are deprecated and are removed in 1.1; the web app uses v2 only.
 
 ### 1. Core Health Endpoints
 ```

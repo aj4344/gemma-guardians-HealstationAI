@@ -22,7 +22,7 @@ const study = () =>
 async function start(page, { language = /English/, accept = /I Understand/ } = {}) {
   await page.goto('/')
   await page.getByRole('button', { name: language }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: accept }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }

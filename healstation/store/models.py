@@ -60,6 +60,20 @@ class Visit(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class Consent(Base):
+    """What the patient was told and how they agreed (PRIV-05). Holds no clinical content."""
+
+    __tablename__ = "consents"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    case_id: Mapped[str] = mapped_column(String(32), ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    notice_version: Mapped[str] = mapped_column(String(32))
+    method: Mapped[str] = mapped_column(String(24))  # verbal_recorded | signed | emergency_exception
+    language: Mapped[str] = mapped_column(String(8))
+    recorded_by: Mapped[str | None] = mapped_column(String(32))
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Attachment(Base):
     __tablename__ = "attachments"
     __table_args__ = (Index("ix_attachments_case_digest", "case_id", "content_digest"),)

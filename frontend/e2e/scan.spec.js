@@ -12,7 +12,7 @@ function ctStudy(slices = 20) {
 async function startConsultation(page) {
   await page.goto('/')
   await page.getByRole('button', { name: /English/ }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: /I Understand/ }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }
@@ -83,7 +83,7 @@ test('a CT study is shown de-identified, with windows and scrolling, and exports
 test('the viewer shows the study in Hindi and goes away when the visit ends', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /हिंदी/ }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: /मैं समझता हूं/ }).click()
   await attachStudy(page)
   const viewer = page.getByTestId('scan-series')

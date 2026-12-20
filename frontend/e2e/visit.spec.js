@@ -1,6 +1,7 @@
 // A whole visit through the real UI and the real v2 backend: uploads, voice, the emergency banner and what
 // happens to the patient's data when the visit ends (FE-03, PRIV-07).
 import { expect, test } from '@playwright/test'
+import { agree } from './support.js'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -11,7 +12,7 @@ const DEVANAGARI = /[\u0900-\u097F]/
 async function startConsultation(page, { language = /English/, accept = /I Understand/ } = {}) {
   await page.goto('/')
   await page.getByRole('button', { name: language }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: accept }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }
@@ -261,6 +262,7 @@ test.describe('the end of a visit (PRIV-07)', () => {
     const cases = trackCases(page)
     await startConsultation(page)
     await page.locator('textarea').first().fill('Mild headache for two days')
+    await agree(page)
     await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
     await expect(page.getByText('MEDIUM URGENCY:')).toBeVisible()
 
@@ -276,6 +278,7 @@ test.describe('the end of a visit (PRIV-07)', () => {
     const cases = trackCases(page)
     await startConsultation(page)
     await page.locator('textarea').first().fill('Mild headache for two days')
+    await agree(page)
     await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
     await expect(page.getByText('MEDIUM URGENCY:')).toBeVisible()
     expect((await request.get(`/api/v2/cases/${cases[0]}`)).status()).toBe(200)

@@ -231,6 +231,9 @@ gemma-guardians-HealstationAI/
 - CORS is limited to `CORS_ALLOW_ORIGINS`; error responses never include internal details.
 - Uploads are identified by their contents (not their name or declared type), size-limited while they stream, and
   photos are re-encoded without any metadata.
+- **Notice and consent (PRIV-05):** the worker reads a short notice (en/hi/mr, **draft wording pending legal
+  review**) to the patient and records agreement before the full assessment; an emergency found by the safety
+  rules goes ahead without it and is recorded as an exception. See [docs/api.md](docs/api.md).
 - **Single device:** the API binds to `127.0.0.1` and has no accounts, unless its owner sets a PIN
   (`python -m healstation.cli set-pin`): the app then locks after `DEVICE_LOCK_IDLE_MINUTES` of inactivity. **PHC hub (`DEPLOYMENT_MODE=hub`):**
   accounts with roles (health worker, medical officer, admin), Argon2id passwords, server-side sessions with

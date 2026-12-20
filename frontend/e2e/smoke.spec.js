@@ -1,6 +1,7 @@
 // Smoke test of the whole worker journey through the real UI and the real backend.
 // It pins behaviour that must survive the FE-01 restructuring: nothing here may change when files move.
 import { expect, test } from '@playwright/test'
+import { agree } from './support.js'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -10,7 +11,7 @@ const TINY_PNG = Buffer.from(
 async function startConsultation(page, { language = /English/, accept = /I Understand/ } = {}) {
   await page.goto('/')
   await page.getByRole('button', { name: language }).click()
-  await page.getByRole('checkbox').check()
+  await page.getByTestId('disclaimer-agree').check()
   await page.getByRole('button', { name: accept }).click()
   await expect(page.locator('textarea').first()).toBeVisible()
 }
@@ -54,6 +55,7 @@ test('an emergency in Hindi gets a Hindi alert', async ({ page }) => {
 test('without an AI model a mild complaint is assessed by the rules and is never reported as low', async ({ page }) => {
   await startConsultation(page)
   await page.locator('textarea').first().fill('Mild headache for two days')
+  await agree(page)
   await page.getByRole('button', { name: /Get Triage Assessment/ }).click()
 
   await expect(page.getByText('MEDIUM URGENCY:')).toBeVisible()
@@ -65,6 +67,7 @@ test('without an AI model a mild complaint is assessed by the rules and is never
 test('the model-offline notice and the urgency banner are in Marathi for a Marathi visit', async ({ page }) => {
   await startConsultation(page, { language: /मराठी/, accept: /मला समजले/ })
   await page.locator('textarea').first().fill('दोन दिवसांपासून सौम्य डोकेदुखी')
+  await agree(page)
   await page.getByRole('button', { name: /ट्राइएज मूल्यांकन मिळवा/ }).click()
   await expect(page.getByTestId('model-offline')).toContainText('AI मॉडेल उपलब्ध नव्हते')
   await expect(page.getByText('मध्यम तातडी:')).toBeVisible()

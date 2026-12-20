@@ -1,8 +1,9 @@
 import { FaHeartbeat } from 'react-icons/fa'
 import { Section, SectionTitle } from '../../components/layout.styles.js'
+import { PatientConsent } from '../consent/PatientConsent.jsx'
 import { DiagnosisButton, RecommendationBox, Spinner } from './styles.js'
 
-export function SubmitSection({ confirmed, handleSubmit, hasFiles, isGeneratingDiagnosis, isTranscribing, t, textInput, transcription }) {
+export function SubmitSection({ confirmed, consent, emergencyException, handleSubmit, hasFiles, isGeneratingDiagnosis, isTranscribing, t, textInput, transcription }) {
   return (
     <Section>
       <SectionTitle>{t.step3_title}</SectionTitle>
@@ -16,6 +17,8 @@ export function SubmitSection({ confirmed, handleSubmit, hasFiles, isGeneratingD
       )}
 
       {!confirmed && <p role="status">{t.transcript_needs_confirm}</p>}
+
+      <PatientConsent consent={consent} emergencyException={emergencyException} t={t} />
 
       <DiagnosisButton
         onClick={handleSubmit}

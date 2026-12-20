@@ -24,6 +24,7 @@ from healstation.speech import response_audio
 from healstation.store.assessments import AssessmentStore
 from healstation.store.blobs import BlobStore
 from healstation.store.cases import CaseStore
+from healstation.store.consents import ConsentStore
 from healstation.store.crypto import KekSettings, load_kek
 from healstation.store.db import Database
 from healstation.store.idempotency import IdempotencyStore
@@ -67,6 +68,7 @@ class Runtime:
         self.storage = StorageGuard(self.settings, self.blobs.usage_bytes)
         self.attachments = AttachmentService(self.cases, self.settings, self.storage)
         self.assessments = AssessmentStore(self.cases)
+        self.consents = ConsentStore(self.cases)
         self.labs = CaseLabs(self.attachments, self.settings)
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)

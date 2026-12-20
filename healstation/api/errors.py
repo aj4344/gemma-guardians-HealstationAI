@@ -83,6 +83,7 @@ REASON_CODES: dict[str, ReasonCode] = {
     "RATE_LIMITED": ReasonCode(429, retryable=True),
     "ACCOUNT_LOCKED": ReasonCode(423),
     "CONSENT_REQUIRED": ReasonCode(409),
+    "NOTICE_OUTDATED": ReasonCode(409),
 }
 
 

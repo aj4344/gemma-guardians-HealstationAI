@@ -450,6 +450,7 @@ const DisclaimerModal = ({ onAccept, language = 'en' }) => {
             <CheckboxLabel>
               <input
                 type="checkbox"
+                data-testid="disclaimer-agree"
                 checked={hasConsented}
                 onChange={(e) => setHasConsented(e.target.checked)}
               />

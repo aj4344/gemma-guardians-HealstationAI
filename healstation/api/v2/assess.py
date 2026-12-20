@@ -11,9 +11,11 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from healstation.api.deps import audit_object, current_principal
 from healstation.api.errors import envelope, request_language
 from healstation.api.idempotency import Idempotent
 from healstation.api.v2.cases import Language, load_case
+from healstation.consent.notice import NOTICE_VERSION
 from healstation.jobs.queue import QueueFull
 from healstation.runtime import Runtime, get_runtime
 from healstation.security.context import mark_sensitive
@@ -69,21 +71,24 @@ async def assess(case_id: str, body: AssessRequest, request: Request, runtime: R
     )
     if idem.replay:
         return idem.replay
+    principal = current_principal(request)
     try:
         status_code, content, headers = await anyio.to_thread.run_sync(
-            _start_assessment, runtime, case, body, language, vitals, request_language(request)
+            _start_assessment, runtime, case, body, language, vitals, request_language(request), principal.id
         )
     except BaseException:
         await idem.abandon()
         raise
-    if status_code == 429:
-        await idem.abandon()  # refused as retryable: the retry must really run
+    if status_code in (409, 429):
+        await idem.abandon()  # refused, and the retry must really run (after consent is recorded, or the queue drains)
     else:
         await idem.complete(status_code, content)
+    if content.get("consent") == "emergency_exception":
+        audit_object(request, f"case:{case_id}", {"consent": "emergency_exception"})
     return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
-def _start_assessment(runtime, case, body, language, vitals, response_language):
+def _start_assessment(runtime, case, body, language, vitals, response_language, recorded_by):
     case_id = case.id
     pending = runtime.labs.pending(case_id) + runtime.vision.pending(case_id)
     # Critical values already read from this case's reports count before any model runs (PDF-04, INV-1).
@@ -95,6 +100,19 @@ def _start_assessment(runtime, case, body, language, vitals, response_language):
         symptom_sources=body.symptom_sources,
         image_findings=runtime.vision.escalations(case_id),
     )
+
+    # Consent comes before anything is kept (PRIV-05). The safety rules above ran in memory and stored nothing:
+    # an emergency they found goes ahead on the patient's vital interest; anything else waits for consent, and
+    # the worker still sees what the rules found.
+    if not runtime.consents.has_consent(case_id):
+        if fast.get("urgency") != "high":
+            content = envelope("CONSENT_REQUIRED", response_language)
+            content.update(fast_path=fast, job_id=None, assessment_id=None, pending_reports=pending)
+            return 409, content, None
+        runtime.consents.record_emergency_exception(
+            case_id, notice_version=NOTICE_VERSION, language=language, recorded_by=recorded_by
+        )
+    consent = runtime.consents.status(case_id)
 
     digest = hashlib.sha256(
         json.dumps([body.symptoms_confirmed, vitals, language], ensure_ascii=False).encode()
@@ -114,10 +132,18 @@ def _start_assessment(runtime, case, body, language, vitals, response_language):
         job_id = runtime.queue.submit("assess", case_id, payload, ref_id=assessment_id)
     except QueueFull as full:
         content = envelope("QUEUE_FULL", response_language, full.retry_after_s)
-        content.update(fast_path=fast, job_id=None, assessment_id=assessment_id, pending_reports=pending)
+        content.update(
+            fast_path=fast, job_id=None, assessment_id=assessment_id, pending_reports=pending, consent=consent
+        )
         return 429, content, {"Retry-After": str(full.retry_after_s)}
     runtime.assessments.attach_job(assessment_id, job_id)
-    content = {"assessment_id": assessment_id, "fast_path": fast, "job_id": job_id, "pending_reports": pending}
+    content = {
+        "assessment_id": assessment_id,
+        "fast_path": fast,
+        "job_id": job_id,
+        "pending_reports": pending,
+        "consent": consent,
+    }
     return 200, content, None
 
 

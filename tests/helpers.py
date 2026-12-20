@@ -173,8 +173,18 @@ def run_asgi(app, method: str, path: str, chunks, headers: dict[str, str]):
     return status, body, consumed
 
 
-def new_case(client) -> str:
-    return client.post("/api/v2/cases").json()["case_id"]
+def record_consent(client, case_id: str, method: str = "verbal_recorded"):
+    from healstation.consent.notice import NOTICE_VERSION
+
+    return client.post(f"/api/v2/cases/{case_id}/consent", json={"method": method, "notice_version": NOTICE_VERSION})
+
+
+def new_case(client, *, consent: bool = True) -> str:
+    """A new case. The patient has agreed unless a test is about consent (PRIV-05)."""
+    case_id = client.post("/api/v2/cases").json()["case_id"]
+    if consent:
+        assert record_consent(client, case_id).status_code == 201
+    return case_id
 
 
 def random_id() -> str:
