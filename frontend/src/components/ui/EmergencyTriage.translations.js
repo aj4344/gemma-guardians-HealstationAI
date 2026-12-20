@@ -34,7 +34,9 @@ export const translations = {
     hasER: "Has ER",
     open24x7: "24/7",
     kmAway: "km away",
-    minsDrive: "mins drive",
+    travelEstimate: "about {minutes} min by road (estimate)",
+    listNotChecked: "Facility list not checked: phone the hospital before you go",
+    listCheckedAsOf: "Facility list checked {date}: still phone ahead",
     // Location messages
     locationEnabled: "📍 Location enabled - showing hospitals near you",
     locationRequired: "📍 Location permission required to find nearby hospitals",
@@ -76,7 +78,9 @@ export const translations = {
     hasER: "ER है",
     open24x7: "24/7",
     kmAway: "किमी दूर",
-    minsDrive: "मिनट ड्राइव",
+    travelEstimate: "सड़क से लगभग {minutes} मिनट (अनुमान)",
+    listNotChecked: "सुविधा सूची की जांच नहीं हुई है: जाने से पहले अस्पताल को फ़ोन करें",
+    listCheckedAsOf: "सुविधा सूची {date} को जांची गई: फिर भी पहले फ़ोन करें",
     // Location messages
     locationEnabled: "📍 स्थान सक्षम - आपके पास के अस्पताल दिखा रहे हैं",
     locationRequired: "📍 पास के अस्पताल खोजने के लिए स्थान अनुमति आवश्यक",
@@ -118,7 +122,9 @@ export const translations = {
     hasER: "ER आहे",
     open24x7: "24/7",
     kmAway: "किमी दूर",
-    minsDrive: "मिनिटे ड्राइव्ह",
+    travelEstimate: "रस्त्याने सुमारे {minutes} मिनिटे (अंदाज)",
+    listNotChecked: "सुविधा यादीची तपासणी झालेली नाही: जाण्यापूर्वी रुग्णालयाला फोन करा",
+    listCheckedAsOf: "सुविधा यादी {date} रोजी तपासली: तरीही आधी फोन करा",
     // Location messages
     locationEnabled: "📍 स्थान सक्षम - तुमच्या जवळची रुग्णालये दाखवत आहे",
     locationRequired: "📍 जवळची रुग्णालये शोधण्यासाठी स्थान परवानगी आवश्यक",

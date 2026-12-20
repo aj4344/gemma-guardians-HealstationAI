@@ -477,17 +477,25 @@ export const EmergencyTriage = ({
                           <FaMapMarkerAlt />
                           {hospital.distance_text || `${hospital.distance_km?.toFixed(1)} ${t.kmAway}`}
                         </div>
-                        <div className="detail">
-                          <FaClock />
-                          {hospital.estimated_travel_time || `${Math.round((hospital.distance_km || 0) * 2)} ${t.minsDrive}`}
-                        </div>
-                        {hospital.has_emergency_room && (
+                        {hospital.estimated_travel_minutes != null && (
+                          <div className="detail">
+                            <FaClock />
+                            {t.travelEstimate.replace('{minutes}', hospital.estimated_travel_minutes)}
+                          </div>
+                        )}
+                        {hospital.has_emergency_room === true && (
                           <span className="badge">{t.hasER}</span>
                         )}
-                        {hospital.is_24x7 && (
+                        {hospital.is_24x7 === true && (
                           <span className="badge">{t.open24x7}</span>
                         )}
                       </HospitalDetails>
+                      {!hospital.verified && (
+                        <div className="list-note" data-testid="hospital-list-note">{t.listNotChecked}</div>
+                      )}
+                      {hospital.verified && hospital.data_as_of && (
+                        <div className="list-note">{t.listCheckedAsOf.replace('{date}', hospital.data_as_of)}</div>
+                      )}
                     </HospitalCard>
                   ))}
                 </HospitalSection>

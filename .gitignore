@@ -47,6 +47,8 @@ yarn-error.log*
 
 # Case data (encrypted database and blobs) — never commit
 data/
+# ...except the facility list shipped with the product (healstation/facilities)
+!/healstation/facilities/data/
 
 # Audio outputs
 audio_outputs/

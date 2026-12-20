@@ -23,7 +23,7 @@ to a local Ollama server for Gemma 4. Decisions behind this layout are recorded 
 | `healstation/triage/localization.py` | User-facing triage text in en/hi/mr |
 | `healstation/triage/consensus.py` | Explainability summary across inputs |
 | `healstation/speech/` | faster-whisper STT, pyttsx3 TTS, response-audio files |
-| `healstation/directory/` | Static specialist directory |
+| `healstation/facilities/` | The facility list (hospitals, departments, capabilities that are true, false or unknown), nearest-facility search, the labelled travel-time estimate, and the registry importer |
 | `emergency_triage/` | HEART / BE-FAST / trauma scoring, triage levels, hospital routing, fairness metrics |
 
 Dependencies point inward: `api → triage`; `triage` imports nothing from the HTTP layer.

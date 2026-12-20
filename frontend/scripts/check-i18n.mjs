@@ -40,6 +40,8 @@ const locales = Object.fromEntries(LANGS.map((l) => [l, JSON.parse(fs.readFileSy
 compare('locales', locales)
 const { translations: emergency } = await import(pathToFileURL(path.join(src, 'components/ui/EmergencyTriage.translations.js')).href)
 compare('EmergencyTriage.translations', emergency)
+const { translations: facilityList } = await import(pathToFileURL(path.join(src, 'components/FacilityRecommendations.translations.js')).href)
+compare('FacilityRecommendations.translations', facilityList)
 
 // ── hardcoded English in JSX ─────────────────────────────────────────────────────
 // Files that are not part of the worker's clinical flow and have not been translated yet. Each entry is a

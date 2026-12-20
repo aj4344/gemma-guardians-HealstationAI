@@ -289,6 +289,13 @@ export const HospitalCard = styled(motion.div)`
     background: rgba(255, 255, 255, 0.08);
     border-color: #4CAF50;
   }
+
+  .list-note {
+    margin-top: 0.5rem;
+    color: #FBBF24;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
 `;
 
 export const HospitalName = styled.div`

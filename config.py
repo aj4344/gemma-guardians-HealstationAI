@@ -130,6 +130,11 @@ KEK_USE_KEYRING = env_bool("KEK_USE_KEYRING", True)
 # Mode A creates a key on first start; Mode B refuses to start without one.
 KEK_AUTO_CREATE = env_bool("KEK_AUTO_CREATE", not IS_HUB)
 
+# ── Facility list (CASE-06) ───────────────────────────────────────────────────
+# Hospitals and departments the product routes patients to. Empty uses the prototype list shipped with the product,
+# which has NOT been checked against any registry. Point this at a file made by scripts/import_facilities.py.
+FACILITIES_FILE = env_str("FACILITIES_FILE", "")
+
 # ── Retention (PRD Appendix A, decision D6) ───────────────────────────────────
 CASE_RETENTION_DAYS = env_int("CASE_RETENTION_DAYS", 30 if IS_HUB else 7)
 # De-identified follow-up outcomes (no case id, name or place) kept for the quality figures, then deleted.

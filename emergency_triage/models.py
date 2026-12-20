@@ -143,24 +143,28 @@ class EmergencyHospital(BaseModel):
     phone: str | None = None
     emergency_phone: str | None = None
 
-    # Distance
+    # Distance. The travel time is an estimate (never a booking or a dispatch): see healstation/facilities/eta.py
     distance_km: float
     distance_text: str
     estimated_travel_time: str | None = None
+    estimated_travel_minutes: int | None = None
 
-    # Capabilities
-    has_emergency_room: bool = Field(default=True)
-    has_icu: bool = Field(default=False)
-    has_cardiac_care: bool = Field(default=False)
-    has_stroke_unit: bool = Field(default=False)
-    has_trauma_center: bool = Field(default=False)
-    is_24x7: bool = Field(default=True)
+    # Capabilities: True, False or None. None means the facility list does not say, which is not the same as "no",
+    # and must never be shown as "yes".
+    has_emergency_room: bool | None = None
+    has_icu: bool | None = None
+    has_cardiac_care: bool | None = None
+    has_stroke_unit: bool | None = None
+    has_trauma_center: bool | None = None
+    is_24x7: bool | None = None
 
     # Metadata
     operator: str | None = None
-    operator_type: str | None = None  # "government", "private"
-    source: str = Field(default="OpenStreetMap")
+    operator_type: str | None = None  # "government", "private", ...
+    source: str = Field(default="")
     verified: bool = Field(default=False)
+    data_as_of: str | None = None  # when the facility list was last checked; None = never
+    verification_note: str | None = None
 
     # Matching score for routing
     match_score: int = Field(default=0, description="How well hospital matches needs")

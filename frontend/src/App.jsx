@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { ThemeProvider } from 'styled-components'
 import { FaUser } from 'react-icons/fa'
-import DoctorRecommendations from './components/DoctorRecommendations'
+import FacilityRecommendations from './components/FacilityRecommendations'
 import LocationPermission from './components/LocationPermission'
 import AboutSection from './components/ui/AboutSection'
 import AyushmanBharatCard from './components/ui/AyushmanBharatCard'
@@ -234,16 +234,16 @@ function App() {
         {showFindDoctorsButton && (
           <FindDoctorsButtonContainer>
             <FindDoctorsButton onClick={handleFindDoctors}>
-              {t.find_doctors_button}
+              {t.find_facilities_button}
             </FindDoctorsButton>
             <FindDoctorsDescription>
-              {t.find_doctors_desc}
+              {t.find_facilities_desc}
             </FindDoctorsDescription>
           </FindDoctorsButtonContainer>
         )}
 
         {showDoctorRecommendations && specialistRecommendation && userLocation && (
-          <DoctorRecommendations
+          <FacilityRecommendations
             userLocation={userLocation}
             recommendedSpecialty={specialistRecommendation}
             language={language}

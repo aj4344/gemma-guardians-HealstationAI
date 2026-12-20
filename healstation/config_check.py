@@ -77,7 +77,19 @@ def problems(settings: Settings, *, has_admin: Callable[[], bool] | None = None)
                 "No administrator account exists, so nobody could sign in. Create the first one on this machine: "
                 "python -m healstation.cli create-admin --username <name>"
             )
+    if settings.facilities_file.strip():
+        found.extend(_facility_list_problems(settings.facilities_file))
     return found
+
+
+def _facility_list_problems(path: str) -> list[str]:
+    from healstation.facilities import FacilityDataError, load
+
+    try:
+        load(path)
+    except FacilityDataError as exc:
+        return [f"FACILITIES_FILE cannot be used: {exc}"]
+    return []
 
 
 def warnings(settings: Settings) -> list[str]:
@@ -91,6 +103,11 @@ def warnings(settings: Settings) -> list[str]:
     if settings.enable_imaging_assist:
         found.append(
             "ENABLE_IMAGING_ASSIST is on: the AI's reading of scans is not validated (QA-05); never rely on it."
+        )
+    if not settings.facilities_file.strip():
+        found.append(
+            "FACILITIES_FILE is not set: patients are routed with the prototype facility list, which nobody has "
+            "checked. Import a registry extract (scripts/import_facilities.py) before field use."
         )
     if settings.is_hub and settings.kek_auto_create:
         found.append(

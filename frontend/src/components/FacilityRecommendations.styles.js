@@ -124,7 +124,7 @@ export const LoadingSpinner = styled.div`
   }
 `;
 
-export const DoctorGrid = styled.div`
+export const FacilityGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
   gap: 1.5rem;
@@ -146,19 +146,12 @@ export const DoctorGrid = styled.div`
   }
 `;
 
-export const DoctorCard = styled.div`
+export const FacilityCard = styled.div`
   background: ${props => props.theme.cardBg};
   border: 1px solid ${props => props.theme.border};
   border-radius: 15px;
   padding: 1.5rem;
   transition: all 0.3s ease;
-  cursor: pointer;
-  
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: ${props => props.theme.shadow};
-    border-color: ${props => props.theme.primary};
-  }
   
   ${media.md} {
     padding: 1.2rem;
@@ -171,14 +164,14 @@ export const DoctorCard = styled.div`
   }
 `;
 
-export const DoctorHeader = styled.div`
+export const FacilityHeader = styled.div`
   display: flex;
   align-items: flex-start;
   gap: 1rem;
   margin-bottom: 1rem;
 `;
 
-export const DoctorAvatar = styled.div`
+export const FacilityIcon = styled.div`
   width: 60px;
   height: 60px;
   border-radius: 50%;
@@ -192,7 +185,7 @@ export const DoctorAvatar = styled.div`
   flex-shrink: 0;
 `;
 
-export const DoctorInfo = styled.div`
+export const FacilityInfo = styled.div`
   flex: 1;
   
   h4 {
@@ -214,29 +207,54 @@ export const DoctorInfo = styled.div`
   }
 `;
 
-export const DoctorRating = styled.div`
+export const ListNotice = styled.div`
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  
-  .stars {
-    display: flex;
-    gap: 0.2rem;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 1rem 0 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: ${props => props.theme.text};
+  border: 1px solid ${props => (props.$checked ? props.theme.primary : '#B45309')};
+  background: ${props => (props.$checked ? 'transparent' : 'rgba(245, 158, 11, 0.12)')};
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
   }
-  
-  .rating-value {
-    font-weight: 600;
-    color: ${props => props.theme.text};
-  }
-  
-  .review-count {
+
+  .meta {
+    display: block;
+    margin-top: 0.25rem;
     color: ${props => props.theme.textSecondary};
-    font-size: 0.9rem;
+    font-size: 0.82rem;
   }
 `;
 
-export const DoctorDetails = styled.div`
+export const BadgeRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+
+  .badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid ${props => props.theme.border};
+    color: ${props => props.theme.textSecondary};
+  }
+
+  .badge.unchecked {
+    border-color: #B45309;
+    color: #B45309;
+  }
+`;
+
+export const FacilityDetails = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -256,7 +274,7 @@ export const DoctorDetails = styled.div`
   }
 `;
 
-export const DoctorActions = styled.div`
+export const FacilityActions = styled.div`
   display: flex;
   gap: 0.5rem;
   margin-top: 1rem;

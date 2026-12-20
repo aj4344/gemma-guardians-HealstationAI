@@ -21,8 +21,9 @@ from emergency_triage import (
 )
 from emergency_triage.fairness_engine import FairnessTracker
 from healstation.api.deps import current_principal
-from healstation.directory.doctors import search_doctors_by_city as advanced_search_city
-from healstation.directory.doctors import search_doctors_enhanced as advanced_search_doctors
+from healstation.facilities import FacilityDataError, active_dataset
+from healstation.facilities.directory import find_by_department as facility_search
+from healstation.facilities.directory import find_in_city as facility_search_city
 from healstation.security.context import mark_sensitive
 from healstation.speech import response_audio
 from healstation.speech.stt import (
@@ -401,104 +402,114 @@ async def get_voices():
     return get_available_voices()
 
 
-def format_directory_entry(entry: dict[str, Any], specialty: str) -> dict[str, Any]:
-    """Shape a static-directory entry for the UI.
+def format_facility_entry(entry: dict[str, Any], specialty: str) -> dict[str, Any]:
+    """Shape a facility-list entry for the UI.
 
-    Only facility-level data from the directory is passed through; fields the
-    directory cannot back up (ratings, fees, credentials, slots) are left for
-    the user to confirm with the facility.
+    A result is a facility that lists a department. It carries no person, rating, fee, qualification or appointment
+    slot, because the product holds none of those and will not invent them (INV-8). ``verified`` is true only when
+    the whole list has been attested as checked, and ``last_updated`` says how old the list is.
     """
-    distance_km = entry.get("user_distance_km", entry.get("distance_km"))
+    distance_km = entry.get("distance_km")
     phone = entry.get("phone") or "Contact facility directly"
+    address = entry.get("address") or "Address not available"
     return {
+        "id": entry.get("id"),
         "name": entry.get("name", "Medical Facility"),
         "specialty": entry.get("specialty", specialty),
-        "hospital": entry.get("hospital", entry.get("clinic_name", "Medical Center")),
-        "clinic_name": entry.get("hospital", entry.get("clinic_name", "Medical Center")),
-        "address": entry.get("address", "Address not available"),
-        "location": entry.get("address", "Location not available"),
+        "department": entry.get("department"),
+        "hospital": entry.get("hospital", "Medical Center"),
+        "clinic_name": entry.get("hospital", "Medical Center"),
+        "address": address,
+        "location": address,
+        "city": entry.get("city"),
         "latitude": entry.get("latitude"),
         "longitude": entry.get("longitude"),
-        "distance": round(distance_km, 1) if distance_km is not None else None,
-        "distance_km": round(distance_km, 1) if distance_km is not None else None,
-        "distance_text": entry.get("user_distance", entry.get("distance", "Distance unavailable")),
+        "distance": distance_km,
+        "distance_km": distance_km,
+        "distance_text": entry.get("distance_text", "Distance unavailable"),
         "phone": phone,
         "contact": phone,
-        "hours": entry.get("hours", "Contact facility for current hours"),
-        "available_today": entry.get("available_today", False),
-        "availability_status": entry.get("availability_status", "Contact for availability"),
-        "next_available": "Contact for appointment",
+        "hours": "Listed as open 24 hours" if entry.get("is_24x7") else "Contact facility for current hours",
+        "is_24x7": entry.get("is_24x7"),
+        "operator_type": entry.get("operator_type"),
+        "emergency": entry.get("emergency"),
         "rating": None,
         "review_count": None,
-        "consultation_fee": "Contact for current fees",
-        "qualification": "Contact facility for qualifications",
-        "experience": "Contact facility for experience",
-        "registration_number": "Contact facility for registration details",
-        "source": entry.get("source", "static_directory"),
-        "data_type": entry.get("data_type", "directory_listing"),
+        "source": entry.get("source", "facility_list"),
+        "data_type": entry.get("data_type", "facility_listing"),
         "verified": bool(entry.get("verified", False)),
         "verification_note": entry.get("verification_note", "Please verify current information with the facility."),
-        "safety_warning": "⚠️ Always call ahead to confirm doctor availability, fees, and appointment requirements",
-        "last_updated": entry.get("last_updated", "Not verified"),
+        "safety_warning": "⚠️ Always call ahead to confirm the department, opening hours and that they can receive the patient",
+        "last_updated": entry.get("last_updated"),
     }
+
+
+def _list_meta() -> dict[str, Any] | None:
+    """What the facility list says about itself, for the response; ``None`` when it cannot be read."""
+    try:
+        return active_dataset().meta.public()
+    except FacilityDataError:
+        logger.exception("Facility list unreadable")
+        return None
 
 
 @router.post("/api/search-doctors", response_model=DoctorSearchResponse)
 async def search_doctors_endpoint(request: DoctorSearchRequest):
-    """Find listed specialists near a location (offline static directory)."""
+    """Find facilities that list a department near a location (offline facility list; no named doctors)."""
     search_params = {
         "latitude": request.latitude,
         "longitude": request.longitude,
         "specialty": request.specialty,
         "radius": request.radius,
-        "sort_by": request.sort_by,
+        "sort_by": "distance",
         "limit": request.limit,
         "language": request.language,
-        "data_source": "static_directory",
+        "data_source": "facility_list",
         "verified": False,
     }
     try:
-        entries = await advanced_search_doctors(
+        entries = await facility_search(
             specialty=request.specialty,
             latitude=request.latitude,
             longitude=request.longitude,
             radius=request.radius,
-            sort_by=request.sort_by,
             limit=request.limit,
         )
     except Exception:
-        logger.exception("Doctor search failed")
+        logger.exception("Facility search failed")
         return DoctorSearchResponse(
             doctors=[], total_found=0, search_params={**search_params, "error": "search_failed"}
         )
 
-    doctors = [format_directory_entry(entry, request.specialty) for entry in entries]
+    meta = _list_meta()
+    search_params["verified"] = bool(meta and meta["verified"])
+    search_params["dataset"] = meta
+    doctors = [format_facility_entry(entry, request.specialty) for entry in entries]
     return DoctorSearchResponse(doctors=doctors, total_found=len(doctors), search_params=search_params)
 
 
 @router.post("/api/search-doctors-by-city", response_model=CitySearchResponse)
 async def search_doctors_by_city_endpoint(request: CitySearchRequest):
-    """Find listed specialists in a named Indian city (offline static directory)."""
+    """Find facilities that list a department in a named Indian city (offline facility list; no named doctors)."""
     search_params = {
         "city": request.city,
         "specialty": request.specialty,
-        "sort_by": request.sort_by,
+        "sort_by": "distance",
         "limit": request.limit,
         "language": request.language,
-        "data_source": "static_directory",
+        "data_source": "facility_list",
         "verified": False,
     }
     try:
-        entries = await advanced_search_city(
+        entries = await facility_search_city(
             city=request.city,
             specialty=request.specialty,
-            sort_by=request.sort_by,
             limit=request.limit,
             user_latitude=request.user_latitude,
             user_longitude=request.user_longitude,
         )
     except Exception:
-        logger.exception("City doctor search failed")
+        logger.exception("City facility search failed")
         return CitySearchResponse(
             doctors=[],
             total_found=0,
@@ -506,9 +517,12 @@ async def search_doctors_by_city_endpoint(request: CitySearchRequest):
             search_params={**search_params, "error": "search_failed"},
         )
 
+    meta = _list_meta()
+    search_params["verified"] = bool(meta and meta["verified"])
+    search_params["dataset"] = meta
     city_coordinates = next((e["city_coordinates"] for e in entries if e.get("city_coordinates")), None)
     doctors = [
-        {**format_directory_entry(entry, request.specialty), "city": request.city, "city_search": True}
+        {**format_facility_entry(entry, request.specialty), "city": request.city, "city_search": True}
         for entry in entries
     ]
     return CitySearchResponse(
@@ -674,8 +688,9 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
     """
     🏥 EMERGENCY HOSPITAL SEARCH
 
-    Find nearby hospitals with emergency capabilities.
-    Uses Overpass API (OpenStreetMap) with static database fallback.
+    Find nearby hospitals that the offline facility list says have an emergency room.
+    A capability the list does not state is reported as null (unknown), never as "yes";
+    ``dataset`` says where the list came from, how old it is and whether anyone has checked it.
 
     Returns hospitals sorted by:
     1. Capability match (ER, ICU, cardiac care, etc.)
@@ -694,6 +709,7 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
                 "required_capabilities": request.required_capabilities,
             },
             "nearest_with_er": hospitals[0].model_dump() if hospitals else None,
+            "dataset": _list_meta(),
         }
 
     except Exception:

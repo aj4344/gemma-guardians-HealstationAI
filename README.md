@@ -127,7 +127,10 @@ Read [Deployment](#deployment) before exposing it to anyone else.
 - Deterministic safety rules ahead of the model (toxin lane, red flags, critical vitals)
 - Structured triage output with reasons, actions, specialist and confidence
 - Offline speech-to-text (faster-whisper) and text-to-speech (pyttsx3)
-- Offline emergency-hospital list and specialist directory (facility-level, unverified listings are labelled)
+- Offline facility list: emergency hospitals and which departments a facility lists. The list shipped with the
+  product is a **prototype that nobody has checked**: every result says so, a capability the list does not state is
+  shown as unknown (never "yes"), there are no named doctors, ratings or fees, and a travel time is only ever an
+  *estimate*. Replace it with a registry extract (`scripts/import_facilities.py`, `FACILITIES_FILE`) before field use
 - Ayushman Bharat (PM-JAY) information card
 
 - One visit = one encrypted case on the device. Voice recordings, photos and the assessment are stored
@@ -211,7 +214,8 @@ details: [docs/api.md](docs/api.md).
 ## Configuration
 
 Every setting is optional and documented with its default in [`.env.example`](.env.example). Settings are
-read only in [`config.py`](config.py); real environment variables override `.env`.
+read only in [`config.py`](config.py); real environment variables override `.env`. The hospital and department
+list is configured with `FACILITIES_FILE`: see [docs/facilities.md](docs/facilities.md).
 
 ## Project structure
 
@@ -232,7 +236,7 @@ gemma-guardians-HealstationAI/
 │   ├── referral/           #   referral slip: what goes on it (content), how it is drawn (PDF)
 │   ├── evaluation/         #   vignette loader, safety metrics, release gate (QA-01..03)
 │   ├── speech/             #   speech-to-text, text-to-speech, response audio files
-│   ├── directory/          #   static specialist directory
+│   ├── facilities/         #   facility list: loader/validator, nearest search, travel-time estimate, importer
 │   └── assets/fonts/       #   Noto Sans / Noto Sans Devanagari (OFL)
 ├── emergency_triage/       # HEART / BE-FAST / trauma scoring, hospital routing, fairness metrics
 ├── eval/                   # labelled vignettes (unreviewed seed set); reports are git-ignored

@@ -45,6 +45,8 @@ class Settings:
     malware_scan_timeout_s: int = config.MALWARE_SCAN_TIMEOUT_S
     malware_scan_fail_open: bool = config.MALWARE_SCAN_FAIL_OPEN
 
+    facilities_file: str = config.FACILITIES_FILE
+
     case_retention_days: int = config.CASE_RETENTION_DAYS
     outcome_stats_retention_days: int = config.OUTCOME_STATS_RETENTION_DAYS
     retain_raw_uploads: bool = config.RETAIN_RAW_UPLOADS

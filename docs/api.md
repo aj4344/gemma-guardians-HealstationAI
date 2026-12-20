@@ -532,7 +532,12 @@ GET /api/audio-status/{filename} # { ready, status, file_size }
 GET /api/voices                  # supported TTS voices by language
 ```
 
-### 5. Doctor Discovery Endpoints
+### 5. Facility Discovery Endpoints
+
+These find **facilities that list a department**, from the offline facility list (CASE-06, CASE-07). They return no
+doctor names, ratings, reviews, fees, qualifications or appointment slots, because the product holds none and will
+not make them up. The endpoint names (`search-doctors…`) are kept for older clients.
+
 ```
 POST /api/search-doctors
 Content-Type: application/json
@@ -541,9 +546,8 @@ Body:
 {
   "latitude": 18.5204,
   "longitude": 73.8567,
-  "specialty": "cardiologist",
-  "radius": 25000,
-  "sort_by": "distance|rating|reviews|availability|experience",
+  "specialty": "cardiologist",     // or a department word: cardiology, heart, eye, ...
+  "radius": 25000,                 // metres; at most 200 km
   "limit": 20,
   "language": "en"
 }
@@ -555,15 +559,26 @@ Content-Type: application/json
 
 Body:
 {
-  "city": "Mumbai",
+  "city": "Mumbai",                // a city the product knows; an unknown city returns an empty list, not a guess
   "specialty": "dermatologist",
-  "sort_by": "distance|rating|reviews|availability|experience",
   "limit": 20,
   "language": "en",
-  "user_latitude": 18.5204,
+  "user_latitude": 18.5204,        // optional: distances are then measured from the worker
   "user_longitude": 73.8567
 }
 ```
+
+Both answer `{doctors: [...], total_found, search_params}` (the city search also has `city_coordinates`). Each entry
+is a facility: `id, name, specialty, department, address, city, phone, latitude, longitude, distance_km,
+distance_text, hours, is_24x7, operator_type, emergency, source, verified, verification_note, last_updated`.
+`rating` and `review_count` are always `null`. Results are nearest first; `sort_by` is accepted and ignored, since
+distance is the only honest order. A facility appears only when the list **states** the department; a facility
+whose departments are unknown is not returned.
+
+`search_params.dataset` says what the list is: `{name, version, source, licence, as_of, verified, note}`.
+`verified` is true only when an operator attested, at import, that the list was checked against its source;
+`as_of` is `null` when nobody has said how old it is. The list shipped with the product is a prototype and reports
+`verified: false`.
 
 ### 6. Emergency Triage Endpoints
 ```
@@ -598,5 +613,14 @@ GET  /api/emergency-triage/quick     # deprecated: puts symptoms in the URL / ac
 POST /api/emergency-hospitals
 GET /api/emergency-info
 ```
+
+`POST /api/emergency-hospitals` (and the `hospitals` in an emergency-triage answer) lists facilities the list says
+**have an emergency room**; a facility whose emergency room is not stated is left out. Each hospital has
+`has_emergency_room, has_icu, has_cardiac_care, has_stroke_unit, has_trauma_center, is_24x7` as `true`, `false` or
+`null` (not known: never read it as "yes"), `verified`, `data_as_of`, and
+`estimated_travel_minutes` with `estimated_travel_time` (`"about 25 min (estimate)"`). The estimate is the
+straight-line distance times 1.4 divided by an assumed speed for the hour (25–35 km/h), rounded up to 5 minutes. It
+is not measured, and the product never books, requests or dispatches an ambulance: the worker calls 108. The
+answer also carries `dataset`, as above.
 
 

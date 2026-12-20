@@ -71,22 +71,26 @@ def test_directory_results_do_not_claim_unverified_data():
         "/api/search-doctors",
         json={"latitude": 18.5204, "longitude": 73.8567, "specialty": "nephrologist"},
     )
-    doctors = response.json()["doctors"]
+    body = response.json()
+    doctors = body["doctors"]
     assert doctors
     for doctor in doctors:
         assert doctor["verified"] is False
         assert doctor["rating"] is None
         assert doctor["review_count"] is None
-        assert doctor["next_available"] == "Contact for appointment"
-        assert "Contact" in doctor["consultation_fee"]
         assert isinstance(doctor["distance"], float)
+        # A facility, not a person: nothing the product cannot back up.
+        for invented in ("consultation_fee", "qualification", "experience", "registration_number", "next_available"):
+            assert invented not in doctor
+    assert body["search_params"]["verified"] is False
+    assert body["search_params"]["dataset"]["verified"] is False
 
 
 def test_search_errors_do_not_leak_exception_text(monkeypatch):
     async def _boom(**kwargs):
         raise RuntimeError("database password=hunter2")
 
-    monkeypatch.setattr(v1, "advanced_search_doctors", _boom)
+    monkeypatch.setattr(v1, "facility_search", _boom)
     response = client.post(
         "/api/search-doctors",
         json={"latitude": 18.5, "longitude": 73.8, "specialty": "cardiologist"},
