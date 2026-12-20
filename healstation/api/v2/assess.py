@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Literal
 
 import anyio
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from healstation.api.deps import audit_object, current_principal
-from healstation.api.errors import envelope, request_language
+from healstation.api.errors import ApiError, envelope, request_language
 from healstation.api.idempotency import Idempotent
-from healstation.api.v2.cases import Language, load_case
+from healstation.api.v2.cases import ID_PATTERN, Language, load_case
 from healstation.consent.notice import NOTICE_VERSION
 from healstation.jobs.queue import QueueFull
 from healstation.runtime import Runtime, get_runtime
@@ -44,6 +45,13 @@ class AssessRequest(BaseModel):
         default_factory=lambda: ["typed"],
         max_length=2,
         description="Where the confirmed symptom text came from; reasons derived from it cite these (FUS-03).",
+    )
+    speech: Literal["server", "none"] = Field(
+        "server",
+        description=(
+            "'none' when the device speaks the reply itself (browser speech synthesis, TTS-01): no server audio is "
+            "made or kept. 'server' (default) makes an offline spoken reply, kept sealed for an hour (TTS-02)."
+        ),
     )
 
 
@@ -127,6 +135,7 @@ def _start_assessment(runtime, case, body, language, vitals, response_language, 
         "sex": case.sex,
         "fast_path": fast,
         "symptom_sources": body.symptom_sources,
+        "speech": body.speech,
     }
     try:
         job_id = runtime.queue.submit("assess", case_id, payload, ref_id=assessment_id)
@@ -151,3 +160,52 @@ def _start_assessment(runtime, case, body, language, vitals, response_language, 
 def list_assessments(case_id: str, runtime: Runtime = Depends(get_runtime)):
     load_case(runtime, case_id)
     return {"assessments": runtime.assessments.list(case_id)}
+
+
+_RANGE = re.compile(r"bytes=(\d*)-(\d*)")
+
+
+def _byte_range(header: str | None, size: int) -> tuple[int, int] | None:
+    """The (first, last) bytes asked for by a single-range header; None means "send all of it".
+
+    A header we cannot serve in parts (several ranges, or one outside the reply) is ignored, which RFC 9110 allows.
+    """
+    match = _RANGE.fullmatch((header or "").strip())
+    if match is None:
+        return None  # no header, or a form we do not serve in parts (several ranges): send the whole reply
+    start, end = match.groups()
+    if start == "" and end == "":
+        return None
+    if start == "":  # the last N bytes
+        first, last = max(0, size - int(end)), size - 1
+    else:
+        first, last = int(start), min(int(end) if end else size - 1, size - 1)
+    if first >= size or first > last:
+        return None
+    return first, last
+
+
+@router.get("/{case_id}/assessments/{assessment_id}/speech")
+def spoken_response(
+    case_id: str,
+    assessment_id: str,
+    request: Request,
+    runtime: Runtime = Depends(get_runtime),
+):
+    """The spoken reply for an assessment, decrypted on the way out (TTS-02). Gone an hour after it was made."""
+    load_case(runtime, case_id)
+    if not ID_PATTERN.fullmatch(assessment_id):
+        raise ApiError("NOT_FOUND")
+    opened = runtime.spoken.open(case_id, assessment_id)
+    if opened is None:
+        raise ApiError("NOT_FOUND")
+    reader, size = opened
+    with reader:
+        audio = reader.readall()  # a spoken reply is small (MAX_SPOKEN_BYTES); no browser seeks without ranges
+    headers = {"Accept-Ranges": "bytes", "Content-Disposition": "inline"}
+    span = _byte_range(request.headers.get("range"), len(audio))
+    if span is None:
+        return Response(audio, media_type="audio/wav", headers=headers)
+    first, last = span
+    headers["Content-Range"] = f"bytes {first}-{last}/{len(audio)}"
+    return Response(audio[first : last + 1], status_code=206, media_type="audio/wav", headers=headers)

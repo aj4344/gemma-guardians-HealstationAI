@@ -81,6 +81,7 @@ RULES: tuple[Rule, ...] = (
     _rule("POST", _CASE + r"/referral", CASE, "referral.export"),
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
+    _rule("GET", _CASE + r"/assessments/[0-9a-zA-Z_-]{1,64}/speech", CASE),
     _rule("POST", _CASE + r"/assessments/[0-9a-zA-Z_-]{1,64}/problem-report/preview", CASE),
     _rule("POST", _CASE + r"/assessments/[0-9a-zA-Z_-]{1,64}/problem-report", CASE, "problem_report.create"),
     _rule("GET", _CASE + r"/assist", CASE),

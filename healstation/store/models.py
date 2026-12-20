@@ -156,6 +156,19 @@ class Derivative(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class SpokenResponse(Base):
+    """A generated spoken reply, sealed in the case's blob store (TTS-02). Short-lived: expires after an hour."""
+
+    __tablename__ = "spoken_responses"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # also the blob id
+    case_id: Mapped[str] = mapped_column(String(32), ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    assessment_id: Mapped[str] = mapped_column(String(32), index=True)
+    size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class Assessment(Base):
     __tablename__ = "assessments"
 

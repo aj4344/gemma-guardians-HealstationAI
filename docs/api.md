@@ -397,6 +397,20 @@ event ("history of stroke", "पिछले साल … पड़ा था")
 `emergency_action_block` is `null`. It is never `null` urgency and never `low` (see `docs/evaluation.md`,
 `red-flags-v4`).
 
+`speech` (`"server"` default, or `"none"`) says who speaks the reply (TTS-01). A device that can speak it itself
+(the browser's speech synthesis, with a voice for the language) sends `"none"`: no audio is made or kept on the
+server. With `"server"` and `LOCAL_TTS_ENABLED`, the full result carries `audio_url`, which is
+`GET /api/v2/cases/{case_id}/assessments/{assessment_id}/speech` (below); it is `null` when the engine produced
+nothing, and a missing voice never fails the assessment.
+
+`GET /api/v2/cases/{case_id}/assessments/{assessment_id}/speech` (TTS-02) — the spoken reply as `audio/wav`,
+decrypted on the way out and served only to someone who may open the case (a worker for their own case, a
+medical officer for their facility's; never an admin). It is sealed under the case's key, supports a single
+`Range` (for seeking), and is gone after `AUDIO_RETENTION_SECONDS` (an hour by default), when the case is erased
+or when the sweeper runs: `404` after that. The engine writes into a private temporary directory that is removed
+before the request returns; no spoken reply is left on disk in the clear. (The v1 `/api/audio/{filename}` files are
+unchanged and are removed with v1.)
+
 The full result carries `conflict` (boolean) and `conflicts[]` (FUS-04): when the worker's words are explicitly
 mild ("just a mild cold", "हल्की सर्दी") but the vital signs, a report value or an AI picture warning is critical,
 each pair is listed as `{kind: "text_vs_vitals" | "text_vs_report" | "text_vs_image", between: ["symptoms",

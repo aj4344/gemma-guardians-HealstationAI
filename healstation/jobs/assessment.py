@@ -248,9 +248,16 @@ def assessment_spec(runtime: Runtime) -> JobSpec:
         )
         result["model_state"] = model_state
 
-        if response_audio.LOCAL_TTS_ENABLED:
+        # TTS-01/02: a device that can speak the reply itself asks for no server audio ("none"); otherwise it is
+        # synthesized into a private temporary directory and kept only sealed under the case's key.
+        if response_audio.LOCAL_TTS_ENABLED and p.get("speech", "server") == "server":
             ctx.progress("speaking", 0.9)
-            result["audio_url"] = response_audio.generate_response_audio(result["doctor_response"], p["language"])
+            audio = response_audio.synthesize(result["doctor_response"], p["language"])
+            if audio:
+                runtime.spoken.put(ctx.case_id, p["assessment_id"], audio)
+                result["audio_url"] = f"/api/v2/cases/{ctx.case_id}/assessments/{p['assessment_id']}/speech"
+            else:
+                result["audio_url"] = None
         ctx.check()
         runtime.assessments.complete(ctx.case_id, p["assessment_id"], result)
         return result

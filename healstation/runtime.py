@@ -34,6 +34,7 @@ from healstation.store.keys import KeyService
 from healstation.store.models import utcnow
 from healstation.store.problem_reports import ProblemReportStore
 from healstation.store.retention import Sweeper
+from healstation.store.speech import SpokenResponseStore
 from healstation.vision.service import CaseVision
 
 logger = logging.getLogger("healstation")
@@ -74,6 +75,7 @@ class Runtime:
         self.consents = ConsentStore(self.cases)
         self.follow_ups = FollowUpStore(self.cases)
         self.problem_reports = ProblemReportStore(self.cases)
+        self.spoken = SpokenResponseStore(self.cases, self.settings.audio_retention_seconds)
         self.labs = CaseLabs(self.attachments, self.settings)
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)

@@ -129,7 +129,8 @@ Read [Deployment](#deployment) before exposing it to anyone else.
 - English, Hindi and Marathi for input, results and voice output
 - Deterministic safety rules ahead of the model (toxin lane, red flags, critical vitals)
 - Structured triage output with reasons, actions, specialist and confidence
-- Offline speech-to-text (faster-whisper) and text-to-speech (pyttsx3)
+- Offline speech-to-text (faster-whisper) and text-to-speech (pyttsx3); a spoken reply is kept sealed under the
+  case's key for an hour and heard only through the case
 - Offline facility list: emergency hospitals and which departments a facility lists. The list shipped with the
   product is a **prototype that nobody has checked**: every result says so, a capability the list does not state is
   shown as unknown (never "yes"), there are no named doctors, ratings or fees, and a travel time is only ever an
@@ -246,7 +247,7 @@ gemma-guardians-HealstationAI/
 │   ├── firstaid/           #   first-aid guides (versioned draft text, en/hi/mr) and which to suggest
 │   ├── referral/           #   referral slip: what goes on it (content), how it is drawn (PDF)
 │   ├── evaluation/         #   vignette loader, safety metrics, release gate (QA-01..03)
-│   ├── speech/             #   speech-to-text, text-to-speech, response audio files
+│   ├── speech/             #   speech-to-text, text-to-speech (sealed spoken replies live in store/speech.py)
 │   ├── facilities/         #   facility list: loader/validator, nearest search, travel-time estimate, importer
 │   └── assets/fonts/       #   Noto Sans / Noto Sans Devanagari (OFL)
 ├── emergency_triage/       # HEART / BE-FAST / trauma scoring, hospital routing, fairness metrics

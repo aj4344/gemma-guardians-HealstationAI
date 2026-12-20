@@ -5,7 +5,7 @@ Runs at startup and every SWEEP_INTERVAL_SECONDS:
 - removes partial uploads, orphaned blobs and directories of erased cases
   (at startup at once: nothing can still be writing; later only once stale);
 - prunes finished jobs and idempotency records after a day;
-- deletes spoken-response audio past AUDIO_RETENTION_SECONDS;
+- deletes spoken-response audio past AUDIO_RETENTION_SECONDS (sealed replies, and the older plain files of v1);
 - deletes de-identified follow-up outcomes past OUTCOME_STATS_RETENTION_DAYS;
 - deletes problem-report snapshots past PROBLEM_REPORT_RETENTION_DAYS.
 """
@@ -22,7 +22,7 @@ from sqlalchemy import delete, select
 
 from healstation.ingest.service import QUARANTINED, RECEIVING
 from healstation.store.blobs import PARTIAL_SUFFIX
-from healstation.store.models import Attachment, Derivative, IdempotencyKey
+from healstation.store.models import Attachment, Derivative, IdempotencyKey, SpokenResponse
 
 if TYPE_CHECKING:
     from healstation.runtime import Runtime
@@ -50,6 +50,7 @@ class Sweeper:
             "jobs_pruned": 0,
             "outcomes_pruned": 0,
             "reports_pruned": 0,
+            "speech_pruned": 0,
         }
         cases = self.runtime.cases
         for case_id in cases.expired_case_ids():
@@ -67,6 +68,7 @@ class Sweeper:
         counts["reports_pruned"] = self.runtime.problem_reports.prune(
             self.runtime.settings.problem_report_retention_days
         )
+        counts["speech_pruned"] = self.runtime.spoken.prune()
         if self.audio_cleanup is not None:
             self.audio_cleanup()
         if any(counts.values()):
@@ -92,6 +94,7 @@ class Sweeper:
                 blob_id
                 for blob_id in session.scalars(select(Attachment.raw_blob_id)).all()
                 + session.scalars(select(Derivative.blob_id)).all()
+                + session.scalars(select(SpokenResponse.id)).all()
                 if blob_id
             }
         removed = 0

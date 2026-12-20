@@ -24,6 +24,7 @@ from healstation.store.models import (
     Derivative,
     IdempotencyKey,
     Job,
+    SpokenResponse,
     Visit,
     utcnow,
 )
@@ -162,7 +163,7 @@ class CaseStore:
             self.keys.destroy_case_key(session, case_id)
             case.key_id = None
         with self.db.session() as session:
-            for model in (IdempotencyKey, Derivative, Assessment, Job, Attachment, Visit, Consent):
+            for model in (IdempotencyKey, Derivative, Assessment, Job, Attachment, Visit, Consent, SpokenResponse):
                 session.execute(delete(model).where(model.case_id == case_id))
             case = session.get(Case, case_id)
             case.status = "erased"

@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import tempfile
 import time
 import uuid
 
@@ -41,6 +42,36 @@ def generate_response_audio(text: str, language: str) -> str | None:
         logger.warning("TTS: audio file missing or empty")
         return None
     return f"/api/audio/{os.path.basename(generated_path)}"
+
+
+# A spoken reply is a few paragraphs; anything bigger is a fault, and the sealed copy is read back whole.
+MAX_SPOKEN_BYTES = 16 * 1024 * 1024
+
+
+def synthesize(text: str, language: str) -> bytes | None:
+    """Speak ``text`` offline and return the WAV bytes, or None if nothing usable was produced (TTS-02).
+
+    The engine needs a file to write to, so it gets one in a private temporary directory that is removed before this
+    returns: no spoken reply is ever left on disk in the clear.
+    """
+    if not LOCAL_TTS_ENABLED:
+        return None
+    with tempfile.TemporaryDirectory(prefix="healstation-tts-") as scratch:  # created 0700
+        output_path = os.path.join(scratch, "reply.wav")
+        try:
+            generated = text_to_speech_for_api(text=text, output_path=output_path, language=language)
+        except Exception:
+            logger.exception("TTS generation failed")
+            return None
+        if not generated or not os.path.isfile(generated):
+            logger.warning("TTS: audio file missing")
+            return None
+        size = os.path.getsize(generated)
+        if size == 0 or size > MAX_SPOKEN_BYTES:
+            logger.warning("TTS: audio file empty or too large")
+            return None
+        with open(generated, "rb") as handle:
+            return handle.read()
 
 
 # Utility Functions

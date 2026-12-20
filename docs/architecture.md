@@ -24,7 +24,7 @@ to a local Ollama server for Gemma 4. Decisions behind this layout are recorded 
 | `healstation/quality/` | Problem-report snapshots: the whitelist that builds them and the scrubber that removes direct identifiers from free text |
 | `healstation/triage/localization.py` | User-facing triage text in en/hi/mr |
 | `healstation/triage/consensus.py` | Explainability summary across inputs |
-| `healstation/speech/` | faster-whisper STT, pyttsx3 TTS, response-audio files |
+| `healstation/speech/` | faster-whisper STT, pyttsx3 TTS (v2 replies are made in a private temporary directory and sealed by `store/speech.py`) |
 | `healstation/facilities/` | The facility list (hospitals, departments, capabilities that are true, false or unknown), nearest-facility search, the labelled travel-time estimate, and the registry importer |
 | `emergency_triage/` | HEART / BE-FAST / trauma scoring, triage levels, hospital routing, fairness metrics |
 
