@@ -1,0 +1,44 @@
+# TLS for a PHC hub (Mode B, ADR-004, IAM-06).
+#
+# Caddy listens on the clinic network, terminates TLS with a certificate from its own local certificate authority
+# and hands requests to the API on this machine's loopback address. The API itself is never exposed.
+# Setup, and how to put the local CA on each tablet: docs/mode-b.md.
+#
+#   caddy run --config deploy/caddy/Caddyfile
+#
+# Settings (environment variables, all optional):
+#   HEALSTATION_HOSTNAME  the name tablets type; it must resolve on the clinic network   (default healstation.local)
+#   HEALSTATION_UPSTREAM  where the API listens                                          (default 127.0.0.1:8001)
+#   HEALSTATION_BIND      the address Caddy listens on; empty means every interface     (default empty)
+{
+	# The hub works offline: never ask a public certificate authority for anything, and send no telemetry.
+	local_certs
+	skip_install_trust
+	admin off
+}
+
+{$HEALSTATION_HOSTNAME:healstation.local} {
+	bind {$HEALSTATION_BIND:}
+	tls internal
+
+	# The largest upload is a CT study (MAX_DICOM_UPLOAD_MB, 300 by default); the API enforces the exact limits.
+	request_body {
+		max_size 320MB
+	}
+
+	reverse_proxy {$HEALSTATION_UPSTREAM:127.0.0.1:8001} {
+		# Progress events (Server-Sent Events) must reach the tablet as they happen, not in batches.
+		flush_interval -1
+		# A scan can take minutes to read; do not cut the request off while the API is working on it.
+		transport http {
+			response_header_timeout 10m
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# No access log on purpose: URLs carry case and job identifiers, and nothing here needs them (INV-4).
+}

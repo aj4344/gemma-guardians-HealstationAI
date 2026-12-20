@@ -72,6 +72,11 @@ CORS_ALLOW_ORIGINS = env_list(
     "CORS_ALLOW_ORIGINS",
     ["http://localhost:3000", "http://127.0.0.1:3000"],
 )
+# The API is only reachable through a TLS reverse proxy (Caddy; docs/mode-b.md). That is what lets it listen on an
+# address other than loopback, and it makes uvicorn believe the proxy's X-Forwarded-* headers.
+BEHIND_TLS_PROXY = env_bool("BEHIND_TLS_PROXY", False)
+# Addresses of the proxies whose X-Forwarded-* headers are believed: the proxy itself, normally on this machine.
+TRUSTED_PROXY_IPS = env_str("TRUSTED_PROXY_IPS", "127.0.0.1")
 # Built React app; served at "/" when present (see README → Production).
 FRONTEND_DIST_DIR = Path(env_str("FRONTEND_DIST_DIR", str(PROJECT_ROOT / "frontend" / "dist")))
 MAX_REQUEST_MB = env_int("MAX_REQUEST_MB", 60)

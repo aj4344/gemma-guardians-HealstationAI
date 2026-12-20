@@ -1,7 +1,7 @@
 # PHC hub (Mode B) — operating notes
 
-One machine at a Primary Health Centre serves several tablets on the local network. This page covers accounts
-and the audit log; TLS and device enrolment are added with the proxy (IAM-06).
+One machine at a Primary Health Centre serves several tablets on the local network. This page covers accounts,
+the audit log, TLS and putting the clinic's certificate on the tablets.
 
 ## First start
 
@@ -14,8 +14,57 @@ and the audit log; TLS and device enrolment are added with the proxy (IAM-06).
    ```
 
    There is no default account and no sign-up page. The CLI is the only way to create the first admin.
-3. Sign in as that admin and create accounts with `POST /api/v2/admin/users`, or from the CLI:
+3. Check the configuration: `python -m healstation.cli check-config`. The server runs the same checks at start-up and
+   refuses to start on a problem (listening on the network without the TLS proxy, a wildcard `CORS_ALLOW_ORIGINS`, a
+   hub without any administrator, a storage quota too small for a scan, sign-in settings that cannot work).
+4. Sign in as that admin and create accounts with `POST /api/v2/admin/users`, or from the CLI:
    `python -m healstation.cli create-user --username asha.sunita --role health_worker --facility phc-kothur`.
+
+## TLS: the proxy in front of the API (IAM-06)
+
+Tablets must never talk to the API in plain text. The API therefore stays on `127.0.0.1` and
+[Caddy](https://caddyserver.com) listens on the clinic network, terminates TLS and passes requests on. The
+server refuses to start on any other address unless `BEHIND_TLS_PROXY=true` (the API is reachable only through
+the proxy, for example inside a container) or `ALLOW_INSECURE_LAN=true` (development only).
+
+1. Install Caddy 2.8 or later from the project's releases (check the published checksum) or your package manager.
+2. Settings for the API: `DEPLOYMENT_MODE=hub`, `BEHIND_TLS_PROXY=true`, `TRUSTED_PROXY_IPS=127.0.0.1`. The proxy's
+   `X-Forwarded-*` headers are believed only from `TRUSTED_PROXY_IPS`; the session cookie is `Secure` on a hub.
+3. Start the proxy with the repository's configuration:
+
+   ```bash
+   HEALSTATION_HOSTNAME=healstation.local caddy run --config deploy/caddy/Caddyfile
+   ```
+
+   `HEALSTATION_HOSTNAME` is what tablets type. It must resolve on the clinic network: an entry on the clinic router,
+   or the hub's fixed IP address (`192.168.1.10`) used as the name, which needs no DNS at all. The Caddyfile says what
+   else can be set (`HEALSTATION_UPSTREAM`, `HEALSTATION_BIND`). It never contacts a public certificate authority,
+   keeps no access log (URLs carry case and job identifiers) and lets Server-Sent Events through unbuffered.
+4. Open ports 443 (and 80, which only redirects to 443) to the clinic network and nothing else. Port 8001 stays
+   closed to everyone but the proxy.
+
+### Enrolling a tablet
+
+The proxy signs its certificate with its own certificate authority. Each tablet must trust that authority once,
+or the browser will warn on every visit.
+
+1. Copy the authority's public certificate to the tablet: `pki/authorities/local/root.crt` inside Caddy's data
+   directory (`~/.local/share/caddy` on Linux, `%AppData%\Caddy` on Windows). **Never copy `root.key`.**
+2. Install it as a CA certificate: Android: Settings → Security → Encryption & credentials → Install a certificate
+   → CA certificate. Windows: import into "Trusted Root Certification Authorities". iPad: install the profile, then
+   Settings → General → About → Certificate Trust Settings → enable it.
+3. Browse to `https://<hostname>` and sign in.
+
+Trusting a certificate authority lets whoever holds its key impersonate **any** website to that tablet. Use tablets
+that are for HealStation, keep `root.key` on the hub (mode 0600, included in no backup that leaves the clinic), and
+if the hub or a tablet is lost, remove the certificate from the tablets and rebuild the authority.
+
+### What has and has not been tested
+
+Tested with Caddy 2.8.4 on Linux against this repository: TLS with the local authority, HTTP→HTTPS redirect, the
+HSTS header, a `Secure` session cookie after sign-in, a full case flow and Server-Sent Events through the proxy, and
+the server's refusal to start without an administrator. **Not tested:** Windows, name resolution on a real clinic
+network, enrolling Android or iPad devices, two tablets at once. Do that before relying on it.
 
 ## Roles
 

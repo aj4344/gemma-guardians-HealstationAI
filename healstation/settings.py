@@ -19,6 +19,10 @@ MB = 1024 * 1024
 @dataclass
 class Settings:
     deployment_mode: str = config.DEPLOYMENT_MODE
+    api_host: str = config.API_HOST
+    behind_tls_proxy: bool = config.BEHIND_TLS_PROXY
+    trusted_proxy_ips: str = config.TRUSTED_PROXY_IPS
+    cors_allow_origins: list[str] = field(default_factory=lambda: list(config.CORS_ALLOW_ORIGINS))
     data_dir: Path = config.DATA_DIR
     kek_env: str = config.HEALSTATION_KEK
     kek_file: Path | None = config.KEK_FILE

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import CORS_ALLOW_ORIGINS, FRONTEND_DIST_DIR, LOG_FORMAT, LOG_LEVEL, MAX_REQUEST_MB
-from healstation import __version__
+from healstation import __version__, config_check
 from healstation.api import v1, v2
 from healstation.api.auth_middleware import AuthMiddleware
 from healstation.api.errors import envelope, install_error_handlers, request_language, unhandled_response
@@ -56,6 +56,10 @@ async def lifespan(app: FastAPI):
     # directory stops the server at launch and interrupted jobs resume at once.
     if getattr(app.state, "runtime", None) is None:
         app.state.runtime = Runtime()
+    runtime = app.state.runtime
+    for warning in config_check.warnings(runtime.settings):
+        logger.warning(warning)
+    config_check.require_valid(runtime.settings, has_admin=runtime.auth.has_active_admin)
     app.state.runtime.start()
     yield
     runtime = getattr(app.state, "runtime", None)

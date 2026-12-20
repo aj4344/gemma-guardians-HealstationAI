@@ -242,7 +242,7 @@ gemma-guardians-HealstationAI/
   accounts with roles (health worker, medical officer, admin), Argon2id passwords, server-side sessions with
   CSRF protection and lockout, per-case access control, and a tamper-evident audit log — see
   [docs/mode-b.md](docs/mode-b.md). The web app has a sign-in screen, a PIN lock screen and clears the patient from the screen when a session ends.
-  The TLS proxy arrives next (PRD §6.7).
+  TLS and tablet enrolment: [docs/mode-b.md](docs/mode-b.md) (`deploy/caddy/Caddyfile`).
 - Known dependency issues are tracked in [docs/security-notes.md](docs/security-notes.md) — read SN-1 before
   deploying on Python 3.10.
 

@@ -126,9 +126,41 @@ def build_parser() -> argparse.ArgumentParser:
     pin.add_argument("--pin-stdin", action="store_true", help="read the PIN from standard input")
     sub.add_parser("clear-pin", help="single device: remove the PIN")
     sub.add_parser("audit-verify", help="check the audit log's hash chain (exit status 2 when it is broken)")
+    sub.add_parser(
+        "check-config", help="check the configuration without starting the server (exit status 1 on a problem)"
+    )
     tail = sub.add_parser("audit-tail", help="print the newest audit entries")
     tail.add_argument("--limit", type=int, default=20)
     return parser
+
+
+def check_config(runtime_factory: Callable) -> int:
+    """The startup checks, without starting anything (OPS-07). Works even when the case store cannot be opened."""
+    from healstation import config_check
+    from healstation.settings import Settings
+
+    runtime = None
+    try:
+        runtime = runtime_factory()
+        settings, has_admin = runtime.settings, runtime.auth.has_active_admin
+    except Exception as error:  # a missing key, an unwritable data directory...: reported, not a traceback
+        settings, has_admin = Settings(), None
+        print(f"PROBLEM: the case store could not be opened ({type(error).__name__}); see docs/mode-b.md and the log.")
+        failed = True
+    else:
+        failed = False
+    try:
+        for problem in config_check.problems(settings, has_admin=has_admin):
+            print(f"PROBLEM: {problem}")
+            failed = True
+        for warning in config_check.warnings(settings):
+            print(f"warning: {warning}")
+    finally:
+        if runtime is not None:
+            runtime.db.dispose()
+    if not failed:
+        print("The configuration is usable.")
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None, runtime_factory: Callable | None = None) -> int:
@@ -137,6 +169,8 @@ def main(argv: list[str] | None = None, runtime_factory: Callable | None = None)
         from healstation.runtime import Runtime
 
         runtime_factory = Runtime
+    if args.command == "check-config":
+        return check_config(runtime_factory)
     runtime = runtime_factory()
     try:
         return run(args, runtime)
