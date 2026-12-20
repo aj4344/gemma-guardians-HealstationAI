@@ -97,6 +97,21 @@ compared (its multipart boundary changes on every attempt), so use a **new key f
 Create body (all optional): `{"language": "en|hi|mr", "age": 0-130, "sex": "female|male|other|unknown",
 "area": "≤120 chars", "abha_number": "14 digits"}`. Cases expire after `CASE_RETENTION_DAYS`.
 
+### A patient's own data: preview, export, erase (PRIV-06, PRIV-08)
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/v2/cases/{case_id}/export/preview` | counts of what an export would hold: `{format, pseudonym, contains{…}, not_included[]}` — no clinical content, not audited as an export |
+| POST | `/api/v2/cases/{case_id}/export` | body `{"confirm": true}` (anything else is `422`) → the case as one JSON file, `Content-Disposition: attachment`, audited as `export.case` |
+| DELETE | `/api/v2/cases/{case_id}` | erasure on request (audited as `case.erase`) |
+
+The file holds the case record, consents, assessments and what was read from reports and recordings, with a
+`watermark` (case pseudonym and time). It does not hold original uploads (deleted once read) or image files; the
+de-identified scan export (`…/imaging/{series}/export`) carries those, with the pseudonym and time in its
+`README.txt`. Nothing is exported unless a signed-in person with access to the case asks, after the preview; the web
+app shows the preview and a confirmation before it saves anything. Each export, and each refused attempt, is an
+audit entry (who, which case, when; never content).
+
 ### Notice and consent (PRIV-05)
 
 | Method | Path | Result |

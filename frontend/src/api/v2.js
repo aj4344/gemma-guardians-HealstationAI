@@ -107,6 +107,40 @@ export const recordConsent = async (caseId, { noticeVersion, language }, fallbac
   }
 }
 
+// ── export of the patient's own data (PRIV-06, PRIV-08) ─────────────────────────────────────────────
+// Counts of what the file would hold; no content.
+export const previewExport = async (caseId, language, fallback) => {
+  try {
+    const { data } = await axios.get(apiUrl(`${V2}/cases/${caseId}/export/preview`), {
+      headers: headersFor(language),
+      timeout: 15000,
+    })
+    return data
+  } catch (error) {
+    throw toFailure(error, fallback)
+  }
+}
+
+// The file itself, after the person has seen the preview and confirmed.
+export const downloadExport = async (caseId, language, fallback) => {
+  let response
+  try {
+    response = await authedFetch(apiUrl(`${V2}/cases/${caseId}/export`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headersFor(language) },
+      body: JSON.stringify({ confirm: true }),
+    })
+  } catch {
+    throw toFailure(null, fallback)
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw toFailure({ response: { data: body, status: response.status } }, fallback)
+  }
+  const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'healstation-case.json'
+  return { blob: await response.blob(), filename }
+}
+
 // ── attachments ─────────────────────────────────────────────────────────────────────────
 export const uploadAttachment = async (caseId, file, language, fallback, { onProgress, signal } = {}) => {
   const form = new FormData()

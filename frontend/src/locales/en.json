@@ -231,5 +231,14 @@
   "consent_draft": "Draft wording, not yet reviewed",
   "consent_emergency_hint": "In an emergency the safety checks run even without consent.",
   "consent_unavailable": "The notice could not be loaded. In an emergency the safety checks still run.",
-  "consent_emergency_used": "This was assessed without consent because it is an emergency. Record the patient's consent as soon as they are able."
+  "consent_emergency_used": "This was assessed without consent because it is an emergency. Record the patient's consent as soon as they are able.",
+  "export_button": "Download this patient's data",
+  "export_title": "The file will contain",
+  "export_assessments": "Assessments",
+  "export_attachments": "Files and reports",
+  "export_consents": "Consent records",
+  "export_not_included": "Not included: the original uploads (deleted once read) and scan images (use the scan export).",
+  "export_download": "Save the file",
+  "export_cancel": "Cancel",
+  "export_saved": "Saved to this device. Keep it safe, and delete it when it is no longer needed."
 }

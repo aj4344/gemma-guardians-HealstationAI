@@ -146,9 +146,11 @@ def export_series(case_id: str, series_id: str, runtime: Runtime = Depends(get_r
         raise ApiError("NOT_FOUND")
     files.sort(key=lambda row: row["content"]["index"])
     key = runtime.cases.key(case_id)
+    case = runtime.cases.get(case_id)
+    watermark = f"Exported for case {case.pseudonym} at {runtime.cases.clock().isoformat()} UTC.\n"  # PRIV-08
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("README.txt", README)
+        archive.writestr("README.txt", README + watermark)
         for position, row in enumerate(files, start=1):
             with runtime.cases.blobs.reader(case_id, row["blob_id"], key) as reader:
                 archive.writestr(f"IM{position:04d}.dcm", reader.read())

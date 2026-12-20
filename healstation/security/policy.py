@@ -71,6 +71,8 @@ RULES: tuple[Rule, ...] = (
     _rule("DELETE", _CASE, CASE, "case.erase"),
     _rule("GET", _CASE + r"/consent", CASE),
     _rule("POST", _CASE + r"/consent", CASE, "consent.record"),
+    _rule("GET", _CASE + r"/export/preview", CASE),
+    _rule("POST", _CASE + r"/export", CASE, "export.case"),
     _rule("POST", _CASE + r"/assess", CASE, "case.assess"),
     _rule("GET", _CASE + r"/assessments", CASE, "assessment.view"),
     _rule("GET", _CASE + r"/assist", CASE),

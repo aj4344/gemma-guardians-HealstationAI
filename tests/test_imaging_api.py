@@ -173,7 +173,10 @@ def test_the_export_is_a_zip_of_deidentified_dicom_files(client, ct):
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         names = archive.namelist()
         assert names[0] == "README.txt" and len(names) == 17 and all(n.endswith(".dcm") for n in names[1:])
-        assert b"de-identified" in archive.read("README.txt").lower()
+        readme = archive.read("README.txt")
+        assert b"de-identified" in readme.lower()
+        pseudonym = client.get(f"/api/v2/cases/{case_id}").json()["pseudonym"]
+        assert f"Exported for case {pseudonym} at ".encode() in readme  # PRIV-08 watermark
         for name in names[1:]:
             data = archive.read(name)
             assert deid.violations(data) == [] and not any(s.encode() in data for s in h.PHI_STRINGS)

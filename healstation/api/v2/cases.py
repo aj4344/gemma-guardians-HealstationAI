@@ -9,8 +9,10 @@ from typing import Literal
 
 import anyio
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from healstation import export as case_export
 from healstation.api.deps import audit_object, current_principal
 from healstation.api.errors import ApiError
 from healstation.api.idempotency import Idempotent
@@ -123,3 +125,28 @@ def erase_case(case_id: str, runtime: Runtime = Depends(get_runtime)):
     load_case(runtime, case_id)
     runtime.cases.erase(case_id)
     return Response(status_code=204)
+
+
+@router.get("/{case_id}/export/preview")
+def preview_export(case_id: str, runtime: Runtime = Depends(get_runtime)):
+    """What an export of this case would contain: counts only. Nothing leaves the device (INV-5)."""
+    case = load_case(runtime, case_id)
+    return case_export.preview(runtime, case)
+
+
+class ExportRequest(BaseModel):
+    confirm: Literal[True] = Field(..., description="The person saw the preview and wants the file.")
+
+
+@router.post("/{case_id}/export")
+async def export_case(case_id: str, body: ExportRequest, request: Request, runtime: Runtime = Depends(get_runtime)):
+    """The patient's data as one JSON file (PRIV-06). An explicit, audited action, previewed first (INV-5);
+    the file carries the case pseudonym and the time as a watermark (PRIV-08)."""
+    case = await anyio.to_thread.run_sync(load_case, runtime, case_id)
+    exported_at = runtime.cases.clock()
+    content = await anyio.to_thread.run_sync(case_export.bundle, runtime, case, exported_at)
+    audit_object(request, f"case:{case_id}")
+    return JSONResponse(
+        content,
+        headers={"Content-Disposition": f'attachment; filename="healstation-{case.pseudonym}.json"'},
+    )
