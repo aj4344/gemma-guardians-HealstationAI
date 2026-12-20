@@ -108,6 +108,18 @@ DEVICE_LOCK_IDLE_MINUTES = env_int("DEVICE_LOCK_IDLE_MINUTES", 5)
 # Development only: lets Mode B listen on a LAN address without the TLS proxy (ADR-004).
 ALLOW_INSECURE_LAN = env_bool("ALLOW_INSECURE_LAN", False)
 
+# ── Virus scan of uploads (ING-08) ────────────────────────────────────────────
+# Off by default. A hub, where many people upload files, should turn it on and run ClamAV's daemon (clamd) on the
+# same machine. Files go to clamd over loopback or a Unix socket only; the server refuses any other address.
+ENABLE_MALWARE_SCAN = env_bool("ENABLE_MALWARE_SCAN", False)
+CLAMD_HOST = env_str("CLAMD_HOST", "127.0.0.1")
+CLAMD_PORT = env_int("CLAMD_PORT", 3310)
+# Path of clamd's Unix socket; when set it is used instead of CLAMD_HOST / CLAMD_PORT.
+CLAMD_SOCKET = env_str("CLAMD_SOCKET", "")
+MALWARE_SCAN_TIMEOUT_S = env_int("MALWARE_SCAN_TIMEOUT_S", 60)
+# false: when the scanner cannot answer, the upload is refused. true: it is accepted unscanned. Keep false.
+MALWARE_SCAN_FAIL_OPEN = env_bool("MALWARE_SCAN_FAIL_OPEN", False)
+
 # ── Case data and encryption keys (ADR-001) ───────────────────────────────────
 DATA_DIR = Path(env_str("DATA_DIR", str(PROJECT_ROOT / "data")))
 # Key-encryption key, in order of precedence: HEALSTATION_KEK (base64, for

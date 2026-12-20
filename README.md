@@ -234,6 +234,8 @@ gemma-guardians-HealstationAI/
 - **Notice and consent (PRIV-05):** the worker reads a short notice (en/hi/mr, **draft wording pending legal
   review**) to the patient and records agreement before the full assessment; an emergency found by the safety
   rules goes ahead without it and is recorded as an exception. See [docs/api.md](docs/api.md).
+- **Virus scan (hubs):** uploads can be checked by a ClamAV daemon on the same machine (`ENABLE_MALWARE_SCAN`); a
+  file nobody could check is refused, never waved through. See [docs/mode-b.md](docs/mode-b.md).
 - **Exports are explicit (INV-5):** a patient's data (and a scan's de-identified images) leave the screen only after the
   worker has seen a preview and confirmed; each export is watermarked with the case pseudonym and time and audited.
   Erasure on request is the same "End visit & erase" action.

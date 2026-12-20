@@ -44,6 +44,11 @@ def problems(settings: Settings, *, has_admin: Callable[[], bool] | None = None)
             "CORS_ALLOW_ORIGINS contains '*': any website the health worker opens could then read patient data from "
             "this server. List the exact origins of the web app instead."
         )
+    if settings.enable_malware_scan and not settings.clamd_socket and not is_loopback(settings.clamd_host):
+        found.append(
+            f"CLAMD_HOST={settings.clamd_host!r} is not on this machine: uploads would be sent to another computer to be "
+            "scanned. Run clamd here and use 127.0.0.1, or its Unix socket (CLAMD_SOCKET)."
+        )
     if settings.storage_quota_bytes < MIN_STORAGE_QUOTA_BYTES:
         found.append("CASE_STORAGE_QUOTA_GB is below 1: a CT study would not fit. Use at least 1 (the default is 5).")
     if settings.min_free_disk_bytes < 0:
@@ -79,6 +84,10 @@ def warnings(settings: Settings) -> list[str]:
     found: list[str] = []
     if settings.allow_insecure_lan:
         found.append("ALLOW_INSECURE_LAN is on: development only. Never run a clinic like this.")
+    if settings.malware_scan_fail_open and settings.enable_malware_scan:
+        found.append("MALWARE_SCAN_FAIL_OPEN is on: when the scanner is down, uploads are accepted without a scan.")
+    if settings.is_hub and not settings.enable_malware_scan:
+        found.append("ENABLE_MALWARE_SCAN is off: a hub takes uploads from many people; install ClamAV and turn it on.")
     if settings.enable_imaging_assist:
         found.append(
             "ENABLE_IMAGING_ASSIST is on: the AI's reading of scans is not validated (QA-05); never rely on it."

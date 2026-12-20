@@ -66,6 +66,24 @@ HSTS header, a `Secure` session cookie after sign-in, a full case flow and Serve
 the server's refusal to start without an administrator. **Not tested:** Windows, name resolution on a real clinic
 network, enrolling Android or iPad devices, two tablets at once. Do that before relying on it.
 
+## Virus scan of uploads (ING-08)
+
+A hub takes files from many people, so it should check them. Install ClamAV and its daemon on the hub (the
+package is usually called `clamav-daemon`), keep its signatures updated, and set `ENABLE_MALWARE_SCAN=true`. Every
+upload is streamed to the daemon (`CLAMD_HOST`/`CLAMD_PORT`, or `CLAMD_SOCKET`) after its type is checked and
+before it is read: an infected file is rejected as `MALWARE_DETECTED` and nothing of it is kept.
+
+- The daemon must be on the hub itself. The server refuses to start if `CLAMD_HOST` is another computer: scanning
+  must not send a patient's file anywhere.
+- If the daemon cannot answer (not running, timed out, or it refuses a stream longer than its `StreamMaxLength`) the
+  file is **not accepted** (`MALWARE_SCAN_FAILED`, retryable). `MALWARE_SCAN_FAIL_OPEN=true` accepts such files
+  unscanned; keep it off.
+- `clamd` refuses streams longer than `StreamMaxLength` (25 MB by default). A CT study can be 300 MB: raise
+  `StreamMaxLength` and `MaxFileSize` in `clamd.conf` to match `MAX_DICOM_UPLOAD_MB`, or scans will be refused.
+- `/api/v2/health/ready` reports `malware_scanner` and turns `degraded` when the daemon does not answer.
+- **Tested here only against a stand-in that speaks the INSTREAM protocol** (this environment cannot download
+  ClamAV's signatures). Before relying on it, upload the EICAR test file to a hub with a real daemon and see it refused.
+
 ## Roles
 
 | Role | Can | Cannot |

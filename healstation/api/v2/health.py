@@ -71,7 +71,12 @@ def readiness(runtime: Runtime) -> tuple[str, dict]:
     except Exception:
         checks["storage"] = {"state": "unavailable"}
 
-    if status != "unavailable" and (busy or not model_ok or checks["storage"]["state"] != "ok"):
+    scanner_ok = True
+    if runtime.malware_scanner is not None:
+        scanner_ok = runtime.malware_scanner.ping()
+        checks["malware_scanner"] = {"state": "ok" if scanner_ok else "unavailable"}
+
+    if status != "unavailable" and (busy or not model_ok or not scanner_ok or checks["storage"]["state"] != "ok"):
         status = "degraded"
     return status, checks
 

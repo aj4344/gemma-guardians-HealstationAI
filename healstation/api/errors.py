@@ -49,6 +49,7 @@ REASON_CODES: dict[str, ReasonCode] = {
     "DICOM_DEID_FAILED": ReasonCode(422),
     "BURNED_IN_PHI_UNMASKED": ReasonCode(422),
     "MALWARE_DETECTED": ReasonCode(422),
+    "MALWARE_SCAN_FAILED": ReasonCode(503, retryable=True),
     "QUEUE_FULL": ReasonCode(429, retryable=True),
     "STORAGE_FULL": ReasonCode(507),
     "JOB_TIMED_OUT": ReasonCode(504, retryable=True),

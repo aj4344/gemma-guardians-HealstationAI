@@ -38,6 +38,13 @@ class Settings:
     device_lock_idle_minutes: int = config.DEVICE_LOCK_IDLE_MINUTES
     allow_insecure_lan: bool = config.ALLOW_INSECURE_LAN
 
+    enable_malware_scan: bool = config.ENABLE_MALWARE_SCAN
+    clamd_host: str = config.CLAMD_HOST
+    clamd_port: int = config.CLAMD_PORT
+    clamd_socket: str = config.CLAMD_SOCKET
+    malware_scan_timeout_s: int = config.MALWARE_SCAN_TIMEOUT_S
+    malware_scan_fail_open: bool = config.MALWARE_SCAN_FAIL_OPEN
+
     case_retention_days: int = config.CASE_RETENTION_DAYS
     retain_raw_uploads: bool = config.RETAIN_RAW_UPLOADS
     sweep_interval_seconds: int = config.SWEEP_INTERVAL_SECONDS

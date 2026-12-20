@@ -130,6 +130,10 @@ shows the notice as a draft until then. A consent for an old `notice_version` is
 JPEG, PNG, WebP, HEIC photos, PDF reports and scans (one `.dcm` file or a ZIP of a study). The type is detected
 from the bytes; the client's MIME type and extension must agree with it.
 
+With `ENABLE_MALWARE_SCAN` (hubs; [docs/mode-b.md](mode-b.md)) every file is also streamed to a ClamAV daemon on the same machine
+before it is read: an infected file ends `REJECTED` with `MALWARE_DETECTED`, and a file the scanner could not check
+with `MALWARE_SCAN_FAILED` (retryable) — never accepted unscanned unless `MALWARE_SCAN_FAIL_OPEN` is set.
+
 A **scan** is read in a sandboxed child process (CPU, memory and file-size limits). A ZIP is never extracted to disk:
 entries are streamed from the encrypted upload and refused if the archive lists too many entries, expands past the
 size or compression-ratio limits (`ZIP_BOMB`), holds an absolute or `..` path or a symlink (`ZIP_PATH_TRAVERSAL`),

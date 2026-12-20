@@ -95,6 +95,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "hi": "इस फ़ाइल को वायरस स्कैनर ने रोक दिया।",
         "mr": "ही फाइल व्हायरस स्कॅनरने रोखली.",
     },
+    "MALWARE_SCAN_FAILED": {
+        "en": "The virus scanner could not check this file, so it was not accepted. Try again in a moment.",
+        "hi": "वायरस स्कैनर इस फ़ाइल की जाँच नहीं कर सका, इसलिए इसे स्वीकार नहीं किया गया। थोड़ी देर में फिर कोशिश करें।",
+        "mr": "व्हायरस स्कॅनर ही फाइल तपासू शकला नाही, म्हणून ती स्वीकारली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.",
+    },
     "QUEUE_FULL": {
         "en": "The system is busy. Emergency checks still work. Try the full assessment again in a moment.",
         "hi": "सिस्टम व्यस्त है। आपातकालीन जांच काम कर रही है। पूरा आकलन थोड़ी देर में फिर से करें।",

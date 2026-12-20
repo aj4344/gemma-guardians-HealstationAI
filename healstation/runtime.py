@@ -14,6 +14,7 @@ from datetime import datetime
 from fastapi import Request
 
 from healstation.evaluation.imaging import signoff_recorded
+from healstation.ingest.malware import build_scanner
 from healstation.ingest.service import QUARANTINED, AttachmentService, StorageGuard
 from healstation.jobs.queue import JobQueue, QueueFull
 from healstation.labs.service import CaseLabs
@@ -73,7 +74,7 @@ class Runtime:
         self.vision = CaseVision(self.attachments, self.settings)
         self.idempotency = IdempotencyStore(self.cases)
         self.queue = JobQueue(self.cases, self.settings.pools, self.settings.max_queue_depth, clock=clock)
-        self.malware_scanner = None
+        self.malware_scanner = build_scanner(self.settings)
         self.sweeper = Sweeper(self, audio_cleanup=response_audio.cleanup_old_audio_files)
         self._stop_event = threading.Event()
         self._maintenance: threading.Thread | None = None
