@@ -43,15 +43,20 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
     setLoadingMessage(t.stage_rules);
 
     try {
+      // Each wait below can outlast the visit: once it has ended (the screen was cleared and the record erased) nothing
+      // from the work in flight may appear on the screen again (PRIV-07).
       const caseId = await ensureCase();
+      if (controller.signal.aborted) return;
       const sources = [textInput && 'typed', transcription && 'transcript'].filter(Boolean);
       await consent.ensureRecorded(caseId); // without it an emergency still goes ahead; the server decides
+      if (controller.signal.aborted) return;
       // A device with its own voice for the language speaks the reply itself; otherwise the server makes it.
       const started = await startAssessment(
         caseId,
         { symptoms: patientText, language, sources, speech: voice ? 'none' : 'server' },
         t.network_error,
       );
+      if (controller.signal.aborted) return;
       setPendingReports(started.pendingReports);
       setEmergencyException(started.consent === 'emergency_exception');
 
@@ -81,6 +86,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
           setLoadingMessage(t[shown.message]);
         },
       });
+      if (controller.signal.aborted) return;
 
       // A job that ran out of time or failed may still carry the rules-based result: show it, flagged.
       const result = job.result;
@@ -103,6 +109,7 @@ export function useConsultation({ language, t, transcription, textInput, vitalSi
       )
         .filter((outcome) => outcome.status === 'fulfilled')
         .map((outcome) => outcome.value)
+      if (controller.signal.aborted) return;
 
       addMessage({
         type: 'doctor',
