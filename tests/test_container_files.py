@@ -188,3 +188,39 @@ def test_the_hub_overlay_mounts_the_same_proxy_configuration_the_tests_for_it_ch
 def test_every_file_the_dockerfile_copies_is_in_the_repository(path):
     assert (ROOT / path).exists(), path
     assert any(path.split("/")[0] in line for line in _instructions() if line.startswith("COPY")), path
+
+
+# ── CI ────────────────────────────────────────────────────────────────────────
+def _ci():
+    return yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+
+
+def _steps_text(job: str) -> str:
+    return "\n".join(str(step.get("run", "")) + str(step.get("name", "")) for step in _ci()["jobs"][job]["steps"])
+
+
+def test_ci_builds_and_starts_the_image_the_way_compose_does():
+    text = _steps_text("container")
+    for needle in (
+        "docker build",
+        "--read-only",
+        "--cap-drop ALL",
+        "no-new-privileges",
+        "healthy",
+        "tesseract --list-langs",
+        "hin",
+        "mar",
+        "espeak-ng",
+        "/proc/1/comm",
+        "docker compose config",
+        "docker-compose.hub.yml",
+    ):
+        assert needle in text, needle
+
+
+def test_ci_scans_for_static_findings_and_makes_a_bill_of_materials():
+    text = _steps_text("security")
+    assert "bandit" in text and "-ll" in text
+    assert "cyclonedx-py requirements requirements.lock" in text
+    uploads = [step for step in _ci()["jobs"]["security"]["steps"] if "upload-artifact" in str(step.get("uses", ""))]
+    assert uploads and uploads[0]["with"]["path"] == "sbom.json"

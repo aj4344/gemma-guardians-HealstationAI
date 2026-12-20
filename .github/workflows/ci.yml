@@ -59,6 +59,19 @@ jobs:
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
           ./gitleaks detect --source . --redact --no-banner
+      # Medium severity and above fail the build (none today; the low findings are reviewed in docs/security-notes.md SN-3).
+      - name: Static analysis (bandit)
+        run: |
+          pip install bandit
+          bandit -r healstation api.py config.py -ll
+      - name: Software bill of materials (CycloneDX)
+        run: |
+          pip install cyclonedx-bom
+          cyclonedx-py requirements requirements.lock --of JSON -o sbom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.json
 
   frontend:
     name: Frontend lint and build
@@ -83,6 +96,49 @@ jobs:
         run: npm run check:bundle
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  container:
+    name: Container image builds, starts read-only and is healthy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t healstation:ci .
+      - name: Start it the way docker-compose.yml does, with a generated key
+        run: |
+          umask 077
+          head -c 32 /dev/urandom | base64 > "$RUNNER_TEMP/kek.key"
+          sudo chown 10001:10001 "$RUNNER_TEMP/kek.key"
+          sudo chmod 0400 "$RUNNER_TEMP/kek.key"
+          docker run -d --name hs --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --health-interval 5s --health-start-period 5s \
+            --tmpfs /tmp:size=256m,mode=0700,uid=10001,gid=10001 \
+            --tmpfs /data:size=256m,mode=0700,uid=10001,gid=10001 \
+            --tmpfs /models:size=64m,mode=0700,uid=10001,gid=10001 \
+            -v "$RUNNER_TEMP/kek.key:/run/secrets/healstation_kek:ro" \
+            -e KEK_FILE=/run/secrets/healstation_kek -e KEK_USE_KEYRING=false -e KEK_AUTO_CREATE=false \
+            -e DEPLOYMENT_MODE=single -e API_HOST=127.0.0.1 -e BEHIND_TLS_PROXY=false healstation:ci
+          for i in $(seq 1 60); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' hs)"
+            [ "$state" = healthy ] && break
+            sleep 2
+          done
+          docker logs hs 2>&1 | tail -n 5
+          test "$state" = healthy
+      - name: The layers that need apt are there (OCR languages, spoken replies, init)
+        run: |
+          test "$(docker exec hs id -u)" = 10001
+          test "$(docker exec hs cat /proc/1/comm)" = tini
+          docker exec hs tesseract --list-langs | grep -x hin
+          docker exec hs tesseract --list-langs | grep -x mar
+          docker exec hs espeak-ng --version
+      - name: Readiness check inside the container (the speech model is not downloaded here, so FAIL on it is expected)
+        run: docker exec hs python check_offline_ready.py || true
+      - name: Both compose files are valid
+        run: |
+          mkdir -p secrets && touch secrets/kek.key
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.hub.yml config -q
 
   e2e:
     name: Browser end-to-end tests

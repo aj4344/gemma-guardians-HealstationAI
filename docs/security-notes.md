@@ -38,3 +38,18 @@ Until decided, deployments should use Python 3.11 or newer.
 between *different local accounts*. HealStation runs as one account and never uses those lock types in a
 request path. Python 3.10 resolves to `filelock 4.1.0` (no newer release supports it); 3.11+ gets a fixed
 release.
+
+## SN-3 — `bandit` low-severity findings (reviewed, accepted)
+
+CI runs `bandit -r healstation api.py config.py -ll` (medium and above fail the build; there are none). At low severity it
+reports 12 findings, reviewed on 2026-12-20:
+
+| Finding | Where | Why it is accepted |
+|---|---|---|
+| B101 `assert` (3) | `facilities/search.py`, `observability/metrics.py` | Programmer-error checks (a table is consistent; a counter is not observed as a histogram). Removing them under `python -O` removes no security control: label values are cleaned by `_clean` regardless. |
+| B105 "hardcoded password" (3) | `cli.py`, `evaluation/gate.py` | False positives: an error message, the boolean `True`, and the number `0`. |
+| B404, B603 `subprocess` (6) | `ingest/ocr.py`, `ingest/pdf/sandbox.py` | Fixed executables (Tesseract, this interpreter) started with an argument list and no shell. The only variable arguments are server-generated temporary paths and language codes validated against the installed list; no client-supplied string reaches a command line. The PDF parser runs in a resource-limited child on purpose (PDF-01). |
+
+`semgrep` and `mypy` (PRD OPS-04) are **not** in CI yet: `mypy` reports about 140 findings in `api`, `ingest` and
+`fusion` (mostly Optional narrowing) that have not been triaged, and `semgrep` needs its rule registry, which the
+development sandbox could not reach.
