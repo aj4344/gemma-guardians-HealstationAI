@@ -103,7 +103,7 @@ pip install --require-hashes -r requirements.lock
 #   sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar      (Windows: the UB-Mannheim installer)
 cp .env.example .env            # Windows: copy .env.example .env
 python download_stt_model.py    # once, while online: the speech-to-text model
-python check_offline_ready.py   # verifies the model, Whisper and the safety rules
+python check_offline_ready.py   # key, disk, models, emergency rules, OCR languages, CT/X-ray decoders, web app
 python api.py                   # http://127.0.0.1:8001
 ```
 
@@ -243,6 +243,7 @@ gemma-guardians-HealstationAI/
 │   ├── jobs/               #   persistent job queue with per-resource worker pools
 │   ├── store/              #   encrypted case store (SQLite + AES-256-GCM), retention sweeper, sealed key export
 │   ├── backup.py           #   encrypted backups, the restore drill, the nightly schedule
+│   ├── readiness.py        #   the offline-readiness checks behind check_offline_ready.py
 │   ├── observability/      #   metrics that cannot carry patient data
 │   ├── security/           #   log redaction
 │   ├── triage/             #   safety rules, Gemma client, prompts, fallback, localization
@@ -257,7 +258,7 @@ gemma-guardians-HealstationAI/
 ├── emergency_triage/       # HEART / BE-FAST / trauma scoring, hospital routing, fairness metrics
 ├── eval/                   # labelled vignettes (unreviewed seed set); reports are git-ignored
 ├── tests/                  # pytest suite
-├── scripts/                # benchmarks, spikes, lockfile tool, manual smoke tests
+├── scripts/                # install_linux.sh / install_windows.ps1, benchmarks, spikes, lockfile tool, smoke tests
 ├── docs/                   # PRD, ADRs, architecture, API, benchmarks, spike results
 ├── frontend/               # React + Vite UI (src/api, src/features/*, e2e/ Playwright tests)
 ├── requirements*.txt       # dependency inputs
@@ -309,6 +310,9 @@ cd frontend && npm ci && npm run build && cd ..
 python api.py                         # UI + API on http://127.0.0.1:8001
 ```
 
+- **Native installers** (Ubuntu/Debian as a systemd service, Windows as a sign-in task): [docs/install.md](docs/install.md).
+- **Containers:** `docker compose up -d --build` runs the app and Ollama with a read-only root, no capabilities and a
+  non-root user; the hub profile adds the TLS proxy. Steps, what was and was not tested: [docs/docker.md](docs/docker.md).
 - Keep `API_HOST=127.0.0.1`.
 - Run a single Uvicorn worker (fairness metrics are in memory and TTS is serialised per process).
 - If the UI is hosted on another origin, build it with `VITE_API_BASE_URL=...` and add that origin to
