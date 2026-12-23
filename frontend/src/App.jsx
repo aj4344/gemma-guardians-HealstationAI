@@ -14,6 +14,12 @@ import DisclaimerModal from './components/ui/DisclaimerModal';
 import { EmergencyButton } from './components/ui/EmergencyButton';
 
 // Simplified Translations
+const EMPTY_VITALS = {
+  bp_systolic: '', bp_diastolic: '', heart_rate: '', spo2: '',
+  temperature: '', respiratory_rate: '', age: '',
+};
+const VITAL_FIELDS = Object.keys(EMPTY_VITALS);
+
 const TRANSLATIONS = {
   en: {
     language_name: "English",
@@ -31,12 +37,23 @@ const TRANSLATIONS = {
     text_input_label: "Text Input:",
     text_required: "Please record audio or type your symptoms",
     step2_title: "📷 Step 2: Upload Files (Optional)",
-    step2_desc: "Upload medical images or documents for better analysis.",
-    files_optional: "Medical files are optional but recommended for better diagnosis",
-    files_uploaded: "files uploaded for better analysis",
+    step2_desc: "Attach reports or images to show your doctor. The AI does not read them yet.",
+    files_optional: "Files are optional and do not change the AI answer",
+    files_uploaded: "files attached (not read by the AI)",
     step3_title: "🏥 Step 3: Get Diagnosis",
     recommendation_title: "💡 Recommendation:",
-    recommendation_text: "For more accurate diagnosis, consider uploading medical reports, test results, or photos of affected areas. This is optional but highly recommended.",
+    recommendation_text: "Type important values from your reports into the symptom box. Uploaded files are not read by the AI yet, so show them to your doctor.",
+    vitals_title: "💊 Vital Signs (Optional)",
+    vitals_hint: "Fill in only what you have measured. Leave the rest empty.",
+    bp_systolic: "Blood pressure, upper",
+    bp_diastolic: "Blood pressure, lower",
+    heart_rate: "Heart rate (per minute)",
+    spo2: "Oxygen level (%)",
+    temperature: "Temperature",
+    temperature_unit: "Temperature unit",
+    respiratory_rate: "Breaths per minute",
+    age: "Age (years)",
+    call_if_severe: "If symptoms are severe, call 108 now.",
     diagnosis_button: "⚡ Get Triage Assessment",
     find_doctors_button: "🏥 Find Nearby Doctors & Hospitals",
     find_doctors_desc: "Find medical professionals near you for this condition",
@@ -104,12 +121,23 @@ const TRANSLATIONS = {
     text_input_label: "टेक्स्ट इनपुट:",
     text_required: "कृपया ऑडियो रिकॉर्ड करें या अपने लक्षण टाइप करें",
     step2_title: "📷 चरण 2: फाइलें अपलोड करें (वैकल्पिक)",
-    step2_desc: "बेहतर विश्लेषण के लिए मेडिकल इमेज या दस्तावेज़ अपलोड करें।",
-    files_optional: "मेडिकल फाइलें वैकल्पिक हैं लेकिन बेहतर निदान के लिए सुझाई जाती हैं",
-    files_uploaded: "बेहतर विश्लेषण के लिए फाइलें अपलोड की गईं",
+    step2_desc: "डॉक्टर को दिखाने के लिए रिपोर्ट या चित्र जोड़ें। AI अभी इन्हें नहीं पढ़ता।",
+    files_optional: "फाइलें वैकल्पिक हैं और AI के उत्तर को नहीं बदलतीं",
+    files_uploaded: "फाइलें जोड़ी गईं (AI ने नहीं पढ़ीं)",
     step3_title: "🏥 चरण 3: निदान प्राप्त करें",
     recommendation_title: "💡 सुझाव:",
-    recommendation_text: "अधिक सटीक निदान के लिए, मेडिकल रिपोर्ट, टेस्ट रिजल्ट या प्रभावित क्षेत्रों की फोटो अपलोड करने पर विचार करें। यह वैकल्पिक है लेकिन अत्यधिक अनुशंसित है।",
+    recommendation_text: "अपनी रिपोर्ट के महत्वपूर्ण आंकड़े लक्षण वाले बॉक्स में लिखें। AI अभी अपलोड की गई फाइलें नहीं पढ़ता, इसलिए उन्हें डॉक्टर को दिखाएं।",
+    vitals_title: "💊 वाइटल संकेत (वैकल्पिक)",
+    vitals_hint: "केवल वही भरें जो आपने मापा है। बाकी खाली छोड़ दें।",
+    bp_systolic: "रक्तचाप, ऊपर वाला",
+    bp_diastolic: "रक्तचाप, नीचे वाला",
+    heart_rate: "हृदय गति (प्रति मिनट)",
+    spo2: "ऑक्सीजन स्तर (%)",
+    temperature: "तापमान",
+    temperature_unit: "तापमान की इकाई",
+    respiratory_rate: "सांसें प्रति मिनट",
+    age: "उम्र (वर्ष)",
+    call_if_severe: "यदि लक्षण गंभीर हैं, तो अभी 108 पर कॉल करें।",
     diagnosis_button: "⚡ ट्राइएज मूल्यांकन प्राप्त करें",
     audio_recorded: "ऑडिओ सफलतापूर्वक रिकॉर्ड किया गया!",
     transcription_label: "अनुवाद:",
@@ -177,12 +205,23 @@ const TRANSLATIONS = {
     text_input_label: "मजकूर इनपुट:",
     text_required: "कृपया ऑडिओ रेकॉर्ड करा किंवा तुमची लक्षणे टाइप करा",
     step2_title: "📷 पाऊल 2: फाइल अपलोड करा (वैकल्पिक)",
-    step2_desc: "चांगल्या विश्लेषणासाठी वैद्यकीय प्रतिमा किंवा दस्तऐवज अपलोड करा.",
-    files_optional: "वैद्यकीय फाइल वैकल्पिक आहेत परंतु चांगल्या निदानासाठी सुचवल्या जातात",
-    files_uploaded: "चांगल्या विश्लेषणासाठी फाइल अपलोड केल्या",
+    step2_desc: "डॉक्टरांना दाखवण्यासाठी अहवाल किंवा चित्रे जोडा. AI ते अजून वाचत नाही.",
+    files_optional: "फाइल वैकल्पिक आहेत आणि AI चे उत्तर बदलत नाहीत",
+    files_uploaded: "फाइल जोडल्या (AI ने वाचल्या नाहीत)",
     step3_title: "🏥 पाऊल 3: निदान मिळवा",
     recommendation_title: "💡 शिफारस:",
-    recommendation_text: "अधिक अचूक निदानासाठी, वैद्यकीय अहवाल, चाचणी निकाल किंवा प्रभावित भागांचे फोटो अपलोड करण्याचा विचार करा. हे वैकल्पिक आहे परंतु अत्यधिक शिफारस केली जाते.",
+    recommendation_text: "तुमच्या अहवालातील महत्त्वाची मूल्ये लक्षणांच्या बॉक्समध्ये लिहा. AI अपलोड केलेल्या फाइल अजून वाचत नाही, म्हणून त्या डॉक्टरांना दाखवा.",
+    vitals_title: "💊 व्हायटल संकेत (वैकल्पिक)",
+    vitals_hint: "फक्त मोजलेली मूल्ये भरा. बाकीचे रिकामे ठेवा.",
+    bp_systolic: "रक्तदाब, वरचा",
+    bp_diastolic: "रक्तदाब, खालचा",
+    heart_rate: "हृदय गती (प्रति मिनिट)",
+    spo2: "ऑक्सिजन पातळी (%)",
+    temperature: "तापमान",
+    temperature_unit: "तापमानाचे एकक",
+    respiratory_rate: "श्वास प्रति मिनिट",
+    age: "वय (वर्षे)",
+    call_if_severe: "लक्षणे गंभीर असल्यास आत्ताच 108 वर कॉल करा.",
     diagnosis_button: "⚡ ट्राइएज मूल्यांकन मिळवा",
     audio_recorded: "ऑडिओ यशस्वीरित्या रेकॉर्ड झाला!",
     transcription_label: "लिप्यंतरण:",
@@ -748,7 +787,8 @@ function App() {
   
   // Text Input States
   const [textInput, setTextInput] = useState('');
-  const [vitalSigns, setVitalSigns] = useState('');
+  const [vitalSigns, setVitalSigns] = useState(EMPTY_VITALS);
+  const [temperatureUnit, setTemperatureUnit] = useState('F');
   
   // File States
   const [medicalFiles, setMedicalFiles] = useState([]);
@@ -983,14 +1023,18 @@ function App() {
 
   const handleSubmit = async () => {
     // Check if we have either audio transcription or text input
-    let patientText = transcription || textInput;
+    const patientText = transcription || textInput;
     if (!patientText) {
       return;
     }
     
-    // Append vital signs if provided
-    if (vitalSigns.trim()) {
-      patientText += `\n\n[Vital Signs]: ${vitalSigns}`;
+    // Send only the vital signs that were filled in
+    const vitals = Object.fromEntries(
+      VITAL_FIELDS.filter((field) => vitalSigns[field] !== '')
+        .map((field) => [field, Number(vitalSigns[field])])
+    );
+    if ('temperature' in vitals) {
+      vitals.temperature_unit = temperatureUnit;
     }
     
     setIsGeneratingDiagnosis(true);
@@ -1000,7 +1044,7 @@ function App() {
     try {
       // Stage 1: Analyzing
       setLoadingStage('analyzing');
-      setLoadingMessage('AI Doctor is analyzing your symptoms and medical files...');
+      setLoadingMessage('AI Doctor is analyzing your symptoms...');
       
       // Process files
       const imageDataList = [];
@@ -1037,6 +1081,7 @@ function App() {
         typed_text: textInput || null,
         transcription_text: transcription || null,
         language: language,
+        ...vitals,
         image_data: imageDataList,
         pdf_data: pdfDataList,
         image_count: imageDataList.length,
@@ -1050,7 +1095,7 @@ function App() {
       if (response.data?.doctor_response) {
         // Extract specialist recommendation and urgency level
         const specialistRec = response.data.specialist_recommendation || 'general';
-        const urgency = response.data.urgency_level || 'low';
+        const urgency = response.data.urgency_level || 'medium';
         const fairnessData = response.data.fairness_metrics || null;
         
         console.log('🔍 Raw API response specialist_recommendation:', response.data.specialist_recommendation);
@@ -1126,7 +1171,7 @@ function App() {
       
       const errorMessage = {
         type: 'error',
-        content: `Error: ${error.message}`,
+        content: `Error: ${error.message}. ${t.call_if_severe}`,
         timestamp: new Date().toLocaleTimeString()
       };
       
@@ -1144,6 +1189,7 @@ function App() {
     setRecordedAudio(null);
     setTranscription('');
     setTextInput('');
+    setVitalSigns(EMPTY_VITALS);
     setMedicalFiles([]);
     setFilePreviews([]);
     setSpecialistRecommendation(null);
@@ -1473,17 +1519,37 @@ function App() {
                 
                 {/* Vital Signs Input - Optional */}
                 <VitalSignsInput>
-                  <label>💊 Vital Signs (Optional):</label>
-                  <input
-                    type="text"
-                    value={vitalSigns}
-                    onChange={(e) => setVitalSigns(e.target.value)}
-                    placeholder="e.g., BP: 140/90, Heart Rate: 85 bpm, Temp: 101°F, Oxygen: 96%"
-                    disabled={isGeneratingDiagnosis}
-                  />
-                  <small>
-                    ℹ️ If available, include blood pressure, heart rate, temperature, oxygen saturation, etc.
-                  </small>
+                  <strong>{t.vitals_title}</strong>
+                  <div className="fields">
+                    {VITAL_FIELDS.map((field) => (
+                      <label key={field}>
+                        {t[field]}
+                        <span className="row">
+                          <input
+                            type="number"
+                            min="0"
+                            step={field === 'temperature' ? '0.1' : '1'}
+                            inputMode="decimal"
+                            value={vitalSigns[field]}
+                            onChange={(e) => setVitalSigns((prev) => ({ ...prev, [field]: e.target.value }))}
+                            disabled={isGeneratingDiagnosis}
+                          />
+                          {field === 'temperature' && (
+                            <select
+                              aria-label={t.temperature_unit}
+                              value={temperatureUnit}
+                              onChange={(e) => setTemperatureUnit(e.target.value)}
+                              disabled={isGeneratingDiagnosis}
+                            >
+                              <option value="F">°F</option>
+                              <option value="C">°C</option>
+                            </select>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <small>ℹ️ {t.vitals_hint}</small>
                 </VitalSignsInput>
               </Section>
 
@@ -2032,14 +2098,30 @@ const VitalSignsInput = styled.div`
   gap: 0.5rem;
   margin-top: 1rem;
   
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+  }
+  
+  .row {
+    display: flex;
+    gap: 0.4rem;
+  }
+  
   label {
-    font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.3rem;
+    font-size: 0.85rem;
     font-weight: 600;
     color: ${props => props.theme.text};
   }
   
-  input {
+  input, select {
     width: 100%;
+    min-width: 0;
     padding: 0.75rem;
     border: 2px solid ${props => props.theme.border};
     border-radius: 8px;
@@ -2063,6 +2145,12 @@ const VitalSignsInput = styled.div`
       opacity: 0.6;
       cursor: not-allowed;
     }
+  }
+  
+  select {
+    flex: none;
+    width: auto;
+    padding: 0.75rem 0.4rem;
   }
   
   small {

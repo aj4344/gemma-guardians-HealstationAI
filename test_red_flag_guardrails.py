@@ -145,7 +145,9 @@ def test_local_gemma_preferred_when_valid(monkeypatch):
 
     monkeypatch.setattr(api, "_run_local_gemma_triage", lambda *args, **kwargs: local_payload)
     monkeypatch.setattr(api, "_build_emergency_fallback_triage", lambda *args, **kwargs: {
-        "urgency": "high",
+        # Must not exceed the model's urgency: a more severe rules result now wins
+        # (see test_safety_fixes.py).
+        "urgency": "low",
         "reasons": ["Fallback triggered."],
         "actions": ["Seek emergency care."],
         "specialist": "emergency medicine",

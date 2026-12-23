@@ -167,8 +167,12 @@ def test_emergency_classifier():
     print("✅ PASSED: Quick classify working")
 
 
-async def test_hospital_routing():
+def test_hospital_routing():
     """Test hospital search"""
+    asyncio.run(_check_hospital_routing())
+
+
+async def _check_hospital_routing():
     print_header("TESTING HOSPITAL ROUTING SERVICE")
     
     router = HospitalRoutingService()
@@ -262,8 +266,7 @@ def run_all_tests():
         test_emergency_classifier()
         test_vital_signs()
         
-        # Run async tests
-        asyncio.run(test_hospital_routing())
+        test_hospital_routing()
         
         # Summary
         print_header("TEST SUMMARY")

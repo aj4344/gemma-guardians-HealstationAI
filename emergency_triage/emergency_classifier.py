@@ -211,7 +211,7 @@ class EmergencyClassifier:
         
         if scores.vitals_concern_level == "critical":
             conditions.append("Critical vital signs")
-        elif scores.vitals_concern_level == "concerning":
+        elif scores.vitals_concern_level in ("concerning", "abnormal"):
             conditions.append("Abnormal vital signs")
         
         # Add specific symptoms detected

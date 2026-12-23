@@ -12,7 +12,7 @@ from api import _build_local_gemma_prompt, _extract_json_payload
 # Configuration from .env
 LOCAL_GEMMA_URL = "http://127.0.0.1:11434/api/generate"
 LOCAL_GEMMA_MODEL = "gemma4:e2b"
-LOCAL_GEMMA_NUM_CTX = 1024
+LOCAL_GEMMA_NUM_CTX = 4096
 LOCAL_GEMMA_NUM_PREDICT = 1400
 
 def benchmark_gemma(patient_text: str, language: str):

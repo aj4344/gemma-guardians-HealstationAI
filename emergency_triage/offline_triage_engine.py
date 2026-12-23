@@ -5,36 +5,71 @@ This module provides a canonical triage schema:
 urgency, reasons, actions, specialist, confidence
 """
 
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 
-ALLOWED_URGENCY = {"low", "medium", "high"}
 DEFAULT_SPECIALIST = "general"
 DEFAULT_CONFIDENCE = 0.5
 
 
+# Used when a label cannot be understood. Never "low": an unreadable answer is
+# not evidence that the patient is fine.
+UNKNOWN_URGENCY = "medium"
+
+_URGENCY_RANK = {"low": 0, "medium": 1, "high": 2}
+
+_URGENCY_LABELS = {
+    "critical": "high",
+    "emergency": "high",
+    "emergent": "high",
+    "urgent": "high",
+    "high": "high",
+    "severe": "high",
+    "within_10_minutes": "high",
+    "immediate": "high",
+    "उच्च": "high",
+    "गंभीर": "high",
+    "moderate": "medium",
+    "medium": "medium",
+    "standard": "medium",
+    "within_24_hours": "medium",
+    "मध्यम": "medium",
+    "low": "low",
+    "minimal": "low",
+    "mild": "low",
+    "minor": "low",
+    "stable": "low",
+    "non-urgent": "low",
+    "not urgent": "low",
+    "self_care": "low",
+    "scheduled": "low",
+    "निम्न": "low",
+    "कमी": "low",
+}
+
+
+def parse_urgency(value: Any) -> Optional[str]:
+    """
+    Read an urgency label, or return None when it is not understood.
+    If several labels are present ("HIGH | MEDIUM"), the most severe one counts.
+    """
+    text = str(value or "").strip().lower()
+    if text in _URGENCY_LABELS:
+        return _URGENCY_LABELS[text]
+
+    found = [_URGENCY_LABELS[word] for word in re.split(r"[^\w\u0900-\u097F]+", text) if word in _URGENCY_LABELS]
+    return max(found, key=_URGENCY_RANK.get) if found else None
+
+
 def normalize_urgency(value: Any) -> str:
     """Map arbitrary urgency labels to low/medium/high."""
-    text = str(value or "").strip().lower()
+    return parse_urgency(value) or UNKNOWN_URGENCY
 
-    mapping = {
-        "critical": "high",
-        "emergency": "high",
-        "urgent": "high",
-        "high": "high",
-        "within_10_minutes": "high",
-        "immediate": "high",
-        "moderate": "medium",
-        "medium": "medium",
-        "standard": "medium",
-        "within_24_hours": "medium",
-        "low": "low",
-        "minimal": "low",
-        "self_care": "low",
-        "scheduled": "low",
-    }
 
-    return mapping.get(text, "low")
+def more_severe(first: str, second: str) -> str:
+    """The higher of two normalized urgencies."""
+    return first if _URGENCY_RANK[first] >= _URGENCY_RANK[second] else second
 
 
 def ensure_list(value: Any) -> List[str]:
@@ -126,10 +161,23 @@ def normalize_and_validate_local_triage(payload: Optional[Dict[str, Any]]) -> Tu
     except (TypeError, ValueError):
         confidence_ok = False
 
-    urgency_ok = raw_urgency is not None and normalize_urgency(raw_urgency) in ALLOWED_URGENCY
+    urgency_ok = parse_urgency(raw_urgency) is not None
 
     is_valid = urgency_ok and reasons_ok and actions_ok and specialist_ok and confidence_ok
     return normalized, is_valid
+
+
+def safety_floor(emergency_payload: Optional[Dict[str, Any]]) -> str:
+    """
+    The lowest urgency the rules and vital signs allow.
+
+    `safety_floor` in the payload is used when present, because the rules call a
+    patient "standard" simply when nothing matched, which is no evidence either
+    way. If the rules could not run at all, "low" is not allowed.
+    """
+    if not emergency_payload:
+        return UNKNOWN_URGENCY
+    return normalize_urgency(emergency_payload.get("safety_floor") or emergency_payload.get("urgency"))
 
 
 def select_offline_first_triage(
@@ -138,12 +186,25 @@ def select_offline_first_triage(
     confidence_threshold: float,
 ) -> Tuple[Dict[str, Any], str]:
     """
-    Local-first selection:
-    1) local model when valid and confidence >= threshold
-    2) emergency fallback otherwise
+    Combine the local model with the rules: final = max(model, safety floor).
+
+    1) "local_gemma": the model is valid and confident, and at least as severe
+       as the rules require. The model may raise urgency.
+    2) "safety_escalation": the rules or vital signs demand more than the model
+       said. The model may never lower urgency, however confident it is.
+    3) "emergency_fallback": the model is missing, invalid or unsure.
     """
+    normalized_emergency = normalize_triage(emergency_payload)
     normalized_local, local_valid = normalize_and_validate_local_triage(local_payload)
-    if local_valid and normalized_local["confidence"] >= confidence_threshold:
+
+    if not local_valid or normalized_local["confidence"] < confidence_threshold:
+        return normalized_emergency, "emergency_fallback"
+
+    floor = safety_floor(emergency_payload)
+    if more_severe(normalized_local["urgency"], floor) == normalized_local["urgency"]:
         return normalized_local, "local_gemma"
 
-    return normalize_triage(emergency_payload), "emergency_fallback"
+    # The model's advice was written for a milder case, so it is not reused.
+    escalated = dict(normalized_emergency)
+    escalated["urgency"] = floor
+    return escalated, "safety_escalation"

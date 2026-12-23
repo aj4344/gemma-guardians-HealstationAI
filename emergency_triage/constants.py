@@ -202,6 +202,9 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
     "ingestion": [
         "overdose", "too many pills", "took too much", "swallowed bleach", "drank bleach",
         "bleach ingestion", "ingested bleach",
+        "drank kerosene", "swallowed kerosene", "drank petrol", "drank acid", "swallowed acid",
+        "drank phenyl", "swallowed phenyl", "swallowed battery", "swallowed a battery",
+        "rat killer",
         "drank detergent", "household cleaner", "drain cleaner", "toilet cleaner",
         "pesticide", "rat poison", "poison", "poisoning", "mushroom poisoning",
         "contaminated food", "spoiled food", "food poisoning", "chemical ingestion",
@@ -210,12 +213,16 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "जहर", "ज़हर", "विष", "विषाक्त", "पॉइज़न", "पॉइजन",
         "कीटनाशक", "चूहा मार दवा", "रैट पॉइज़न", "रैट पॉइजन",
         "ब्लीच पी", "ब्लीच पी लिया", "ब्लीच निगला", "ब्लीच सेवन", "ब्लीच का सेवन",
+        "मिट्टी का तेल पी", "केरोसिन पी", "फिनाइल पी", "तेजाब पी", "एसिड पी", "चूहे मारने की दवा",
+        # Hinglish
+        "phenyl pi", "bleach pi", "acid pi", "kerosene pi", "zeher", "zehar", "keetnashak",
         "डिटर्जेंट पी", "दवा ज्यादा", "ज्यादा गोलियां",
         "ओवरडोज", "अल्कोहल पॉइजनिंग", "फूड पॉइजनिंग",
         # Marathi
         "जहर", "विष", "विषबाधा", "पॉइझन", "पॉइजन",
-        "कीटकनाशक", "उंदीर मारण्याची औषध", "रॅट पॉइझन",
+        "कीटकनाशक", "उंदीर मारण्याची औषध", "उंदराचे औषध", "रॅट पॉइझन",
         "ब्लीच पिले", "ब्लीच गिळले", "ब्लीच सेवन", "ब्लीचचे सेवन",
+        "रॉकेल पिले", "रॉकेल प्याय", "फिनाईल पिले", "फिनाईल प्याय", "अॅसिड पिले", "ऍसिड पिले",
         "डिटर्जेंट पिले", "औषध जास्त", "जास्त गोळ्या",
         "ओव्हरडोस", "अन्न विषबाधा",
     ],
