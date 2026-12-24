@@ -14,7 +14,6 @@ import {
   FaAmbulance,
   FaDirections,
   FaCheck,
-  FaClock,
   FaExclamationCircle,
   FaInfoCircle,
   FaArrowRight
@@ -592,6 +591,20 @@ const QuickSymptomButton = styled(motion.button)`
   }
 `;
 
+const AdviceText = styled.p`
+  color: white;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
+  margin: 0 0 1rem;
+`;
+
+const SmallNote = styled.p`
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.8rem;
+  margin: 0 0 0.75rem;
+`;
+
 // ============ TRANSLATIONS ============
 const translations = {
   en: {
@@ -623,10 +636,11 @@ const translations = {
       5: "SELF-CARE - Monitor at Home"
     },
     getDirections: "Get Directions",
-    hasER: "Has ER",
-    open24x7: "24/7",
-    kmAway: "km away",
-    minsDrive: "mins drive",
+    matchedRules: "Rules that matched",
+    scoreNote: "Simplified scores from your typed words only. Not a diagnosis.",
+    needsInternet: "Directions need internet.",
+    callToConfirm: "Call to confirm",
+    kmAway: "km away (straight line)",
     // Location messages
     locationEnabled: "📍 Location enabled - showing hospitals near you",
     locationRequired: "📍 Location permission required to find nearby hospitals",
@@ -663,10 +677,11 @@ const translations = {
       5: "स्व-देखभाल - घर पर निगरानी करें"
     },
     getDirections: "दिशाएं प्राप्त करें",
-    hasER: "ER है",
-    open24x7: "24/7",
-    kmAway: "किमी दूर",
-    minsDrive: "मिनट ड्राइव",
+    matchedRules: "मेल खाने वाले नियम",
+    scoreNote: "केवल आपके लिखे शब्दों से बने सरल स्कोर। यह निदान नहीं है।",
+    needsInternet: "रास्ता देखने के लिए इंटरनेट चाहिए।",
+    callToConfirm: "पुष्टि के लिए कॉल करें",
+    kmAway: "किमी दूर (सीधी दूरी)",
     // Location messages
     locationEnabled: "📍 स्थान सक्षम - आपके पास के अस्पताल दिखा रहे हैं",
     locationRequired: "📍 पास के अस्पताल खोजने के लिए स्थान अनुमति आवश्यक",
@@ -703,10 +718,11 @@ const translations = {
       5: "स्व-काळजी - घरी निरीक्षण करा"
     },
     getDirections: "दिशानिर्देश मिळवा",
-    hasER: "ER आहे",
-    open24x7: "24/7",
-    kmAway: "किमी दूर",
-    minsDrive: "मिनिटे ड्राइव्ह",
+    matchedRules: "जुळलेले नियम",
+    scoreNote: "फक्त तुम्ही लिहिलेल्या शब्दांवरून काढलेले सोपे स्कोअर. हे निदान नाही.",
+    needsInternet: "दिशा पाहण्यासाठी इंटरनेट लागते.",
+    callToConfirm: "खात्रीसाठी कॉल करा",
+    kmAway: "किमी दूर (सरळ अंतर)",
     // Location messages
     locationEnabled: "📍 स्थान सक्षम - तुमच्या जवळची रुग्णालये दाखवत आहे",
     locationRequired: "📍 जवळची रुग्णालये शोधण्यासाठी स्थान परवानगी आवश्यक",
@@ -907,7 +923,7 @@ export const EmergencyTriage = ({
     } finally {
       setIsLoading(false);
     }
-  }, [symptoms, selectedQuickSymptoms, location, apiBaseUrl]);
+  }, [symptoms, selectedQuickSymptoms, location, apiBaseUrl, language]);
 
   // Open Google Maps directions with user's actual location as origin
   const openDirections = (hospital) => {
@@ -930,6 +946,15 @@ export const EmergencyTriage = ({
 
   const triageLevel = triageResult?.triage_level || 5;
   const triageConfig = TRIAGE_CONFIG[triageLevel];
+  // The advice in the patient's language. The quick fallback only has `action`.
+  const actionField = { hi: 'action_text_hindi', mr: 'action_text_marathi' }[language] || 'action_text';
+  const advice = triageResult?.primary_action?.[actionField] || triageResult?.action || '';
+  const matchedRules = triageResult?.matched_rules || triageResult?.matched_keywords || [];
+  const scoreCards = [
+    ['heart_score', t.cardiac, <FaHeartbeat />, '#EF4444', 10],
+    ['befast_score', t.stroke, <FaBrain />, '#8B5CF6', 6],
+    ['trauma_score', t.trauma, <FaUserInjured />, '#F59E0B', 10],
+  ].filter(([key]) => triageResult?.scores?.[key] && triageResult.scores[key].risk_level !== 'NOT_APPLICABLE');
 
   return (
     <AnimatePresence>
@@ -1025,6 +1050,7 @@ export const EmergencyTriage = ({
             <>
               {/* Primary Action */}
               <ActionSection>
+                {advice && <AdviceText>{advice}</AdviceText>}
                 {triageResult.call_108 ? (
                   <PrimaryActionButton
                     href="tel:108"
@@ -1049,7 +1075,7 @@ export const EmergencyTriage = ({
                     whileTap={{ scale: 0.98 }}
                   >
                     <FaHospital />
-                    {triageResult.primary_action?.action_text || t.findER}
+                    {t.findER}
                   </PrimaryActionButton>
                 )}
 
@@ -1087,58 +1113,38 @@ export const EmergencyTriage = ({
                 </DetectedConditions>
               )}
 
+              {/* Which rules matched */}
+              {matchedRules.length > 0 && (
+                <DetectedConditions>
+                  <ConditionTitle>{t.matchedRules}</ConditionTitle>
+                  <ConditionList>
+                    {matchedRules.slice(0, 6).map((rule) => (
+                      <li key={rule}>{rule}</li>
+                    ))}
+                  </ConditionList>
+                </DetectedConditions>
+              )}
+
               {/* Risk Scores */}
-              {triageResult.scores && (
+              {scoreCards.length > 0 && (
                 <ScoreSection>
                   <ScoreTitle>
                     <FaHeartbeat />
                     {t.riskScores}
                   </ScoreTitle>
+                  <SmallNote>{t.scoreNote}</SmallNote>
                   <ScoreGrid>
-                    <ScoreCard 
-                      $riskLevel={triageResult.scores.heart_score?.risk_level}
-                      $iconColor="#EF4444"
-                    >
-                      <div className="score-icon"><FaHeartbeat /></div>
-                      <div className="score-name">{t.cardiac}</div>
-                      <div className="score-value">
-                        {triageResult.scores.heart_score?.score || 0}
-                        <span className="score-max">/10</span>
-                      </div>
-                      <div className="risk-level">
-                        {triageResult.scores.heart_score?.risk_level || t.low}
-                      </div>
-                    </ScoreCard>
-                    
-                    <ScoreCard 
-                      $riskLevel={triageResult.scores.befast_score?.risk_level}
-                      $iconColor="#8B5CF6"
-                    >
-                      <div className="score-icon"><FaBrain /></div>
-                      <div className="score-name">{t.stroke}</div>
-                      <div className="score-value">
-                        {triageResult.scores.befast_score?.score || 0}
-                        <span className="score-max">/6</span>
-                      </div>
-                      <div className="risk-level">
-                        {triageResult.scores.befast_score?.risk_level || t.low}
-                      </div>
-                    </ScoreCard>
-                    
-                    <ScoreCard 
-                      $riskLevel={triageResult.scores.trauma_score?.risk_level}
-                      $iconColor="#F59E0B"
-                    >
-                      <div className="score-icon"><FaUserInjured /></div>
-                      <div className="score-name">{t.trauma}</div>
-                      <div className="score-value">
-                        {triageResult.scores.trauma_score?.score || 0}
-                        <span className="score-max">/10</span>
-                      </div>
-                      <div className="risk-level">
-                        {triageResult.scores.trauma_score?.risk_level || t.low}
-                      </div>
-                    </ScoreCard>
+                    {scoreCards.map(([key, name, icon, color, max]) => (
+                      <ScoreCard key={key} $riskLevel={triageResult.scores[key].risk_level} $iconColor={color}>
+                        <div className="score-icon">{icon}</div>
+                        <div className="score-name">{name}</div>
+                        <div className="score-value">
+                          {triageResult.scores[key].score}
+                          <span className="score-max">/{max}</span>
+                        </div>
+                        <div className="risk-level">{triageResult.scores[key].risk_level}</div>
+                      </ScoreCard>
+                    ))}
                   </ScoreGrid>
                 </ScoreSection>
               )}
@@ -1150,6 +1156,7 @@ export const EmergencyTriage = ({
                     <FaHospital />
                     {t.nearestHospitals}
                   </HospitalTitle>
+                  <SmallNote>{t.needsInternet}</SmallNote>
                   <LocationStatusBadge $status="granted">
                     <FaMapMarkerAlt /> {t.locationEnabled || 'Location enabled - showing nearby hospitals'}
                   </LocationStatusBadge>
@@ -1166,16 +1173,13 @@ export const EmergencyTriage = ({
                           <FaMapMarkerAlt />
                           {hospital.distance_text || `${hospital.distance_km?.toFixed(1)} ${t.kmAway}`}
                         </div>
-                        <div className="detail">
-                          <FaClock />
-                          {hospital.estimated_travel_time || `${Math.round((hospital.distance_km || 0) * 2)} ${t.minsDrive}`}
-                        </div>
-                        {hospital.has_emergency_room && (
-                          <span className="badge">{t.hasER}</span>
+                        {hospital.phone && (
+                          <a className="detail" href={`tel:${hospital.phone}`} onClick={(e) => e.stopPropagation()}>
+                            <FaPhoneAlt />
+                            {hospital.phone}
+                          </a>
                         )}
-                        {hospital.is_24x7 && (
-                          <span className="badge">{t.open24x7}</span>
-                        )}
+                        <span className="badge">{t.callToConfirm}</span>
                       </HospitalDetails>
                     </HospitalCard>
                   ))}
