@@ -1,8 +1,4 @@
----
-applyTo: '**'
----
-
-
+> **Old development notes, kept for the record. Not maintained and not verified.** Claims and scores below may be wrong or no longer true. See the [README](../../README.md).
 
 I have a comprehensive understanding of the MedMind AI Doctor project. Let me provide you with a detailed analysis of the project structure and functionality:
 
