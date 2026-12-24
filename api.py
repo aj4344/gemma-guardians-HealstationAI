@@ -12,6 +12,7 @@ from typing import Optional, List, Dict, Any, Tuple
 import logging
 import uvicorn
 import os
+import threading
 import time
 import uuid
 import json
@@ -26,7 +27,7 @@ load_dotenv(override=True)
 from brain_of_the_doctor import get_doctor_response, encode_image
 from voice_of_the_doctor import text_to_speech_for_api, get_available_voices
 from voice_of_the_patient import (
-    transcribe_audio,
+    transcribe_audio as transcribe_speech,
     _get_local_stt_model,
     LOCAL_STT_MODEL_SIZE,
     LOCAL_STT_DEVICE,
@@ -46,15 +47,16 @@ from emergency_triage import (
     EmergencyHospital, EmergencyScores, VitalSigns, TriageLevel,
     EmergencyClassifier, HospitalRoutingService, TriageService,
     TRIAGE_LEVELS, EMERGENCY_NUMBERS,
-    TOXIN_FAST_LANE_KEYWORDS
 )
 from emergency_triage.offline_triage_engine import (
     normalize_triage,
     parse_urgency,
     select_offline_first_triage,
 )
-from emergency_triage.red_flags import UNCERTAINTY_MARKERS, detect_red_flags
-from emergency_triage.text_rules import has_term, normalize_text, remove_negated_findings
+from emergency_triage.detector import NOT_UNDERSTOOD_TEXT, assess
+from emergency_triage.red_flags import detect_red_flags
+from emergency_triage.text_rules import normalize_text
+from emergency_triage.toxins import evaluate_toxins
 from emergency_triage.vitals import (
     VITAL_FIELDS, check_vital_signs, parse_vital_signs, temperature_to_celsius, to_vital_signs,
 )
@@ -66,6 +68,13 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("healstation")
+
+# Kept as names here because the tests read them from this module.
+_parse_vital_signs_from_text = parse_vital_signs
+_evaluate_toxin_fast_lane = evaluate_toxins
+
+# The speech engine is not safe to run twice at once.
+_speech_lock = threading.Lock()
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -266,9 +275,19 @@ def _normalize_local_gemma_payload(payload: Any) -> Optional[Dict[str, Any]]:
     return normalized
 
 
+def _patient_texts(request: ConsultationRequest) -> List[str]:
+    """Everything the patient typed or said, without repeats."""
+    given = (request.patient_text, request.typed_text, request.transcription_text)
+    return list(dict.fromkeys(t.strip() for t in given if t and t.strip())) or [""]
+
+
 def _collect_vital_signs(request: ConsultationRequest) -> Tuple[Dict[str, Optional[float]], List[str]]:
     """Merge form fields with vitals typed in the text. Form fields win."""
-    values = parse_vital_signs(request.patient_text)
+    values = {field: None for field in VITAL_FIELDS}
+    for text in _patient_texts(request):
+        for field, value in parse_vital_signs(text).items():
+            if values[field] is None:
+                values[field] = value
     for field in VITAL_FIELDS:
         entered = getattr(request, field)
         if entered is not None:
@@ -427,7 +446,7 @@ def _run_local_gemma_triage(
 
 
 def _build_emergency_fallback_triage(
-    patient_text: str,
+    texts: List[str],
     language: str,
     age: Optional[int] = None,
     gender: Optional[str] = None,
@@ -449,14 +468,16 @@ def _build_emergency_fallback_triage(
             "respiratory_rate": respiratory_rate,
         })
         vital_signs = to_vital_signs(usable_vitals)
-        emergency_request = EmergencyTriageRequest(
-            symptoms=patient_text,
-            language=language,
-            age=age,
-            gender=gender,
-            vital_signs=vital_signs,
+        # Each input is assessed on its own and the most severe one is used.
+        triage_result = min(
+            (
+                emergency_classifier.classify(EmergencyTriageRequest(
+                    symptoms=text, language=language, age=age, gender=gender, vital_signs=vital_signs,
+                ))
+                for text in texts
+            ),
+            key=lambda result: result.triage_level,
         )
-        triage_result = emergency_classifier.classify(emergency_request)
 
         triage_level_name = triage_result.triage_level_name
         urgency_raw = triage_level_name.value if hasattr(triage_level_name, "value") else str(triage_level_name)
@@ -554,7 +575,7 @@ def _build_notices(file_count: int, rejected_vitals: List[str], language: Option
     notices = []
     if file_count > 0:
         notices.append({
-            "en": f"Important: the {file_count} uploaded file(s) were NOT read. This answer uses only your "
+            "en": f"Important: we could not use the {file_count} uploaded file(s): they were NOT read. This answer uses only your "
                   "description and vital signs. Please show the reports or images to a doctor.",
             "hi": f"महत्वपूर्ण: अपलोड की गई {file_count} फ़ाइल(ें) पढ़ी नहीं गई हैं। यह उत्तर केवल आपके विवरण और "
                   "वाइटल संकेतों पर आधारित है। कृपया रिपोर्ट या चित्र डॉक्टर को दिखाएं।",
@@ -586,18 +607,7 @@ def _build_consensus_explanation(
         return str(text or "").strip().lower()
 
     def _high_risk(text: str) -> bool:
-        markers = [
-            "chest pain",
-            "shortness of breath",
-            "cannot breathe",
-            "can't breathe",
-            "stroke",
-            "severe bleeding",
-            "poison",
-            "overdose",
-        ]
-        present = remove_negated_findings(text)
-        return any(has_term(present, marker) for marker in markers)
+        return assess(text).level <= 2
 
     patient_norm = _norm(patient_text)
     typed_norm = _norm(typed_text)
@@ -655,7 +665,8 @@ def _enforce_doctor_response_language(doctor_response: str, language: str) -> st
     if _contains_devanagari(doctor_response):
         return doctor_response
 
-    prefix = "हिंदी में उत्तर: " if lang == "hi" else "मराठीमध्ये उत्तर: "
+    # The model answered in English; say so rather than label it Hindi or Marathi.
+    prefix = "(यह उत्तर अंग्रेज़ी में है) " if lang == "hi" else "(हे उत्तर इंग्रजीत आहे) "
     return f"{prefix}{doctor_response}"
 
 
@@ -671,6 +682,7 @@ def _localize_urgency_label(language: str, urgency: str) -> str:
 def _localize_guardrail_categories(categories: List[str], language: str) -> str:
     labels = {
         "en": {
+            "high_risk_symptoms": "high-risk symptoms",
             "cardiac": "cardiac",
             "stroke": "stroke",
             "breathing_distress": "breathing distress",
@@ -682,8 +694,22 @@ def _localize_guardrail_categories(categories: List[str], language: str) -> str:
             "allergic_reaction": "severe allergic reaction",
             "self_harm": "risk of self-harm",
             "infant_danger": "danger sign in a baby or child",
+            "heart_attack": "possible heart attack",
+            "poisoning": "poisoning",
+            "scorpion_sting": "scorpion sting",
+            "labour": "labour",
+            "severe_headache": "sudden or severe headache",
+            "severe_abdominal_pain": "severe stomach pain",
+            "airway_burn": "burn affecting breathing",
+            "pregnancy_danger": "pregnancy warning sign",
+            "severe_dehydration": "severe dehydration",
+            "heat_stroke": "heat stroke",
+            "sugar_emergency": "blood sugar emergency",
+            "altered_mind": "confusion",
+            "head_injury": "serious head injury",
         },
         "hi": {
+            "high_risk_symptoms": "उच्च जोखिम लक्षण",
             "cardiac": "हृदय संबंधी",
             "stroke": "स्ट्रोक",
             "breathing_distress": "सांस लेने में कठिनाई",
@@ -695,8 +721,22 @@ def _localize_guardrail_categories(categories: List[str], language: str) -> str:
             "allergic_reaction": "गंभीर एलर्जी",
             "self_harm": "आत्म-हानि का खतरा",
             "infant_danger": "शिशु में खतरे का संकेत",
+            "heart_attack": "संभावित दिल का दौरा",
+            "poisoning": "ज़हर",
+            "scorpion_sting": "बिच्छू का डंक",
+            "labour": "प्रसव शुरू होना",
+            "severe_headache": "अचानक या तेज सिरदर्द",
+            "severe_abdominal_pain": "पेट में तेज दर्द",
+            "airway_burn": "सांस पर असर करने वाली जलन",
+            "pregnancy_danger": "गर्भावस्था में खतरे का संकेत",
+            "severe_dehydration": "शरीर में पानी की गंभीर कमी",
+            "heat_stroke": "लू लगना",
+            "sugar_emergency": "ब्लड शुगर की आपात स्थिति",
+            "altered_mind": "भ्रम की स्थिति",
+            "head_injury": "सिर की गंभीर चोट",
         },
         "mr": {
+            "high_risk_symptoms": "उच्च धोका लक्षणे",
             "cardiac": "हृदय संबंधित",
             "stroke": "स्ट्रोक",
             "breathing_distress": "श्वासोच्छ्वास त्रास",
@@ -708,6 +748,19 @@ def _localize_guardrail_categories(categories: List[str], language: str) -> str:
             "allergic_reaction": "तीव्र अॅलर्जी",
             "self_harm": "स्वतःला इजा करण्याचा धोका",
             "infant_danger": "बाळामध्ये धोक्याचे लक्षण",
+            "heart_attack": "संभाव्य हृदयविकाराचा झटका",
+            "poisoning": "विषबाधा",
+            "scorpion_sting": "विंचू दंश",
+            "labour": "प्रसूती सुरू होणे",
+            "severe_headache": "अचानक किंवा तीव्र डोकेदुखी",
+            "severe_abdominal_pain": "पोटात तीव्र वेदना",
+            "airway_burn": "श्वासावर परिणाम करणारी भाजणी",
+            "pregnancy_danger": "गर्भावस्थेतील धोक्याचे लक्षण",
+            "severe_dehydration": "शरीरातील पाण्याची तीव्र कमतरता",
+            "heat_stroke": "उष्माघात",
+            "sugar_emergency": "रक्तातील साखरेची आपत्कालीन स्थिती",
+            "altered_mind": "गोंधळलेली अवस्था",
+            "head_injury": "डोक्याला गंभीर दुखापत",
         },
     }
     mapping = labels.get(language, labels["en"])
@@ -835,6 +888,29 @@ def _evaluate_red_flag_guardrail(patient_text: str) -> Dict[str, Any]:
     return detect_red_flags(patient_text)
 
 
+def _find_emergency(texts: List[str]) -> Dict[str, Any]:
+    """Warning signs across all inputs, plus anything the rules rate level 1 or 2."""
+    matches: Dict[str, List[str]] = {}
+    ambiguous = False
+    for text in texts:
+        flag = _evaluate_red_flag_guardrail(text)
+        ambiguous = ambiguous or bool(flag.get("ambiguous"))
+        for name, words in flag.get("matched_keywords", {}).items():
+            matches.setdefault(name, []).extend(w for w in words if w not in matches.get(name, []))
+
+    rules = assess(*texts)
+    hit = bool(matches) or rules.level <= 2
+    if hit and not matches:
+        matches = {"high_risk_symptoms": rules.evidence}
+    return {
+        "apply_guardrail": hit,
+        "ambiguous": ambiguous,
+        "confidence": 0.0 if not hit else 0.7 if ambiguous else 0.95,
+        "matched_categories": list(matches),
+        "matched_keywords": matches,
+    }
+
+
 def _build_emergency_action_block(red_flag: Dict[str, Any], language: Optional[str] = None) -> Dict[str, Any]:
     lang = _normalize_language(language)
     ambulance = EMERGENCY_NUMBERS.get("ambulance", "108")
@@ -873,56 +949,6 @@ def _build_emergency_action_block(red_flag: Dict[str, Any], language: Optional[s
             "emergency": EMERGENCY_NUMBERS.get("emergency", "112"),
         },
         "immediate_actions": immediate_actions,
-    }
-
-
-_MANY_PILLS = re.compile(
-    r"\b(?:took|taken|swallowed|ate|had)\s+(?:about\s+|around\s+|nearly\s+)?[1-9]\d+\s+(?!mg|ml|mcg)(?:\w+\s+)?(?:pills?|tablets?|capsules?)\b"
-)
-
-
-def _evaluate_toxin_fast_lane(patient_text: str) -> Dict[str, Any]:
-    """Detect toxin/poison exposure early and conservatively."""
-    text = remove_negated_findings(patient_text)
-    category_matches: Dict[str, List[str]] = {}
-
-    for category, keywords in TOXIN_FAST_LANE_KEYWORDS.items():
-        seen: List[str] = []
-        for keyword in keywords:
-            if has_term(text, keyword) and keyword not in seen:
-                seen.append(keyword)
-        if seen:
-            category_matches[category] = seen
-
-    # "I took 30 sleeping tablets": a count of ten or more is an overdose risk
-    many_pills = _MANY_PILLS.search(text)
-    if many_pills:
-        category_matches.setdefault("ingestion", []).append(many_pills.group(0))
-
-    matched_categories = list(category_matches.keys())
-    total_matches = sum(len(values) for values in category_matches.values())
-    has_uncertainty = any(has_term(normalize_text(patient_text), marker) for marker in UNCERTAINTY_MARKERS)
-
-    apply_fast_lane = bool(total_matches >= 1)
-    ambiguous = bool(apply_fast_lane and has_uncertainty)
-    confidence = 0.95 if total_matches >= 2 else 0.82 if total_matches == 1 else 0.0
-    if ambiguous:
-        confidence = max(confidence, 0.78)
-
-    reasons = []
-    for category in matched_categories:
-        sample = ", ".join(category_matches[category][:4])
-        reasons.append(f"Toxin exposure indicators detected in {category}: {sample}.")
-    if ambiguous:
-        reasons.append("Exposure is uncertain but potentially toxic; conservative poison emergency guidance applied.")
-
-    return {
-        "apply_fast_lane": apply_fast_lane,
-        "ambiguous": ambiguous,
-        "confidence": confidence,
-        "matched_categories": matched_categories,
-        "matched_keywords": category_matches,
-        "reasons": reasons,
     }
 
 
@@ -1130,18 +1156,18 @@ def ollama_health_check():
 
 
 @app.post("/api/transcribe-audio", response_model=TranscriptionResponse)
-async def transcribe_audio(audio: UploadFile = File(...), language: str = Form("en")):
+def transcribe_audio_route(audio: UploadFile = File(...), language: str = Form("en")):
     """
     Transcribe patient's voice recording to text
     """
     # Save the uploaded audio temporarily
     temp_audio_path = f"temp_audio_{uuid.uuid4()}.wav"
     with open(temp_audio_path, "wb") as temp_file:
-        temp_file.write(await audio.read())
+        temp_file.write(audio.file.read())
     
     try:
         # Process audio with the transcription function
-        transcription = transcribe_audio(temp_audio_path, language_code=language)
+        transcription = transcribe_speech(temp_audio_path, language_code=language)
         if str(transcription).startswith("ERROR:"):
             raise HTTPException(status_code=503, detail=transcription)
         return {"text": transcription, "language": language}
@@ -1151,7 +1177,7 @@ async def transcribe_audio(audio: UploadFile = File(...), language: str = Form("
             os.remove(temp_audio_path)
 
 @app.post("/api/get-doctor-response", response_model=ConsultationResponse)
-async def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks):
+def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks):
     """
     Get doctor's AI response based on patient input
     """
@@ -1162,8 +1188,10 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
                     len(request.image_data) if request.image_data else 0)
 
         # Step 4 fast-lane: evaluate toxin/poison exposure before any other triage flow.
+        texts = _patient_texts(request)
         vitals, rejected_vitals = _collect_vital_signs(request)
-        toxin_flag = _evaluate_toxin_fast_lane(request.patient_text)
+        toxin_flags = [_evaluate_toxin_fast_lane(text) for text in texts]
+        toxin_flag = next((f for f in toxin_flags if f["apply_fast_lane"]), toxin_flags[0])
         emergency_action_block = None
 
         if toxin_flag["apply_fast_lane"]:
@@ -1175,7 +1203,7 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             doctor_text = _compose_toxin_response_text(toxin_flag, triage_data, request.language)
         else:
             # Step 2 guardrail: evaluate hard red-flags before non-emergency triage flow.
-            red_flag = _evaluate_red_flag_guardrail(request.patient_text)
+            red_flag = _find_emergency(texts)
 
             if red_flag["apply_guardrail"]:
                 triage_data = _build_guardrail_triage(red_flag, request.language)
@@ -1189,12 +1217,12 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
 
                 # Step 1: Local Gemma triage
                 local_triage_raw = _run_local_gemma_triage(
-                    request.patient_text, request.language, **vitals
+                    "\n".join(texts), request.language, **vitals
                 )
 
                 # Step 2: Rules and vital signs, which set the lowest urgency allowed
                 emergency_triage_raw = _build_emergency_fallback_triage(
-                    request.patient_text,
+                    texts,
                     request.language,
                     age=request.age,
                     gender=request.gender,
@@ -1225,6 +1253,16 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
                       and _normalize_language(request.language) == "en"):
                     # The rules write English only; Hindi and Marathi are composed below.
                     doctor_text = str(emergency_triage_raw.get("doctor_response", "")).strip()
+
+                # Text the rules cannot read is never answered with reassurance.
+                if not assess(*texts).understood:
+                    lang = _normalize_language(request.language)
+                    message = NOT_UNDERSTOOD_TEXT[lang]
+                    if triage_data["urgency"] == "high":
+                        doctor_text = f"{_compose_doctor_response_from_triage(triage_data, lang)} {message}"
+                    else:
+                        triage_data = {**triage_data, "urgency": "medium", "reasons": [message], "actions": [message]}
+                        triage_source, urgency_level, doctor_text = "not_understood", "medium", message
 
                 # Final local fallback: compose from triage data if no text yet
                 if not doctor_text:
@@ -1282,11 +1320,12 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             # Generate speech synchronously to ensure it's complete
             try:
                 logger.debug("TTS: generating %s", audio_filename)
-                generated_path = text_to_speech_for_api(
-                    text=doctor_text,
-                    output_path=audio_filename,
-                    language=request.language
-                )
+                with _speech_lock:
+                    generated_path = text_to_speech_for_api(
+                        text=doctor_text,
+                        output_path=audio_filename,
+                        language=request.language
+                    )
                 if generated_path:
                     audio_filename = generated_path
 
@@ -1364,40 +1403,21 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
         return fallback_response
 
 @app.get("/api/audio/{filename}")
-async def get_audio(filename: str):
+def get_audio(filename: str):
     """
-    Retrieve generated audio file with CORS support
+    Retrieve a generated audio file. Speech is written before its link is
+    returned, so a missing file will not appear later.
     """
-    audio_path = os.path.join("audio_outputs", filename)
-    
-    # Check if file exists, if not wait a bit for background generation
-    max_wait_time = 10  # seconds
-    wait_interval = 0.5  # seconds
-    elapsed_time = 0
-    
-    while not os.path.exists(audio_path) and elapsed_time < max_wait_time:
-        time.sleep(wait_interval)
-        elapsed_time += wait_interval
-    
-    if not os.path.exists(audio_path):
-        raise HTTPException(status_code=404, detail="Audio file not found or still being generated")
+    name = os.path.basename(filename)
+    audio_path = os.path.join("audio_outputs", name)
+    if not os.path.isfile(audio_path):
+        raise HTTPException(status_code=404, detail="Audio file not found")
 
-    ext = os.path.splitext(filename)[1].lower()
-    if ext == ".wav":
-        media_type = "audio/wav"
-    else:
-        media_type = "audio/mpeg"
-    
+    media_type = "audio/wav" if name.lower().endswith(".wav") else "audio/mpeg"
     return FileResponse(
         audio_path,
         media_type=media_type,
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET",
-            "Access-Control-Allow-Headers": "*",
-            "Cache-Control": "no-cache",
-            "Content-Disposition": "inline"
-        }
+        headers={"Cache-Control": "no-cache", "Content-Disposition": "inline"},
     )
 
 @app.get("/api/voices")
@@ -1835,17 +1855,6 @@ async def quick_emergency_triage(symptoms: str):
     Returns basic triage level without full scoring.
     """
     try:
-        if not symptoms or len(symptoms) < 3:
-            return {
-                "triage_level": 5,
-                "triage_level_name": "self_care",
-                "triage_color": "#3B82F6",
-                "call_108": False,
-                "action": "Continue describing your symptoms",
-                "icon": "ℹ️",
-                "matched_keywords": []
-            }
-        
         result = emergency_classifier.quick_classify(symptoms)
         return QuickTriageResponse(**result)
         

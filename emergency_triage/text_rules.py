@@ -1,9 +1,11 @@
 """
 Text matching shared by every rule-based safety check.
 
-Two jobs:
+Three jobs:
 1. Match keywords as words, so "tia" is not found inside "initially".
 2. Remove findings the patient says they do NOT have ("no chest pain").
+3. Set aside an illness that is only history or a general question
+   ("my father had a stroke in 2015, I need a diet plan").
 
 Negation is deliberately narrow. Wrongly removing a real symptom hides an
 emergency, while wrongly keeping an absent one only over-triages. Anything
@@ -15,8 +17,8 @@ import unicodedata
 from functools import lru_cache
 
 _DEVANAGARI = "\u0900-\u097F"
-# "विषय" (subject) must not count as "विष" (poison).
-_NOT_FOLLOWED_BY = {"विष": "य"}
+# "विषय" (subject) and "विषाणू" (virus) must not count as "विष" (poison).
+_NOT_FOLLOWED_BY = {"विष": "य|ाण"}
 
 
 def normalize_text(text) -> str:
@@ -105,6 +107,71 @@ def remove_negated_findings(text) -> str:
     for pattern in (_NEGATED_EN, _NEGATED_DEVANAGARI, _NEGATED_ROMAN):
         value = pattern.sub(" ; ", value)
     return value
+
+
+# ---------------------------------------------------------------------------
+# Past illness and general questions
+# ---------------------------------------------------------------------------
+# Only the NAME of an illness is ever set aside, and only when the whole text
+# shows no current symptom. Anything else in the text is assessed as usual.
+
+NAMED_EVENT = re.compile(
+    r"\b(?:heart\s+attacks?|cardiac\s+arrest|heat\s*strokes?|strokes?|seizures?|convulsions?|fits?|"
+    r"head\s+injur(?:y|ies)|accidents?|snake\s*bites?)\b|"
+    r"हार्ट\s*(?:अटैक|अटॅक)\S*|दिल\s+(?:का|के)\s+(?:दौर|दौरे)\S*|हृदयविकार\S*(?:\s+झटक\S*)?|"
+    r"\bbitten\s+by\s+(?:a\s+)?snake\b|(?:दौरा|दौरे)\s+(?:पड़|आ)\S*|झटक\S*\s+(?:आला|आले|आली)|सांप\s+ने\s+(?:काटा|डसा)|साप\s+चावला|"
+    r"(?:अटैक|अटॅक)\s+(?:आला|आया)\S*|\battack\s+(?:aa?la|aa?ya)\b|स्ट्रोक\S*|लकवा|पक्षाघात|अर्धांगवायू\S*|अपघात\S*|दुर्घटना\S*|\bdil\s+ka\s+daura\b"
+)
+_PAST = re.compile(
+    r"\bin\s+(?:19|20)\d\d\b|\b(?:years?|months?)\s+(?:ago|back)\b|\blast\s+year\b|\blong\s+ago\b|"
+    r"\bas\s+a\s+child\b|\bpreviously\b|\bhistory\s+of\b|"
+    r"(?:साल|महीने|वर्ष)\s*(?:पहले|पूर्व)|पिछले\s+साल|(?:वर्षां|महिन्यां)पूर्वी|(?:वर्ष|महिन)\S*\s+आधी|"
+    r"गेल्या\s+वर्षी|पूर्वी|\b(?:saal|mahine)\s+pehle\b|\bvarsh\w*\s*(?:purvi|aadhi)\b"
+)
+_ASKS_FOR_INFORMATION = re.compile(
+    r"\bexplain\b|\btell\s+me\s+about\b|\binformation\s+(?:about|on)\b|\b(?:learn|read)\s+about\b|"
+    r"\bwhat\s+(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(?:signs?|symptoms?|causes?)\b|\bhow\s+(?:can|do|to)\b.{0,20}\b(?:prevent|avoid)\b|"
+    r"के\s+बारे\s+में\s+(?:जानकारी|बताइए|बताएं|बताओ)|बद्दल\s+(?:माहिती|सांगा)|से\s+बचने|टाळण्यासाठी"
+)
+_HAPPENING_NOW = re.compile(
+    r"\b(?:now|today|tonight|since|currently|suddenly|just|still|having|started|this\s+(?:morning|evening)|"
+    r"yesterday|i\s+have|he\s+has|she\s+has)\b|अभी|आज|अचानक|हो\s+रह|आत्ता|आता|सकाळ|होत\s+आहे|कल\s+से|कालपासून|\babhi\b"
+)
+_COMING_BACK = re.compile(
+    r"\b(?:again|same|returned|happening|recurr\w*|another|(?:having|getting)\s+(?:one|it)|one\s+(?:now|today)|"
+    r"it\s+(?:is|has|started))\b|फिर|दोबारा|वही|पुन्हा|तसाच|\b(?:phir|punha|parat)\b"
+)
+# A question that is about a particular person is not a general question.
+_ABOUT_SOMEONE = re.compile(
+    r"\b(?:he|she|his|her|my\s+(?:father|dad|mother|mum|mom|husband|wife|son|daughter|child|baby|brother|sister|"
+    r"friend|grand\w+|face|arm|chest|head))\b"
+)
+
+SYMPTOM_WORDS = re.compile(
+    r"\b(?:pain\w*|ache\w*|aching|hurt\w*|tight\w*|pressure|breath\w*|cough\w*|dizz\w*|faint\w*|vomit\w*|"
+    r"nause\w*|bleed\w*|blood|fall\w*|fell|not\s+(?:talking|speaking|moving|waking|responding)|sweat\w*|weak\w*|numb\w*|droop\w*|crooked|slur\w*|confus\w*|drowsy|sleepy|"
+    r"unconscious|swell\w*|swollen|fever|unwell|sick|collaps\w*|shak\w*|palpitation\w*|uneasy|tired|"
+    r"dard|chakkar|saans|ulti|bukhar|behosh\w*)\b|"
+    r"दर्द|दुख|वेदना|सांस|श्वास|चक्कर|उल्टी|उलटी|बेहोश|बेशुद्ध|पसीन|घाम|कमजोर|अशक्त|सुन्न|सूज|बुखार|ताप|घबराहट|थकान|थकवा"
+)
+
+
+def _without_old_or_general_mentions(value: str) -> str:
+    """Drop illness names that are clearly history or a general question."""
+    if SYMPTOM_WORDS.search(value) or _COMING_BACK.search(value):
+        return value
+    if _ASKS_FOR_INFORMATION.search(value) and not (_HAPPENING_NOW.search(value) or _ABOUT_SOMEONE.search(value)):
+        return NAMED_EVENT.sub(" ", value)
+    clauses = re.split(r"([.;,!?।\n]+)", value)
+    return "".join(
+        NAMED_EVENT.sub(" ", clause) if _PAST.search(clause) and not _HAPPENING_NOW.search(clause) else clause
+        for clause in clauses
+    )
+
+
+def current_complaint(text) -> str:
+    """What the patient is reporting now: normalized, without denied or old findings."""
+    return _without_old_or_general_mentions(remove_negated_findings(text))
 
 
 def split_sentences(normalized_text: str) -> list:

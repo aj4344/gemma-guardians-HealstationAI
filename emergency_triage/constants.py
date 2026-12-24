@@ -157,7 +157,7 @@ EMERGENCY_KEYWORDS: List[str] = [
     "sudden severe headache", "thunderclap headache",
     "vision loss sudden", "can't see", "double vision sudden",
     "weakness one side", "numbness one side", "confusion sudden",
-    "seizure", "convulsion", "fitting",
+    "seizure", "convulsion",
     
     # Respiratory
     "difficulty breathing", "shortness of breath severe", "breathlessness",
@@ -187,7 +187,7 @@ EMERGENCY_KEYWORDS: List[str] = [
     # Hindi
     "सीने में दर्द", "सांस लेने में तकलीफ", "तेज बुखार बच्चे को", "दिल में दर्द",
     "सांस फूलना", "सांस फूल रही", "चक्कर आना", "दर्द दिल में", "छाती में दर्द",
-    "सांस की कमी", "घबराहट", "पसीना और दर्द",
+    "सांस की कमी", "पसीना और दर्द",
     
     # Marathi
     "छातीत दुखणे", "श्वास घेण्यास त्रास", "हृदयात वेदना", "दम लागतो",
@@ -237,7 +237,7 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "फ्यूम्स", "वाष्प", "कीटनाशक संपर्क", "विषाक्त संपर्क",
         # Marathi
         "रसायन संपर्क", "केमिकल लागले", "रासायनिक भाज", "केमिकल बर्न",
-        "डोळ्यात केमिकल", "त्वचेवर केमिकल", "गॅसचा संपर्क", "धूर", "वाफ",
+        "डोळ्यात केमिकल", "त्वचेवर केमिकल", "गॅसचा संपर्क", "धूर", "विषारी वाफ",
         "विषारी संपर्क", "कीटकनाशक संपर्क",
     ],
     "inhalation": [
@@ -248,7 +248,7 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "धुआं सांस में", "धुआँ सांस में", "रसायन सांस में", "गैस इनहेल",
         # Marathi
         "गॅस गळती", "गॅस लीक", "कार्बन मोनॉक्साइड", "विषारी वायू",
-        "धूर श्वासात", "रसायन श्वासात", "गॅस इनहेल", "वाफ श्वासात",
+        "धूर श्वासात", "रसायन श्वासात", "गॅस इनहेल", "विषारी वाफ श्वासात",
     ],
 }
 
@@ -287,6 +287,9 @@ URGENT_KEYWORDS: List[str] = [
     
     # Hindi
     "तेज बुखार", "उल्टी नहीं रुक रही", "गंभीर दर्द",
+    # Nervousness alone: see a doctor today. With chest, sweating or breathing
+    # words it is a warning sign (see red_flags.py).
+    "घबराहट",
     
     # Marathi
     "तीव्र ताप", "उलट्या थांबत नाहीत"

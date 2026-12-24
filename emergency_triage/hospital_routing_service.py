@@ -345,17 +345,13 @@ class HospitalRoutingService:
         hospitals: List[EmergencyHospital],
         emergency_type: Optional[str]
     ) -> Optional[EmergencyHospital]:
-        """Get best matching hospital for the emergency type"""
-        if not hospitals:
-            return None
-        
+        """Best hospital for this emergency, or None if none is listed as able to treat it."""
+        needed = {
+            "cardiac": "has_cardiac_care",
+            "stroke": "has_stroke_unit",
+            "trauma": "has_trauma_center",
+        }.get(emergency_type)
         for h in hospitals:
-            if emergency_type == "cardiac" and h.has_cardiac_care:
+            if needed is None or getattr(h, needed):
                 return h
-            if emergency_type == "stroke" and h.has_stroke_unit:
-                return h
-            if emergency_type == "trauma" and h.has_trauma_center:
-                return h
-        
-        # Default to first (already sorted by match score)
-        return hospitals[0]
+        return None

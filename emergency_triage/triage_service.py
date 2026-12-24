@@ -11,11 +11,10 @@ from .models import (
 )
 from .constants import (
     HEART_SCORE_CONFIG, BEFAST_KEYWORDS, TRAUMA_KEYWORDS,
-    VITAL_SIGNS_CRITICAL, VITAL_SIGNS_CONCERNING,
-    CRITICAL_KEYWORDS, EMERGENCY_KEYWORDS, URGENT_KEYWORDS
+    VITAL_SIGNS_CRITICAL, VITAL_SIGNS_CONCERNING
 )
-from .text_rules import has_term, normalize_text, remove_negated_findings
-from .red_flags import detect_red_flags
+from .text_rules import current_complaint, has_term, normalize_text
+from .detector import assess
 from .vitals import news2_points
 
 # NEWS2 is not valid below this age.
@@ -24,10 +23,10 @@ NEWS2_MIN_AGE = 16
 
 class TriageService:
     """
-    Production-grade triage scoring service.
-    Implements validated medical scoring systems adapted for pre-hospital assessment.
-    
-    IMPORTANT: This is for guidance only and does not replace medical judgment.
+    Simplified scores inspired by HEART, BE-FAST and trauma triage.
+
+    They use only what the patient types: no ECG, blood test or examination. They
+    are not the validated clinical scores, and they have not been validated.
     """
     
     def calculate_all_scores(
@@ -49,8 +48,8 @@ class TriageService:
         Returns:
             EmergencyScores with all individual and combined scores
         """
-        # Findings the patient denies ("no chest pain") must not score points.
-        symptoms_lower = remove_negated_findings(symptoms)
+        # Denied findings ("no chest pain") and old illness must not score points.
+        symptoms_lower = current_complaint(symptoms)
         
         # Calculate individual scores
         heart_score = self.calculate_heart_score(
@@ -161,7 +160,7 @@ class TriageService:
         
         # AGE SCORE (0-2)
         age_score = 0
-        if age:
+        if age is not None:
             if age >= config["age_thresholds"]["high_risk"]:
                 age_score = 2
             elif age >= config["age_thresholds"]["moderate_risk"]:
@@ -458,6 +457,10 @@ class TriageService:
         Returns: "critical" (level 1), "concerning" (level 2),
                  "abnormal" (level 3) or "normal"
         """
+        # Adult limits would call a healthy baby's pulse and breathing critical.
+        if age is not None and age < 1:
+            return self._assess_infant_vitals(vitals)
+
         critical = VITAL_SIGNS_CRITICAL
         concerning = VITAL_SIGNS_CONCERNING
         
@@ -528,6 +531,32 @@ class TriageService:
         
         return "normal"
     
+    def _assess_infant_vitals(self, vitals: VitalSigns) -> str:
+        """
+        Under one year. Approximate WHO/IMNCI and paediatric life support ranges,
+        kept cautious because a newborn and an 11-month-old share this age value.
+        Not yet reviewed by a paediatrician.
+        """
+        def outside(value, low, high):
+            return value is not None and (value < low or value > high)
+
+        heart = vitals.heart_rate
+        rate = vitals.respiratory_rate
+        systolic = vitals.blood_pressure_systolic
+        oxygen = vitals.oxygen_saturation
+        temp = vitals.temperature_celsius
+
+        if (outside(heart, 90, 190) or outside(rate, 20, 70) or outside(systolic, 60, 200)
+                or outside(oxygen, 90, 100) or outside(temp, 35.5, 40.0)):
+            return "critical"
+        # Any fever at this age needs emergency assessment
+        if (outside(heart, 100, 180) or outside(rate, 25, 59) or outside(systolic, 70, 120)
+                or outside(oxygen, 94, 100) or (temp is not None and temp >= 38.0)):
+            return "concerning"
+        if outside(rate, 30, 49) or outside(temp, 36.5, 37.5):
+            return "abnormal"
+        return "normal"
+
     def _check_respiratory_concern(self, symptoms: str) -> bool:
         """Check for respiratory emergency indicators"""
         respiratory_keywords = [
@@ -540,26 +569,10 @@ class TriageService:
     
     def quick_keyword_check(self, symptoms: str) -> Tuple[int, List[str]]:
         """
-        Quick keyword-based triage check.
-        This is a failsafe that works even if AI analysis fails.
-        
+        Rule-only triage level of a description, without scores or a model.
+
         Returns:
-            Tuple of (triage_level, matched_keywords)
+            Tuple of (triage_level, matched_words)
         """
-        text = remove_negated_findings(symptoms)
-        level, matches = 4, []
-        for candidate, keywords in (
-            (1, CRITICAL_KEYWORDS), (2, EMERGENCY_KEYWORDS), (3, URGENT_KEYWORDS)
-        ):
-            matches = [kw for kw in keywords if has_term(text, kw)]
-            if matches:
-                level = candidate
-                break
-        
-        # Red flags catch wording the lists miss, and are at least level 2.
-        if level > 2:
-            red_flags = detect_red_flags(symptoms)
-            if red_flags["guardrail_hit"]:
-                return (2, [f for found in red_flags["matched_keywords"].values() for f in found])
-        
-        return (level, matches)
+        result = assess(symptoms)
+        return (result.level, result.evidence)

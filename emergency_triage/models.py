@@ -220,3 +220,5 @@ class TriageResponse(BaseModel):
     # Metadata
     assessed_at: datetime = Field(default_factory=datetime.now)
     confidence: float = Field(default=0.7, ge=0, le=1)
+    matched_rules: List[str] = Field(default_factory=list, description="Words and warning signs the rules matched")
+    understood: bool = Field(True, description="False when the rules could not read the text")
