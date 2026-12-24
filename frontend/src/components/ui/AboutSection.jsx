@@ -245,9 +245,9 @@ const AboutSection = ({ onClose }) => {
           <Section>
             <SectionTitle><FaRobot /> Our Mission</SectionTitle>
             <SectionContent>
-              HealStation AI — Emergency Triage Assistant is an offline-first clinical triage tool for frontline health
-              workers in rural India. Powered by Gemma 4, running entirely on your device. No internet required.
-              No data sent anywhere. Built for the Google Gemma 4 Impact Challenge 2026.
+              HealStation AI is a triage assistant that runs on your own computer: a local Gemma model with a
+              rule-based safety layer, in English, Hindi and Marathi. Made for the Kaggle Gemma 4 Good Hackathon.
+              It has not been clinically validated. Parts of this project were built with Claude Code.
             </SectionContent>
           </Section>
 
@@ -260,7 +260,7 @@ const AboutSection = ({ onClose }) => {
                 </IconContainer>
                 <FeatureTitle>Multilingual Support</FeatureTitle>
                 <FeatureDescription>
-                  Full support for English, Hindi, and Marathi — ASHA workers can describe symptoms in their own language.
+                  Symptoms can be typed or spoken in English, Hindi or Marathi. Some text and some AI replies are in English.
                 </FeatureDescription>
               </FeatureCard>
 
@@ -268,9 +268,9 @@ const AboutSection = ({ onClose }) => {
                 <IconContainer>
                   <FaRobot color="white" size={20} />
                 </IconContainer>
-                <FeatureTitle>Gemma 4 — Fully Offline</FeatureTitle>
+                <FeatureTitle>Gemma 4 — runs locally</FeatureTitle>
                 <FeatureDescription>
-                  Runs Gemma 4 (gemma4:e2b) locally via Ollama. No cloud API. No internet. Patient data never leaves the device.
+                  Runs gemma4:e2b on this computer with Ollama. No cloud AI. Internet is needed to install it, and for map directions.
                 </FeatureDescription>
               </FeatureCard>
 
@@ -280,9 +280,9 @@ const AboutSection = ({ onClose }) => {
                     <path d="M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M9.5 11.5C9.5 12.3 8.8 13 8 13H7V15H5.5V9H8C8.8 9 9.5 9.7 9.5 10.5V11.5M14.5 15H13V13.5H11.5V15H10V9H11.5V12H13V9H14.5V15M19 12.5C19 13.9 17.9 15 16.5 15H14V9H16.5C17.9 9 19 10.1 19 11.5V12.5M16.5 10.5H15.5V13.5H16.5C17.1 13.5 17.5 13.1 17.5 12.5V11.5C17.5 10.9 17.1 10.5 16.5 10.5Z" />
                   </svg>
                 </IconContainer>
-                <FeatureTitle>Clinical Protocols</FeatureTitle>
+                <FeatureTitle>Safety Rules</FeatureTitle>
                 <FeatureDescription>
-                  Validated HEART Score (chest pain), BE-FAST (stroke), and Trauma Score protocols. Validated by practicing physicians.
+                  Warning-sign rules, and simplified scores inspired by HEART and BE-FAST. The AI cannot lower what the rules say.
                 </FeatureDescription>
               </FeatureCard>
 
@@ -292,9 +292,9 @@ const AboutSection = ({ onClose }) => {
                     <path d="M22,5.5V7H23V13H22V14.5C22,16.43 20.43,18 18.5,18H5.5C3.57,18 2,16.43 2,14.5V9.5C2,7.57 3.57,6 5.5,6H9V5.5A1.5,1.5 0 0,1 10.5,4H13.5A1.5,1.5 0 0,1 15,5.5V6H18.5A3.5,3.5 0 0,1 22,9.5V5.5M4,12V14.5A1.5,1.5 0 0,0 5.5,16H18.5A1.5,1.5 0 0,0 20,14.5V9.5A1.5,1.5 0 0,0 18.5,8H5.5A1.5,1.5 0 0,0 4,9.5V12M11,10H13V12H15V14H13V16H11V14H9V12H11V10M13,5.5V6H10.5V5.5H13Z" />
                   </svg>
                 </IconContainer>
-                <FeatureTitle>Offline Hospital Routing</FeatureTitle>
+                <FeatureTitle>Offline Hospital List</FeatureTitle>
                 <FeatureDescription>
-                  Static hospital database works without internet. No external services required.
+                  A short, hand-typed list that has not been checked. Call to confirm.
                 </FeatureDescription>
               </FeatureCard>
             </FeatureGrid>
@@ -304,7 +304,7 @@ const AboutSection = ({ onClose }) => {
             <SectionTitle><FaCode /> Technology Stack</SectionTitle>
             <SectionContent>
               React + FastAPI frontend and backend. Gemma 4 (gemma4:e2b) via Ollama for local inference.
-              faster-whisper for offline speech-to-text. pyttsx3 for offline TTS. Fully reproducible — clone, install, run.
+              faster-whisper for speech-to-text and pyttsx3 for spoken replies, both on this computer.
             </SectionContent>
           </Section>
 

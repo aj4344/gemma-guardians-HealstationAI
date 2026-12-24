@@ -287,19 +287,19 @@ const DisclaimerModal = ({ onAccept, language = 'en' }) => {
         "In case of emergency, call emergency services immediately"
       ],
       privacy: [
-        "We DO NOT store your medical data, images, or personal information",
-        "All consultations are processed in real-time and NOT saved to any database",
-        "Your location is used only to find nearby doctors and is NOT stored",
-        "Audio recordings are processed for transcription and immediately deleted",
-        "Your data remains private and secure during your session"
+        "What you type or say is processed on this computer. The app does not send it over the internet.",
+        "There is no patient database. Spoken replies are saved as audio files on this computer and removed after an hour, when a later reply is made.",
+        "Voice recordings are deleted after they are turned into text.",
+        "Your browser finds your location and may use an online service to do it.",
+        "Map directions open Google Maps, which receives your location."
       ],
       steps: [
         { title: "Record or Type Symptoms", desc: "Describe your symptoms using voice or text" },
-        { title: "Upload Medical Files (Optional)", desc: "Add images, reports, or test results" },
-        { title: "Get AI Triage Assessment", desc: "Receive preliminary medical analysis" },
-        { title: "Find Nearby Doctors", desc: "Get recommendations for specialists in your area" }
+        { title: "Upload Medical Files (Optional)", desc: "Keep reports to show your doctor. The app does not read them." },
+        { title: "Get Triage Advice", desc: "Warning-sign rules and a local AI model suggest how urgent it is" },
+        { title: "Find Nearby Hospitals", desc: "From a short offline list. Call to confirm." }
       ],
-      consentText: "I understand this is an educational tool, not medical advice. I agree that my data is not stored and I will seek professional medical consultation for actual health concerns."
+      consentText: "I understand this is an educational tool, not medical advice. I will get professional medical help for real health concerns."
     },
     hi: {
       title: "महत्वपूर्ण अस्वीकरण और गोपनीयता सूचना",
@@ -317,19 +317,19 @@ const DisclaimerModal = ({ onAccept, language = 'en' }) => {
         "आपातकाल की स्थिति में तुरंत आपातकालीन सेवाओं को कॉल करें"
       ],
       privacy: [
-        "हम आपके चिकित्सा डेटा, छवियों या व्यक्तिगत जानकारी को संग्रहीत नहीं करते हैं",
-        "सभी परामर्श वास्तविक समय में संसाधित किए जाते हैं और किसी भी डेटाबेस में सहेजे नहीं जाते हैं",
-        "आपके स्थान का उपयोग केवल पास के डॉक्टरों को खोजने के लिए किया जाता है और संग्रहीत नहीं किया जाता",
-        "ऑडियो रिकॉर्डिंग ट्रांसक्रिप्शन के लिए संसाधित की जाती हैं और तुरंत हटा दी जाती हैं",
-        "आपका डेटा आपके सत्र के दौरान निजी और सुरक्षित रहता है"
+        "आप जो लिखते या बोलते हैं, वह इसी कंप्यूटर पर संसाधित होता है। ऐप उसे इंटरनेट पर नहीं भेजता।",
+        "कोई रोगी डेटाबेस नहीं है। बोले गए जवाब इस कंप्यूटर पर ऑडियो फ़ाइल के रूप में रहते हैं और एक घंटे बाद, अगला जवाब बनते समय, हटा दिए जाते हैं।",
+        "आवाज़ की रिकॉर्डिंग टेक्स्ट में बदलने के बाद हटा दी जाती है।",
+        "आपका स्थान ब्राउज़र पता करता है और इसके लिए वह ऑनलाइन सेवा का उपयोग कर सकता है।",
+        "रास्ता देखने पर Google Maps खुलता है और उसे आपका स्थान मिलता है।"
       ],
       steps: [
         { title: "लक्षण रिकॉर्ड या टाइप करें", desc: "आवाज या टेक्स्ट का उपयोग करके अपने लक्षणों का वर्णन करें" },
-        { title: "चिकित्सा फाइलें अपलोड करें (वैकल्पिक)", desc: "छवियां, रिपोर्ट या परीक्षण परिणाम जोड़ें" },
-        { title: "AI ट्राइएज मूल्यांकन प्राप्त करें", desc: "प्रारंभिक चिकित्सा विश्लेषण प्राप्त करें" },
-        { title: "पास के डॉक्टर खोजें", desc: "अपने क्षेत्र में विशेषज्ञों की सिफारिशें प्राप्त करें" }
+        { title: "चिकित्सा फाइलें अपलोड करें (वैकल्पिक)", desc: "रिपोर्ट डॉक्टर को दिखाने के लिए रखें। ऐप उन्हें नहीं पढ़ता।" },
+        { title: "ट्राइएज सलाह पाएं", desc: "चेतावनी के नियम और स्थानीय AI मॉडल बताते हैं कि मामला कितना जरूरी है" },
+        { title: "पास के अस्पताल खोजें", desc: "एक छोटी ऑफ़लाइन सूची से। फ़ोन करके पुष्टि करें।" }
       ],
-      consentText: "मैं समझता हूं कि यह एक शैक्षिक उपकरण है, चिकित्सा सलाह नहीं। मैं सहमत हूं कि मेरा डेटा संग्रहीत नहीं है और मैं वास्तविक स्वास्थ्य चिंताओं के लिए पेशेवर चिकित्सा परामर्श लूंगा।"
+      consentText: "मैं समझता हूं कि यह एक शैक्षिक उपकरण है, चिकित्सा सलाह नहीं। असली स्वास्थ्य समस्या के लिए मैं डॉक्टर की मदद लूंगा।"
     },
     mr: {
       title: "महत्त्वाचे अस्वीकरण आणि गोपनीयता सूचना",
@@ -347,19 +347,19 @@ const DisclaimerModal = ({ onAccept, language = 'en' }) => {
         "आणीबाणीच्या परिस्थितीत तात्काळ आपत्कालीन सेवांना कॉल करा"
       ],
       privacy: [
-        "आम्ही तुमचा वैद्यकीय डेटा, प्रतिमा किंवा वैयक्तिक माहिती संग्रहित करत नाही",
-        "सर्व सल्लामसलत रिअल-टाइममध्ये प्रक्रिया केली जाते आणि कोणत्याही डेटाबेसमध्ये जतन केली जात नाही",
-        "तुमचे स्थान फक्त जवळच्या डॉक्टरांना शोधण्यासाठी वापरले जाते आणि संग्रहीत केले जात नाही",
-        "ऑडिओ रेकॉर्डिंग ट्रान्सक्रिप्शनसाठी प्रक्रिया केली जाते आणि लगेच हटवली जाते",
-        "तुमचा डेटा तुमच्या सत्रादरम्यान खाजगी आणि सुरक्षित राहतो"
+        "तुम्ही जे लिहिता किंवा बोलता त्यावर याच संगणकावर प्रक्रिया होते. ॲप ते इंटरनेटवर पाठवत नाही.",
+        "रुग्णांचा डेटाबेस नाही. बोललेली उत्तरे या संगणकावर ऑडिओ फाइल म्हणून राहतात आणि एक तासानंतर, पुढचे उत्तर तयार होताना, काढली जातात.",
+        "आवाजाचे रेकॉर्डिंग मजकुरात बदलल्यानंतर हटवले जाते.",
+        "तुमचे स्थान ब्राउझर शोधतो आणि त्यासाठी तो ऑनलाइन सेवा वापरू शकतो.",
+        "रस्ता पाहताना Google Maps उघडते आणि त्याला तुमचे स्थान मिळते."
       ],
       steps: [
         { title: "लक्षणे रेकॉर्ड किंवा टाइप करा", desc: "आवाज किंवा मजकूर वापरून तुमच्या लक्षणांचे वर्णन करा" },
-        { title: "वैद्यकीय फाइल अपलोड करा (वैकल्पिक)", desc: "प्रतिमा, अहवाल किंवा चाचणी परिणाम जोडा" },
-        { title: "AI ट्राइएज मूल्यांकन मिळवा", desc: "प्राथमिक वैद्यकीय विश्लेषण मिळवा" },
-        { title: "जवळील डॉक्टर शोधा", desc: "तुमच्या क्षेत्रातील तज्ञांसाठी शिफारसी मिळवा" }
+        { title: "वैद्यकीय फाइल अपलोड करा (वैकल्पिक)", desc: "अहवाल डॉक्टरांना दाखवण्यासाठी ठेवा. ॲप ते वाचत नाही." },
+        { title: "ट्रायेज सल्ला मिळवा", desc: "धोक्याचे नियम आणि स्थानिक AI मॉडेल प्रकरण किती तातडीचे आहे ते सांगतात" },
+        { title: "जवळील रुग्णालये शोधा", desc: "छोट्या ऑफलाइन यादीतून. फोन करून खात्री करा." }
       ],
-      consentText: "मला समजते की हे एक शैक्षणिक साधन आहे, वैद्यकीय सल्ला नाही. मी सहमत आहे की माझा डेटा संग्रहीत नाही आणि मी वास्तविक आरोग्य चिंतेसाठी व्यावसायिक वैद्यकीय सल्ला घेईन."
+      consentText: "मला समजते की हे एक शैक्षणिक साधन आहे, वैद्यकीय सल्ला नाही. खऱ्या आरोग्य समस्येसाठी मी डॉक्टरांची मदत घेईन."
     }
   };
 

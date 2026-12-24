@@ -5,11 +5,8 @@ After it completes, the model is cached and will work fully offline.
 Usage:
     python download_stt_model.py
 
-After success:
-    1. Open .env
-    2. Change LOCAL_STT_MODEL_SIZE=tiny  →  LOCAL_STT_MODEL_SIZE=small
-    3. Change LOCAL_STT_LOCAL_FILES_ONLY=false  →  LOCAL_STT_LOCAL_FILES_ONLY=true
-    4. Restart the backend server
+The backend only ever loads speech models that are already on this computer.
+To use another size, download it here and set LOCAL_STT_MODEL_SIZE in .env.
 """
 import time
 print("=" * 60)
@@ -33,11 +30,6 @@ try:
     print("=" * 60)
     print("  SUCCESS! Model is now cached for offline use.")
     print("=" * 60)
-    print("\nNext steps:")
-    print("  1. Open .env")
-    print("  2. Set:  LOCAL_STT_MODEL_SIZE=small")
-    print("  3. Set:  LOCAL_STT_LOCAL_FILES_ONLY=true")
-    print("  4. Restart the backend server")
     print("\nYou can now disconnect WiFi and the system will work fully offline!")
 except ImportError:
     print("ERROR: faster-whisper is not installed.")

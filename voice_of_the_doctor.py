@@ -139,7 +139,7 @@ def speak_as_doctor(text: str, lang='en'):
     Returns:
         bool: True if successful, False otherwise
     """
-    print(f"Doctor AI (Deep Male Voice): {text}")
+    logger.debug("Speaking %d characters", len(text))
     
     # Generate speech with pyttsx3
     output_path = generate_doctor_voice(text, lang=lang)
@@ -170,7 +170,7 @@ def get_doctor_voice_for_ui(text: str, output_filepath: str = "doctor_response.m
     Returns:
         str: Path to the audio file for the UI
     """
-    print(f"Generating doctor voice for UI in {language_code}: {text[:50]}...")
+    logger.debug("Generating speech in %s", language_code)
     
     output_path = generate_doctor_voice(text, output_filepath, lang=language_code)
 

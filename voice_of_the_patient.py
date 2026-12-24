@@ -202,8 +202,6 @@ def _transcribe_with_local_whisper(audio_path: str, language_code: str):
 
         improved_text = improve_transcription(raw_text, language_code)
         elapsed = time.monotonic() - start_time
-        logger.info(f"[LOCAL STT] Raw transcription: {raw_text}")
-        logger.info(f"[LOCAL STT] Improved transcription: {improved_text}")
         logger.info(f"[LOCAL STT] Transcription completed in {elapsed:.2f}s")
         return improved_text, None
     except Exception as error:
@@ -257,4 +255,4 @@ if __name__ == "__main__":
     if result.startswith("ERROR"):
         logger.error(result)
     else:
-        logger.info("Patient said: %s", result)
+        print(result)  # shown to whoever ran this file; not logged

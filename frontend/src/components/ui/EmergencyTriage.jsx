@@ -615,7 +615,7 @@ const translations = {
     analyzing: "Analyzing symptoms...",
     call108: "CALL 108 NOW",
     call112: "Emergency Helpline: 112",
-    findER: "Find Nearest Emergency Room",
+    findER: "Directions to a listed hospital (needs internet)",
     detectedConditions: "Detected Conditions",
     riskScores: "Risk Assessment Scores",
     nearestHospitals: "Nearest Hospitals",
@@ -656,7 +656,7 @@ const translations = {
     analyzing: "लक्षणों का विश्लेषण...",
     call108: "अभी 108 पर कॉल करें",
     call112: "आपातकालीन हेल्पलाइन: 112",
-    findER: "निकटतम आपातकालीन कक्ष खोजें",
+    findER: "सूची के अस्पताल का रास्ता (इंटरनेट चाहिए)",
     detectedConditions: "पता लगाई गई स्थितियाँ",
     riskScores: "जोखिम मूल्यांकन स्कोर",
     nearestHospitals: "निकटतम अस्पताल",
@@ -697,7 +697,7 @@ const translations = {
     analyzing: "लक्षणांचे विश्लेषण...",
     call108: "आत्ताच 108 वर कॉल करा",
     call112: "आणीबाणी हेल्पलाइन: 112",
-    findER: "जवळचे आणीबाणी कक्ष शोधा",
+    findER: "यादीतील रुग्णालयाचा रस्ता (इंटरनेट लागेल)",
     detectedConditions: "आढळलेल्या परिस्थिती",
     riskScores: "जोखीम मूल्यांकन स्कोअर",
     nearestHospitals: "जवळचे रुग्णालये",
@@ -775,7 +775,6 @@ export const EmergencyTriage = ({
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        console.log('✅ Location obtained:', position.coords.latitude, position.coords.longitude);
         const newLocation = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude
@@ -833,7 +832,7 @@ export const EmergencyTriage = ({
   useEffect(() => {
     const fetchHospitalsWithNewLocation = async () => {
       // Only proceed if we have triageResult, location, and no hospitals yet
-      if (triageResult && location && locationStatus === 'granted' && 
+      if (triageResult && !triageResult.hospital_note && location && locationStatus === 'granted' && 
           (!triageResult.hospitals || triageResult.hospitals.length === 0)) {
         console.log('📍 Location now available, fetching hospitals...');
         
@@ -850,17 +849,17 @@ export const EmergencyTriage = ({
             timeout: 30000
           });
           
-          // Update triageResult with new hospitals data
-          if (response.data.hospitals && response.data.hospitals.length > 0) {
-            console.log(`✅ Found ${response.data.hospitals.length} hospitals near user`);
+          // Update triageResult with new hospitals data, or the "none listed" note
+          if (response.data.hospitals?.length > 0 || response.data.hospital_note) {
             setTriageResult(prev => ({
               ...prev,
               hospitals: response.data.hospitals,
+              hospital_note: response.data.hospital_note,
               nearest_capable_hospital: response.data.nearest_capable_hospital
             }));
           }
         } catch (err) {
-          console.error('Error fetching hospitals:', err);
+          console.error('Error fetching hospitals:', err.message);
         }
       }
     };
@@ -903,7 +902,7 @@ export const EmergencyTriage = ({
 
       setTriageResult(response.data);
     } catch (err) {
-      console.error('Triage error:', err);
+      console.error('Triage error:', err.message);
       
       // Try quick endpoint as fallback
       try {
@@ -932,11 +931,9 @@ export const EmergencyTriage = ({
     if (location && location.latitude && location.longitude) {
       // Include user's actual location as origin for accurate directions
       url = `https://www.google.com/maps/dir/?api=1&origin=${location.latitude},${location.longitude}&destination=${hospital.latitude},${hospital.longitude}&travelmode=driving`;
-      console.log(`🗺️ Opening directions from user location (${location.latitude}, ${location.longitude}) to ${hospital.name}`);
     } else {
       // Fallback: Let Google Maps determine origin (may be inaccurate)
       url = `https://www.google.com/maps/dir/?api=1&destination=${hospital.latitude},${hospital.longitude}&travelmode=driving`;
-      console.log(`🗺️ Opening directions to ${hospital.name} (origin: user's device location)`);
     }
     
     window.open(url, '_blank');
@@ -1062,15 +1059,11 @@ export const EmergencyTriage = ({
                     <FaPhoneAlt />
                     {t.call108}
                   </PrimaryActionButton>
-                ) : (
+                ) : triageResult.hospitals?.[0] && (
                   <PrimaryActionButton
                     as="button"
                     $triageColor={triageConfig.color}
-                    onClick={() => {
-                      if (triageResult.hospitals?.[0]) {
-                        openDirections(triageResult.hospitals[0]);
-                      }
-                    }}
+                    onClick={() => openDirections(triageResult.hospitals[0])}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                   >
@@ -1080,10 +1073,10 @@ export const EmergencyTriage = ({
                 )}
 
                 <SecondaryActions>
-                  {triageResult.call_108 && (
+                  {triageResult.call_108 && triageResult.hospitals?.[0] && (
                     <SecondaryActionButton
                       $color="#22C55E"
-                      onClick={() => triageResult.hospitals?.[0] && openDirections(triageResult.hospitals[0])}
+                      onClick={() => openDirections(triageResult.hospitals[0])}
                     >
                       <FaHospital />
                       <span className="action-text">{t.findER}</span>
@@ -1148,6 +1141,8 @@ export const EmergencyTriage = ({
                   </ScoreGrid>
                 </ScoreSection>
               )}
+
+              {triageResult.hospital_note && <SmallNote>{triageResult.hospital_note}</SmallNote>}
 
               {/* Nearby Hospitals */}
               {triageResult.hospitals?.length > 0 && locationStatus === 'granted' && (

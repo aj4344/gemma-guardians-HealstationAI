@@ -29,6 +29,9 @@ def test_emergency_survives_the_voice_pipeline(triage, lang, spoken):
 
 
 # ------------------------------------------------------------------- routing
+@pytest.mark.xfail(strict=True, reason="Missing data: no hospital is listed for these places and none may be "
+                                       "invented. The app says so and tells the user to call 108 "
+                                       "(tests/test_privacy_and_claims.py).")
 @pytest.mark.parametrize("place,lat,lon", [
     ("Gadchiroli (rural Maharashtra)", 20.18, 80.00), ("Nandurbar (tribal district)", 21.37, 74.24),
     ("Nagpur", 21.1458, 79.0882), ("Nashik", 19.9975, 73.7898),

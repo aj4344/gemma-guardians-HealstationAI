@@ -35,11 +35,7 @@ from voice_of_the_patient import (
     ENABLE_LOCAL_STT,
 )
 from config import OLLAMA_BASE_URL, OLLAMA_MODEL
-from doctor_search import (
-    search_doctors_enhanced,
-    EnhancedDoctorSearchService,
-)
-from doctor_search import search_doctors_enhanced as advanced_search_doctors, search_doctors_by_city as advanced_search_city
+from advanced_doctor_service import AdvancedDoctorSearchService
 
 # Import Emergency Triage Module
 from emergency_triage import (
@@ -69,6 +65,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger("healstation")
 
+NO_HOSPITAL_LISTED = {
+    "en": "No hospital near you is in our offline list. Call 108 for an ambulance.",
+    "hi": "हमारी ऑफ़लाइन सूची में आपके पास कोई अस्पताल नहीं है। एम्बुलेंस के लिए 108 पर कॉल करें।",
+    "mr": "आमच्या ऑफलाइन यादीत तुमच्या जवळ कोणतेही रुग्णालय नाही. रुग्णवाहिकेसाठी 108 वर कॉल करा.",
+}
+HOSPITALS_UNCHECKED = {
+    "en": "These details have not been checked. Call to confirm before you go.",
+    "hi": "यह जानकारी जाँची नहीं गई है। जाने से पहले फ़ोन करके पुष्टि करें।",
+    "mr": "ही माहिती तपासलेली नाही. जाण्यापूर्वी फोन करून खात्री करा.",
+}
+
 # Kept as names here because the tests read them from this module.
 _parse_vital_signs_from_text = parse_vital_signs
 _evaluate_toxin_fast_lane = evaluate_toxins
@@ -84,9 +91,35 @@ app = FastAPI(
 )
 
 # Configure CORS for frontend integration
+# The local frontend: `npm run dev` (port 3000) and `npm run preview` (port 4173).
+LOCAL_FRONTEND_ORIGINS = [
+    "http://localhost:3000", "http://127.0.0.1:3000",
+    "http://localhost:4173", "http://127.0.0.1:4173",
+]
+
+
+def _allowed_origins() -> List[str]:
+    """ALLOWED_ORIGINS is a comma-separated list. "*" (any website) is ignored."""
+    given = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip() not in ("", "*")]
+    return given or list(LOCAL_FRONTEND_ORIGINS)
+
+
+class _HideQueryString(logging.Filter):
+    """The quick check takes symptoms in the address; keep them out of the web server log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            args = list(record.args)
+            args[2] = str(args[2]).split("?", 1)[0]
+            record.args = tuple(args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideQueryString())
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # For production, replace with specific origins
+    allow_origins=_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -147,9 +180,10 @@ class DoctorSearchRequest(BaseModel):
     language: str = "en"
     ai_response: Optional[str] = None  # AI doctor's response for semantic analysis
 
-class DoctorSearchResponse(BaseModel):
-    doctors: List[Dict[str, Any]]
+class HospitalListResponse(BaseModel):
+    hospitals: List[Dict[str, Any]]
     total_found: int
+    message: str
     search_params: Dict[str, Any]
 
 class CitySearchRequest(BaseModel):
@@ -161,11 +195,6 @@ class CitySearchRequest(BaseModel):
     user_latitude: Optional[float] = None  # Optional user location for distance calculation
     user_longitude: Optional[float] = None
 
-class CitySearchResponse(BaseModel):
-    doctors: List[Dict[str, Any]]
-    total_found: int
-    city_coordinates: Optional[Dict[str, float]]
-    search_params: Dict[str, Any]
 
 
 def _safe_float_env(name: str, default: float) -> float:
@@ -199,8 +228,15 @@ LOCAL_GEMMA_NUM_CTX = _safe_int_env("LOCAL_GEMMA_NUM_CTX", 4096)
 LOCAL_GEMMA_NUM_PREDICT = _safe_int_env("LOCAL_GEMMA_NUM_PREDICT", 1400)
 LOCAL_TRIAGE_CONFIDENCE_THRESHOLD = _safe_float_env("LOCAL_TRIAGE_CONFIDENCE_THRESHOLD", 0.6)
 ENABLE_LOCAL_TRIAGE = _safe_bool_env("ENABLE_LOCAL_TRIAGE", True)
-# Text-only mode for low-powered devices: skips speech generation.
-OFFLINE_MODE = _safe_bool_env("OFFLINE_MODE", False)
+
+
+def _text_only_mode() -> bool:
+    """TEXT_ONLY_MODE skips speech generation. OFFLINE_MODE is its old name."""
+    return _safe_bool_env("TEXT_ONLY_MODE", _safe_bool_env("OFFLINE_MODE", False))
+
+
+TEXT_ONLY_MODE = _text_only_mode()
+OFFLINE_MODE = TEXT_ONLY_MODE  # old name, still honoured
 FAIRNESS_PARITY_THRESHOLD = _safe_float_env("FAIRNESS_PARITY_THRESHOLD", 0.05)
 fairness_tracker = FairnessTracker(parity_threshold=FAIRNESS_PARITY_THRESHOLD)
 
@@ -261,6 +297,12 @@ def _normalize_local_gemma_confidence(value: Any) -> float:
     if confidence > 1:
         return 1.0
     return confidence
+
+
+_SELF_REPORTED_CONFIDENCE = re.compile(
+    r"^[ \t*]*confidence[ \t*]*:.*$\n?|^.*\bconfidence\b.*\d+[ \t]*%.*$\n?",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def _normalize_local_gemma_payload(payload: Any) -> Optional[Dict[str, Any]]:
@@ -345,7 +387,6 @@ _GEMMA_SYSTEM_PROMPT = (
     "}\n\n"
     "The doctor_response field MUST follow this exact structure (write it in the patient's language):\n"
     "URGENCY: [HIGH/MEDIUM/LOW] [emoji: ⚠️ for high, ⚡ for medium, ✅ for low]\n"
-    "CONFIDENCE: [XX]%\n\n"
     "CLINICAL REASONING:\n"
     "[2-3 sentences: what the symptoms suggest, relevant risk factors, likely diagnosis]\n\n"
     "IMMEDIATE ACTION:\n"
@@ -376,8 +417,8 @@ def _build_local_gemma_prompt(
     vitals_section = f"\nPatient Vitals: {vitals_str}" if vitals_str else ""
 
     lang_instruction = {
-        "hi": "Write doctor_response entirely in Hindi (Devanagari script). Keep section headers like URGENCY, CONFIDENCE, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Hindi.",
-        "mr": "Write doctor_response entirely in Marathi (Devanagari script). Keep section headers like URGENCY, CONFIDENCE, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Marathi.",
+        "hi": "Write doctor_response entirely in Hindi (Devanagari script). Keep section headers like URGENCY, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Hindi.",
+        "mr": "Write doctor_response entirely in Marathi (Devanagari script). Keep section headers like URGENCY, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Marathi.",
     }.get(language, "Write doctor_response in English.")
 
     return (
@@ -433,15 +474,15 @@ def _run_local_gemma_triage(
         else:
             model_text = raw.get("response", "") if isinstance(raw, dict) else ""
 
-        print(f"[GEMMA] Raw output ({len(model_text)} chars): {model_text[:200]}")
+        logger.debug("[GEMMA] Reply received (%d chars)", len(model_text))
         parsed = _extract_json_payload(model_text)
         if parsed:
-            print(f"[GEMMA] Parsed JSON: urgency={parsed.get('urgency')}, specialist={parsed.get('specialist')}")
+            logger.info("[GEMMA] Reply parsed")
         else:
-            print("[GEMMA] WARNING: Could not parse JSON from model output")
+            logger.warning("[GEMMA] Could not parse JSON from the model reply")
         return parsed
     except Exception as local_error:
-        print(f"[GEMMA] Local Gemma triage unavailable/failed: {local_error}")
+        logger.warning("[GEMMA] Local model unavailable: %s", type(local_error).__name__)
         return None
 
 
@@ -510,7 +551,7 @@ def _build_emergency_fallback_triage(
             "doctor_response": triage_result.preliminary_assessment,
         }
     except Exception as emergency_error:
-        print(f"[API DEBUG] Emergency triage fallback failed: {emergency_error}")
+        logger.error("Rule-based triage failed: %s", type(emergency_error).__name__)
         return None
 
 
@@ -1248,7 +1289,8 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
                 # Build doctor response text from selected source when available
                 doctor_text = ""
                 if triage_source == "local_gemma" and isinstance(local_triage_raw, dict):
-                    doctor_text = str(local_triage_raw.get("doctor_response", "")).strip()
+                    # The model's own "confidence" is not a measured probability.
+                    doctor_text = _SELF_REPORTED_CONFIDENCE.sub("", str(local_triage_raw.get("doctor_response", ""))).strip()
                 elif (triage_source == "emergency_fallback" and emergency_triage_raw
                       and _normalize_language(request.language) == "en"):
                     # The rules write English only; Hindi and Marathi are composed below.
@@ -1297,7 +1339,7 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
             )
             fairness_metrics = fairness_tracker.get_metrics()
         except Exception as fairness_error:
-            print(f"[API DEBUG] Fairness tracking skipped due to error: {fairness_error}")
+            logger.warning("Fairness tracking skipped: %s", type(fairness_error).__name__)
 
         consensus_explanation = _build_consensus_explanation(
             patient_text=request.patient_text,
@@ -1310,9 +1352,9 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
         
         # Generate doctor's voice using offline pyttsx3
         audio_filename = None
-        if not OFFLINE_MODE:
-            timestamp = int(time.time())
-            audio_filename = f"audio_outputs/doctor_response_{timestamp}.mp3"
+        if not (TEXT_ONLY_MODE or OFFLINE_MODE):
+            # A random name, so two patients can never share a file.
+            audio_filename = f"audio_outputs/doctor_response_{uuid.uuid4().hex}.mp3"
 
             # Ensure the audio_outputs directory exists
             os.makedirs("audio_outputs", exist_ok=True)
@@ -1326,17 +1368,15 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
                         output_path=audio_filename,
                         language=request.language
                     )
-                if generated_path:
-                    audio_filename = generated_path
-
-                    if audio_filename and os.path.exists(audio_filename) and os.path.getsize(audio_filename) > 0:
-                        logger.debug("TTS: audio ready (%d bytes)", os.path.getsize(audio_filename))
-                    else:
-                        logger.warning("TTS: audio file missing or empty")
-                        audio_filename = None
-
+                audio_filename = generated_path or audio_filename
+                if os.path.isfile(audio_filename) and os.path.getsize(audio_filename) > 0:
+                    logger.debug("TTS: audio ready (%d bytes)", os.path.getsize(audio_filename))
+                else:
+                    logger.warning("TTS: no audio was made")
+                    audio_filename = None
+                    
             except Exception as audio_error:
-                logger.error("TTS generation failed: %s", audio_error)
+                logger.error("TTS generation failed: %s", type(audio_error).__name__)
                 audio_filename = None
 
         # Clean up old audio files in the background
@@ -1365,7 +1405,8 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
         return response_data
 
     except Exception as e:
-        logger.exception("Unhandled error in consultation endpoint: %s", e)
+        # The message of an error can quote the input, so only its type is logged.
+        logger.error("Unhandled error in consultation endpoint: %s", type(e).__name__)
         
         # Nothing was assessed, so never suggest that the patient is fine.
         lang = _normalize_language(request.language)
@@ -1427,261 +1468,38 @@ async def get_voices():
     """
     return get_available_voices()
 
-@app.post("/api/search-doctors", response_model=DoctorSearchResponse)
-async def search_doctors_endpoint(request: DoctorSearchRequest):
-    """
-    🚨 VERIFIED HOSPITALS ONLY - Medical Safety First
-    Returns ONLY verified real hospitals with confirmed phone numbers
-    NO fake doctors, NO generated credentials, NO misleading information
-    """
-    try:
-        print(f"🏥 [API] REAL LOCATION-BASED medical search for {request.specialty} near {request.latitude}, {request.longitude}")
-        
-        # ✅ ADVANCED ENHANCED SEARCH: Use the new advanced service with top-rated sorting
-        try:
-            # Use the advanced search function that queries the static medical database
-            medical_facilities = await advanced_search_doctors(
-                specialty=request.specialty,
-                latitude=request.latitude,
-                longitude=request.longitude,
-                radius=request.radius,
-                sort_by=request.sort_by,
-                limit=request.limit
-            )
-            
-            print(f"✅ Advanced enhanced search found {len(medical_facilities)} medical facilities")
-                
-        except Exception as search_error:
-            print(f"⚠️ Advanced search error: {search_error}")
-            
-            # Fallback to previous enhanced service
-            try:
-                enhanced_service = EnhancedDoctorSearchService()
-                medical_facilities = await enhanced_service.search_doctors_enhanced(
-                    specialty=request.specialty,
-                    latitude=request.latitude,
-                    longitude=request.longitude,
-                    radius=request.radius,
-                    sort_by=request.sort_by,
-                    limit=request.limit
-                )
-                print(f"✅ Fallback enhanced search found {len(medical_facilities)} medical facilities")
-            except Exception as fallback_error:
-                print(f"⚠️ Fallback search error: {fallback_error}")
-                medical_facilities = []
-        
-        # Convert to API format - Enhanced advanced data structure
-        formatted_doctors = []
-        for medical_facility in medical_facilities:
-            # ✅ Handle enhanced dictionary format from advanced service with MEDICAL SAFETY VERIFICATION
-            formatted_doctors.append({
-                "name": medical_facility.get("name", "Medical Facility"),
-                "specialty": medical_facility.get("specialty", request.specialty),
-                "qualification": medical_facility.get("qualifications", medical_facility.get("qualification", "Contact facility for qualifications")),
-                "experience": medical_facility.get("experience", "Contact facility for experience"),
-                "hospital": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "location": medical_facility.get("location", medical_facility.get("address", "Location not available")),
-                "contact": medical_facility.get("phone", "Contact facility directly"),  # SAFETY: No unverified numbers
-                "rating": medical_facility.get("rating", "") if medical_facility.get("rating") else "Contact for ratings",  # SAFETY: No fake ratings
-                "consultation_fee": medical_facility.get("consultation_fee", "Contact for current fees"),  # SAFETY: No unverified fees
-                "address": medical_facility.get("address", "Address not available"),
-                "latitude": medical_facility.get("latitude", request.latitude),
-                "longitude": medical_facility.get("longitude", request.longitude),
-                "registration_number": "Contact facility for registration details",  # SAFETY: No fake registration numbers
-                "source": medical_facility.get("source", "advanced_search"),
-                "verified": medical_facility.get("verified", False) or medical_facility.get("source") == "prominent_medical",  # Mark prominent medical as verified
-                "fake_data": False,
-                "real_data": True,
-                "distance_km": medical_facility.get("distance_km", 0.0),
-                "distance": medical_facility.get("distance_km", 0.0),
-                "distance_text": medical_facility.get("distance", "Distance unavailable"),
-                "clinic_name": medical_facility.get("hospital", medical_facility.get("clinic_name", medical_facility.get("name", "Medical Center"))),
-                "phone": medical_facility.get("phone", "Contact facility directly"),  # SAFETY: Consistent with contact
-                "hours": medical_facility.get("hours", medical_facility.get("availability", "Contact facility for current hours")),
-                "review_count": medical_facility.get("reviews_count", "") if medical_facility.get("reviews_count") else "Contact for reviews",
-                "verification_note": medical_facility.get("verification_note", "Please verify current information with facility"),
-                "safety_warning": "⚠️ Always call ahead to confirm doctor availability, fees, and appointment requirements",
-                "data_type": medical_facility.get("data_type", "enhanced_search"),
-                "available_today": medical_facility.get("available_today", True),
-                "availability_status": medical_facility.get("availability_status", "Contact for availability"),
-                "next_available": medical_facility.get("next_available", "Contact for appointment"),
-                "last_updated": medical_facility.get("last_updated", "Recently updated")
-            })
-        
-        total_found = len(formatted_doctors)
-        
-        print(f"✅ [API] ADVANCED LOCATION-BASED search found {total_found} medical facilities")
-        print(f"   📍 Near location: {request.latitude}, {request.longitude}")
-        print(f"   🏥 All data from verified hospital database")
-        print(f"   🎯 Sort by: {request.sort_by}")
-        print(f"   ❌ NO fake doctors or credentials")
-        
-        return DoctorSearchResponse(
-            doctors=formatted_doctors,
-            total_found=total_found,
-            search_params={
-                "latitude": request.latitude,
-                "longitude": request.longitude,
-                "specialty": request.specialty,
-                "radius": request.radius,
-                "sort_by": request.sort_by,
-                "limit": request.limit,
-                "language": request.language,
-                "api_used": "advanced_doctor_service_enhanced_search",
-                "enhanced_search": True,
-                "real_data_only": True,
-                "fake_data_removed": True,
-                "location_based": True,
-                "verification": "Data from verified hospital database"
-            }
-        )
-        
-    except Exception as e:
-        print(f"[API ERROR] Verified medical data search failed: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        
-        # Return empty results on error - NO FAKE FALLBACK
-        return DoctorSearchResponse(
-            doctors=[],
-            total_found=0,
-            search_params={
-                "error": str(e), 
-                "real_medical_search": True,
-                "fake_data_fallback": False,
-                "message": "Real data search failed. No fake data provided."
-            }
-        )
+hospital_list = AdvancedDoctorSearchService()
 
-@app.post("/api/search-doctors-by-city", response_model=CitySearchResponse)
-async def search_doctors_by_city_endpoint(request: CitySearchRequest):
-    """
-    🏙️ ADVANCED CITY-BASED SEARCH - Find doctors in any Indian city
-    Allows users to search for specialists in specific cities
-    Returns ONLY verified real hospitals with confirmed information
-    """
-    try:
-        print(f"🏙️ [API] ADVANCED CITY-BASED search for {request.specialty} in {request.city}")
-        
-        # ✅ ADVANCED CITY-BASED SEARCH: Use the new advanced city search function
-        medical_facilities = await advanced_search_city(
-            city=request.city,
-            specialty=request.specialty,
-            sort_by=request.sort_by,
-            limit=request.limit,
-            user_latitude=request.user_latitude,
-            user_longitude=request.user_longitude
-        )
-        
-        # Convert to API format with enhanced data structure
-        formatted_doctors = []
-        city_coordinates = None
-        
-        for medical_facility in medical_facilities:
-            # Extract city coordinates from first result if available
-            if not city_coordinates and medical_facility.get("city_coordinates"):
-                city_coordinates = medical_facility["city_coordinates"]
-            
-            # ✅ Handle enhanced dictionary format from advanced service
-            formatted_doctors.append({
-                "name": medical_facility.get("name", "Medical Facility"),
-                "specialty": medical_facility.get("specialty", request.specialty),
-                "qualification": medical_facility.get("qualifications", medical_facility.get("qualification", "Contact facility for qualifications")),
-                "experience": medical_facility.get("experience", "Contact facility for experience"),
-                "hospital": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "location": medical_facility.get("location", medical_facility.get("address", "Location not available")),
-                "contact": medical_facility.get("phone", medical_facility.get("contact", "Contact facility directly")),
-                "rating": medical_facility.get("rating", "Contact for ratings"),
-                "consultation_fee": medical_facility.get("consultation_fee", "Contact for current fees"),
-                "address": medical_facility.get("address", "Address not available"),
-                "latitude": medical_facility.get("latitude", 0.0),
-                "longitude": medical_facility.get("longitude", 0.0),
-                "registration_number": medical_facility.get("registration_number", "Not available"),
-                "source": medical_facility.get("source", "advanced_search"),
-                "verified": medical_facility.get("verified", False),
-                "fake_data": False,
-                "real_data": True,
-                "distance_km": medical_facility.get("distance_km", medical_facility.get("user_distance_km", 0)),
-                "distance": medical_facility.get("distance", medical_facility.get("user_distance", "Distance unavailable")),
-                "distance_text": medical_facility.get("distance", medical_facility.get("user_distance", "Distance unavailable")),
-                "clinic_name": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "phone": medical_facility.get("phone", "Contact facility directly"),
-                "hours": medical_facility.get("hours", medical_facility.get("availability", "Contact for hours")),
-                "review_count": medical_facility.get("reviews_count", "Contact for reviews"),
-                "city": request.city,
-                "city_search": True,
-                "data_type": medical_facility.get("data_type", "enhanced_search"),
-                "available_today": medical_facility.get("available_today", True),
-                "availability_status": medical_facility.get("availability_status", "Contact for availability"),
-                "next_available": medical_facility.get("next_available", "Contact for appointment"),
-                "last_updated": medical_facility.get("last_updated", "Recently updated")
-            })
-        
-        total_found = len(formatted_doctors)
-        
-        print(f"✅ [API] CITY-BASED search found {total_found} medical facilities in {request.city}")
-        print(f"   🏙️ City: {request.city}")
-        print(f"   🏥 Specialty: {request.specialty}")
-        print(f"   ❌ NO fake doctors or credentials")
-        
-        return CitySearchResponse(
-            doctors=formatted_doctors,
-            total_found=total_found,
-            city_coordinates=city_coordinates,
-            search_params={
-                "city": request.city,
-                "specialty": request.specialty,
-                "sort_by": request.sort_by,
-                "limit": request.limit,
-                "language": request.language,
-                "user_latitude": request.user_latitude,
-                "user_longitude": request.user_longitude,
-                "api_used": "advanced_doctor_service_city_search",
-                "advanced_search": True,
-                "real_data_only": True,
-                "fake_data_removed": True,
-                "city_based": True,
-                "verification": "Data from verified hospital database"
-            }
-        )
-        
-    except Exception as e:
-        print(f"[API ERROR] City-based medical search failed: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        
-        # Return empty results on error - NO FAKE FALLBACK
-        return CitySearchResponse(
-            doctors=[],
-            total_found=0,
-            city_coordinates=None,
-            search_params={
-                "error": str(e), 
-                "city": request.city,
-                "specialty": request.specialty,
-                "real_medical_search": True,
-                "fake_data_fallback": False,
-                "message": "City-based search failed. No fake data provided."
-            }
-        )
 
-@app.get("/api/doctor-details/{place_id}")
-async def get_doctor_details(place_id: str):
+def _hospital_list_response(found: List[Dict[str, Any]], language: str, params: Dict[str, Any]) -> HospitalListResponse:
+    messages = HOSPITALS_UNCHECKED if found else NO_HOSPITAL_LISTED
+    return HospitalListResponse(
+        hospitals=found,
+        total_found=len(found),
+        message=messages[_normalize_language(language)],
+        search_params=params,
+    )
+
+
+@app.post("/api/search-doctors", response_model=HospitalListResponse)
+def search_doctors_endpoint(request: DoctorSearchRequest):
     """
-    Get detailed information about a specific doctor
+    Hospitals near a location, from the offline list. The path keeps its old
+    name; no doctors are listed.
     """
-    try:
-        # This would typically fetch more detailed information
-        # For now, return basic structure
-        return {
-            "place_id": place_id,
-            "detailed_info": "Coming soon",
-            "reviews": [],
-            "photos": [],
-            "additional_ratings": {}
-        }
-    except Exception as e:
-        raise HTTPException(status_code=404, detail="Doctor details not found")
+    found = hospital_list.search_near(
+        request.specialty, request.latitude, request.longitude, request.radius, request.limit
+    )
+    return _hospital_list_response(found, request.language, {"specialty": request.specialty, "radius": request.radius})
+
+
+@app.post("/api/search-doctors-by-city", response_model=HospitalListResponse)
+def search_doctors_by_city_endpoint(request: CitySearchRequest):
+    """Hospitals in a named city, from the offline list."""
+    found = hospital_list.search_city(
+        request.city, request.specialty, request.user_latitude, request.user_longitude, request.limit
+    )
+    return _hospital_list_response(found, request.language, {"city": request.city, "specialty": request.specialty})
 
 @app.get("/api/audio-status/{filename}")
 async def check_audio_status(filename: str):
@@ -1770,10 +1588,10 @@ async def emergency_triage(request: EmergencyTriageRequest):
     🚨 EMERGENCY TRIAGE ASSESSMENT
     
     Performs comprehensive emergency risk scoring including:
-    - HEART Score for chest pain/cardiac assessment
-    - BE-FAST Score for stroke detection
+    - A score inspired by HEART for chest pain (no ECG or troponin)
+    - A stroke check inspired by BE-FAST
     - Trauma severity scoring
-    - 5-level ESI-like triage classification
+    - 5-level triage classification
     
     Returns triage level, risk scores, and hospital routing.
     
@@ -1781,15 +1599,9 @@ async def emergency_triage(request: EmergencyTriageRequest):
     professional medical judgment. In emergencies, CALL 108 IMMEDIATELY.
     """
     try:
-        print(f"🚨 [EMERGENCY TRIAGE] Processing request")
-        print(f"   Symptoms: {request.symptoms[:100]}...")
-        
         # Step 1: Classify emergency level and calculate scores
         triage_result = emergency_classifier.classify(request)
-        
-        print(f"   Triage Level: {triage_result.triage_level} ({triage_result.triage_level_name})")
-        print(f"   Emergency Type: {triage_result.emergency_type}")
-        print(f"   Call 108: {triage_result.call_108}")
+        logger.info("Emergency triage done: level %d", triage_result.triage_level)
         
         # Step 2: Find nearby emergency hospitals if location provided
         if request.latitude and request.longitude:
@@ -1817,22 +1629,22 @@ async def emergency_triage(request: EmergencyTriageRequest):
                 
                 # Update triage result with hospitals
                 triage_result.hospitals = hospitals
+                if not hospitals:
+                    triage_result.hospital_note = NO_HOSPITAL_LISTED[_normalize_language(request.language)]
                 triage_result.nearest_capable_hospital = hospital_router.get_best_match(
                     hospitals, triage_result.emergency_type
                 )
-                
-                print(f"   Found {len(hospitals)} nearby hospitals")
+
                 
             except Exception as hospital_error:
-                print(f"⚠️ Hospital routing error: {hospital_error}")
+                logger.error("Hospital list lookup failed: %s", type(hospital_error).__name__)
+                triage_result.hospital_note = NO_HOSPITAL_LISTED[_normalize_language(request.language)]
                 # Continue without hospital data
         
         return triage_result
         
     except Exception as e:
-        print(f"❌ [EMERGENCY TRIAGE ERROR] {str(e)}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Emergency triage failed: %s", type(e).__name__)
         
         # Return a safe fallback - always recommend calling 108 on error
         raise HTTPException(
@@ -1859,7 +1671,7 @@ async def quick_emergency_triage(symptoms: str):
         return QuickTriageResponse(**result)
         
     except Exception as e:
-        print(f"⚠️ Quick triage error: {e}")
+        logger.error("Quick triage failed: %s", type(e).__name__)
         # The check did not run, so do not show the green "standard" result
         return {
             "triage_level": 3,
@@ -1877,22 +1689,17 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
     """
     🏥 EMERGENCY HOSPITAL SEARCH
     
-    Find nearby hospitals with emergency capabilities.
-    Uses Overpass API (OpenStreetMap) with static database fallback.
-    
-    Returns hospitals sorted by:
-    1. Capability match (ER, ICU, cardiac care, etc.)
-    2. Distance from user
+    Hospitals from the offline, hand-typed list. Their details and services have
+    not been checked, so each one must be called to confirm.
     """
     try:
-        print(f"🏥 [HOSPITAL SEARCH] Near ({request.latitude}, {request.longitude})")
-        print(f"   Required: {request.required_capabilities}")
         
         hospitals = await hospital_router.find_emergency_hospitals(request)
         
         return {
             "hospitals": [h.model_dump() for h in hospitals],
             "total_found": len(hospitals),
+            "message": (HOSPITALS_UNCHECKED if hospitals else NO_HOSPITAL_LISTED)[_normalize_language(request.language)],
             "search_params": {
                 "latitude": request.latitude,
                 "longitude": request.longitude,
@@ -1903,7 +1710,7 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
         }
         
     except Exception as e:
-        print(f"❌ Hospital search error: {e}")
+        logger.error("Hospital search failed: %s", type(e).__name__)
         raise HTTPException(
             status_code=500,
             detail="Hospital search failed. For emergencies, CALL 108."

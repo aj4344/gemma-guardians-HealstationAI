@@ -27,7 +27,7 @@ const TRANSLATIONS = {
     subheader: "Offline Triage for Frontline Health Workers",
     patient_panel: "👤 Patient Input",
     patient_desc: "Describe your symptoms and upload medical files.",
-    doctor_panel: "🩺 Doctor's Analysis", 
+    doctor_panel: "🩺 Triage Advice", 
     doctor_desc: "Triage Assessment",
     step1_title: "🎤 Step 1: Record Symptoms",
     step1_desc: "Record your symptoms clearly.",
@@ -40,7 +40,7 @@ const TRANSLATIONS = {
     step2_desc: "Attach reports or images to show your doctor. The AI does not read them yet.",
     files_optional: "Files are optional and do not change the AI answer",
     files_uploaded: "files attached (not read by the AI)",
-    step3_title: "🏥 Step 3: Get Diagnosis",
+    step3_title: "🏥 Step 3: Get Advice",
     recommendation_title: "💡 Recommendation:",
     recommendation_text: "Type important values from your reports into the symptom box. Uploaded files are not read by the AI yet, so show them to your doctor.",
     vitals_title: "💊 Vital Signs (Optional)",
@@ -55,19 +55,19 @@ const TRANSLATIONS = {
     age: "Age (years)",
     call_if_severe: "If symptoms are severe, call 108 now.",
     diagnosis_button: "⚡ Get Triage Assessment",
-    find_doctors_button: "🏥 Find Nearby Doctors & Hospitals",
-    find_doctors_desc: "Find medical professionals near you for this condition",
+    find_doctors_button: "🏥 Find Nearby Hospitals",
+    find_doctors_desc: "From a short offline list. Call to confirm before you go.",
     audio_recorded: "Audio recorded successfully!",
     transcription_label: "Transcription:",
     record_required: "Audio recording required",
     files_required: "Medical files required",
     upload_medical_files: "Upload Medical Files",
     max_files_reached: "Maximum 8 files allowed",
-    analyzing: "AI Doctor is analyzing...",
-    generating_diagnosis: "Generating comprehensive diagnosis...",
+    analyzing: "Checking your symptoms...",
+    generating_diagnosis: "Preparing advice...",
     creating_audio: "Creating audio response...",
     finalizing: "Finalizing presentation...",
-    analysis_title: "🏥 Doctor's Analysis",
+    analysis_title: "🏥 Triage Advice",
     audio_title: "🎵 Audio Response",
     reset_button: "🔄 Start New Consultation",
     copy_text: "Copy",
@@ -78,32 +78,6 @@ const TRANSLATIONS = {
     remove_file: "Remove",
     disclaimer: "⚠️ This AI tool is for educational purposes only.",
     ayushman_button: "🏥 Ayushman Bharat",
-    ayushman_title: "Ayushman Bharat - PM-JAY",
-    ayushman_subtitle: "Pradhan Mantri Jan Arogya Yojana",
-    ayushman_desc: "Free health insurance for economically vulnerable families",
-    check_eligibility: "Check Eligibility",
-    name_label: "Full Name:",
-    age_label: "Age:",
-    state_label: "State:",
-    income_label: "Annual Family Income:",
-    area_label: "Area Type:",
-    rural: "Rural",
-    urban: "Urban",
-    income_below_2l: "Below ₹2 Lakh",
-    income_2_5l: "₹2-5 Lakh",
-    income_above_5l: "Above ₹5 Lakh",
-    eligible_title: "✅ Congratulations! You may be eligible",
-    eligible_message: "Based on the information provided, you appear to qualify for Ayushman Bharat scheme.",
-    not_eligible_title: "ℹ️ Not Eligible Currently",
-    not_eligible_message: "Based on income criteria, you may not qualify. Consider state-specific health schemes.",
-    coverage_info: "Coverage: ₹5,00,000 per family/year",
-    beneficiary_id: "Sample Beneficiary ID:",
-    benefits_title: "Key Benefits:",
-    benefit_1: "Cashless treatment at empaneled hospitals",
-    benefit_2: "Coverage for hospitalization expenses",
-    benefit_3: "Pre and post-hospitalization expenses",
-    benefit_4: "No cap on family size",
-    find_hospitals: "Find Empaneled Hospitals"
   },
   hi: {
     language_name: "हिंदी",
@@ -111,7 +85,7 @@ const TRANSLATIONS = {
     subheader: "फ्रंटलाइन स्वास्थ्य कर्मचारियों के लिए ऑफलाइन ट्राइएज",
     patient_panel: "👤 रोगी का इनपुट",
     patient_desc: "अपने लक्षणों का वर्णन करें और मेडिकल फाइलें अपलोड करें।",
-    doctor_panel: "🩺 डॉक्टर का विश्लेषण",
+    doctor_panel: "🩺 ट्राइएज सलाह",
     doctor_desc: "ट्राइएज मूल्यांकन",
     step1_title: "🎤 चरण 1: लक्षण रिकॉर्ड करें",
     step1_desc: "अपने लक्षणों को स्पष्ट रूप से रिकॉर्ड करें।",
@@ -124,7 +98,7 @@ const TRANSLATIONS = {
     step2_desc: "डॉक्टर को दिखाने के लिए रिपोर्ट या चित्र जोड़ें। AI अभी इन्हें नहीं पढ़ता।",
     files_optional: "फाइलें वैकल्पिक हैं और AI के उत्तर को नहीं बदलतीं",
     files_uploaded: "फाइलें जोड़ी गईं (AI ने नहीं पढ़ीं)",
-    step3_title: "🏥 चरण 3: निदान प्राप्त करें",
+    step3_title: "🏥 चरण 3: सलाह पाएं",
     recommendation_title: "💡 सुझाव:",
     recommendation_text: "अपनी रिपोर्ट के महत्वपूर्ण आंकड़े लक्षण वाले बॉक्स में लिखें। AI अभी अपलोड की गई फाइलें नहीं पढ़ता, इसलिए उन्हें डॉक्टर को दिखाएं।",
     vitals_title: "💊 वाइटल संकेत (वैकल्पिक)",
@@ -145,11 +119,11 @@ const TRANSLATIONS = {
     files_required: "मेडिकल फाइलें आवश्यक हैं",
     upload_medical_files: "मेडिकल फाइलें अपलोड करें",
     max_files_reached: "अधिकतम 8 फाइलों की अनुमति है",
-    analyzing: "एआई डॉक्टर विश्लेषण कर रहा है...",
-    generating_diagnosis: "व्यापक निदान तैयार कर रहा है...",
+    analyzing: "आपके लक्षण जांच रहे हैं...",
+    generating_diagnosis: "सलाह तैयार हो रही है...",
     creating_audio: "ऑडियो प्रतिक्रिया बना रहा है...",
     finalizing: "प्रस्तुति को अंतिम रूप दे रहा है...",
-    analysis_title: "🏥 डॉक्टर का विश्लेषण",
+    analysis_title: "🏥 ट्राइएज सलाह",
     audio_title: "🎵 ऑडियो प्रतिक्रिया",
     reset_button: "🔄 नया परामर्श शुरू करें",
     copy_text: "कॉपी करें",
@@ -158,36 +132,10 @@ const TRANSLATIONS = {
     download_transcription: "डाउनलोड करें",
     transcribing_audio: "अनुवाद हो रहा है...",
     remove_file: "हटाएं",
-    find_doctors_button: "🏥 नजदीकी डॉक्टर और अस्पताल खोजें",
-    find_doctors_desc: "इस स्थिति के लिए अपने पास के चिकित्सक पेशेवर खोजें",
+    find_doctors_button: "🏥 नजदीकी अस्पताल खोजें",
+    find_doctors_desc: "एक छोटी ऑफ़लाइन सूची से। जाने से पहले फ़ोन करके पुष्टि करें।",
     disclaimer: "⚠️ यह एआई टूल केवल शैक्षिक उद्देश्यों के लिए है।",
     ayushman_button: "🏥 आयुष्मान भारत",
-    ayushman_title: "आयुष्मान भारत - PM-JAY",
-    ayushman_subtitle: "प्रधानमंत्री जन आरोग्य योजना",
-    ayushman_desc: "आर्थिक रूप से कमजोर परिवारों के लिए मुफ्त स्वास्थ्य बीमा",
-    check_eligibility: "पात्रता जांचें",
-    name_label: "पूरा नाम:",
-    age_label: "आयु:",
-    state_label: "राज्य:",
-    income_label: "वार्षिक पारिवारिक आय:",
-    area_label: "क्षेत्र प्रकार:",
-    rural: "ग्रामीण",
-    urban: "शहरी",
-    income_below_2l: "₹2 लाख से कम",
-    income_2_5l: "₹2-5 लाख",
-    income_above_5l: "₹5 लाख से अधिक",
-    eligible_title: "✅ बधाई हो! आप पात्र हो सकते हैं",
-    eligible_message: "प्रदान की गई जानकारी के आधार पर, आप आयुष्मान भारत योजना के लिए योग्य प्रतीत होते हैं।",
-    not_eligible_title: "ℹ️ वर्तमान में पात्र नहीं",
-    not_eligible_message: "आय मानदंड के आधार पर, आप योग्य नहीं हो सकते हैं। राज्य-विशिष्ट स्वास्थ्य योजनाओं पर विचार करें।",
-    coverage_info: "कवरेज: ₹5,00,000 प्रति परिवार/वर्ष",
-    beneficiary_id: "नमूना लाभार्थी आईडी:",
-    benefits_title: "मुख्य लाभ:",
-    benefit_1: "सूचीबद्ध अस्पतालों में कैशलेस उपचार",
-    benefit_2: "अस्पताल में भर्ती खर्चों के लिए कवरेज",
-    benefit_3: "अस्पताल में भर्ती से पहले और बाद के खर्च",
-    benefit_4: "परिवार के आकार पर कोई सीमा नहीं",
-    find_hospitals: "सूचीबद्ध अस्पताल खोजें"
   },
   mr: {
     language_name: "मराठी",
@@ -195,7 +143,7 @@ const TRANSLATIONS = {
     subheader: "फ्रंटलाइन आरोग्य कर्मचाऱ्यांसाठी ऑफलाइन ट्रायेज",
     patient_panel: "👤 रुग्णाची माहिती",
     patient_desc: "तुमच्या लक्षणांचे वर्णन करा आणि वैद्यकीय फाइल अपलोड करा.",
-    doctor_panel: "🩺 डॉक्टरांचे विश्लेषण",
+    doctor_panel: "🩺 ट्रायेज सल्ला",
     doctor_desc: "ट्रायेज मूल्यांकन",
     step1_title: "🎤 पाऊल 1: लक्षणे रेकॉर्ड करा",
     step1_desc: "तुमची लक्षणे स्पष्टपणे रेकॉर्ड करा.",
@@ -208,7 +156,7 @@ const TRANSLATIONS = {
     step2_desc: "डॉक्टरांना दाखवण्यासाठी अहवाल किंवा चित्रे जोडा. AI ते अजून वाचत नाही.",
     files_optional: "फाइल वैकल्पिक आहेत आणि AI चे उत्तर बदलत नाहीत",
     files_uploaded: "फाइल जोडल्या (AI ने वाचल्या नाहीत)",
-    step3_title: "🏥 पाऊल 3: निदान मिळवा",
+    step3_title: "🏥 पाऊल 3: सल्ला मिळवा",
     recommendation_title: "💡 शिफारस:",
     recommendation_text: "तुमच्या अहवालातील महत्त्वाची मूल्ये लक्षणांच्या बॉक्समध्ये लिहा. AI अपलोड केलेल्या फाइल अजून वाचत नाही, म्हणून त्या डॉक्टरांना दाखवा.",
     vitals_title: "💊 व्हायटल संकेत (वैकल्पिक)",
@@ -229,11 +177,11 @@ const TRANSLATIONS = {
     files_required: "वैद्यकीय फाइल आवश्यक आहेत",
     upload_medical_files: "वैद्यकीय फाइल अपलोड करा",
     max_files_reached: "जास्तीत जास्त 8 फाइलांना परवानगी आहे",
-    analyzing: "एआय डॉक्टर विश्लेषण करत आहे...",
-    generating_diagnosis: "सर्वसमावेशक निदान तयार करत आहे...",
+    analyzing: "तुमची लक्षणे तपासत आहे...",
+    generating_diagnosis: "सल्ला तयार होत आहे...",
     creating_audio: "ऑडिओ प्रतिसाद तयार करत आहे...",
     finalizing: "सादरीकरण अंतिम करत आहे...",
-    analysis_title: "🏥 डॉक्टरांचे विश्लेषण",
+    analysis_title: "🏥 ट्रायेज सल्ला",
     audio_title: "🎵 ऑडिओ प्रतिसाद",
     reset_button: "🔄 नवीन सल्लामसलत सुरू करा",
     copy_text: "कॉपी करा",
@@ -242,36 +190,10 @@ const TRANSLATIONS = {
     download_transcription: "डाउनलोड करा",
     transcribing_audio: "लिप्यंतरण होत आहे...",
     remove_file: "काढा",
-    find_doctors_button: "🏥 जवळील डॉक्टर आणि रुग्णालय शोधा",
-    find_doctors_desc: "या स्थितीसाठी आपल्या जवळील वैद्यकीय व्यावसायिक शोधा",
+    find_doctors_button: "🏥 जवळील रुग्णालय शोधा",
+    find_doctors_desc: "छोट्या ऑफलाइन यादीतून. जाण्यापूर्वी फोन करून खात्री करा.",
     disclaimer: "⚠️ हे एआय साधन केवळ शैक्षणिक उद्देशांसाठी आहे।",
     ayushman_button: "🏥 आयुष्मान भारत",
-    ayushman_title: "आयुष्मान भारत - PM-JAY",
-    ayushman_subtitle: "प्रधानमंत्री जन आरोग्य योजना",
-    ayushman_desc: "आर्थिकदृष्ट्या असुरक्षित कुटुंबांसाठी मोफत आरोग्य विमा",
-    check_eligibility: "पात्रता तपासा",
-    name_label: "पूर्ण नाव:",
-    age_label: "वय:",
-    state_label: "राज्य:",
-    income_label: "वार्षिक कौटुंबिक उत्पन्न:",
-    area_label: "क्षेत्र प्रकार:",
-    rural: "ग्रामीण",
-    urban: "शहरी",
-    income_below_2l: "₹2 लाखापेक्षा कमी",
-    income_2_5l: "₹2-5 लाख",
-    income_above_5l: "₹5 लाखापेक्षा जास्त",
-    eligible_title: "✅ अभिनंदन! तुम्ही पात्र असू शकता",
-    eligible_message: "प्रदान केलेल्या माहितीच्या आधारे, तुम्ही आयुष्मान भारत योजनेसाठी पात्र आहात.",
-    not_eligible_title: "ℹ️ सध्या पात्र नाही",
-    not_eligible_message: "उत्पन्न निकषांवर आधारित, तुम्ही पात्र नसाल. राज्य-विशिष्ट आरोग्य योजनांचा विचार करा.",
-    coverage_info: "कव्हरेज: ₹5,00,000 प्रति कुटुंब/वर्ष",
-    beneficiary_id: "नमुना लाभार्थी आयडी:",
-    benefits_title: "मुख्य फायदे:",
-    benefit_1: "सूचीबद्ध रुग्णालयांमध्ये कॅशलेस उपचार",
-    benefit_2: "रुग्णालयात दाखल खर्चासाठी कव्हरेज",
-    benefit_3: "रुग्णालयात दाखल होण्यापूर्वी आणि नंतरचे खर्च",
-    benefit_4: "कुटुंबाच्या आकारावर कोणतीही मर्यादा नाही",
-    find_hospitals: "सूचीबद्ध रुग्णालय शोधा"
   }
 };
 
@@ -399,16 +321,16 @@ const LoadingStep = styled.div`
 const DiagnosisLoading = ({ stage, message }) => {
   const stages = [
     { id: 'analyzing', icon: '🧠', text: 'Analyzing symptoms and medical data...' },
-    { id: 'generating', icon: '📝', text: 'Generating comprehensive diagnosis...' },
+    { id: 'generating', icon: '📝', text: 'Preparing advice...' },
     { id: 'audio', icon: '🎵', text: 'Creating audio response...' },
-    { id: 'finalizing', icon: '✅', text: 'Finalizing diagnosis...' }
+    { id: 'finalizing', icon: '✅', text: 'Finishing...' }
   ];
 
   return (
     <DiagnosisLoadingOverlay>
       <LoadingContainer>
         <LoadingSpinner />
-        <LoadingText>🩺 AI Doctor is Working</LoadingText>
+        <LoadingText>🩺 Working...</LoadingText>
         <LoadingSubtext>{message}</LoadingSubtext>
         <LoadingProgress>
           <LoadingProgressBar />
@@ -489,7 +411,7 @@ const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
       setCurrentTime(0);
     };
     const handleError = (e) => {
-      console.error('🎵 Audio loading error:', e);
+      console.error('🎵 Audio loading error:', e.message);
       const errorMsg = audio.error ? 
         `Audio error: ${audio.error.code} - ${audio.error.message}` : 
         'Failed to load audio file';
@@ -608,7 +530,7 @@ const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
         console.log('🎵 Audio playing');
       }
     } catch (error) {
-      console.error('🎵 Play/pause failed:', error);
+      console.error('🎵 Play/pause failed:', error.message);
       setIsPlaying(false);
       
       if (error.name === 'NotAllowedError') {
@@ -638,7 +560,7 @@ const AudioPlayer = ({ audioUrl, autoPlay = false }) => {
       setShowSpeedMenu(false);
       console.log(`🎵 Playback speed changed to: ${speed}x`);
     } catch (error) {
-      console.error('🎵 Speed change failed:', error);
+      console.error('🎵 Speed change failed:', error.message);
     }
   };
 
@@ -802,7 +724,6 @@ function App() {
   // Doctor Recommendation States
   const [specialistRecommendation, setSpecialistRecommendation] = useState(null);
   const [urgencyLevel, setUrgencyLevel] = useState(null);
-  const [fairnessMetrics, setFairnessMetrics] = useState(null);
   const [showDoctorRecommendations, setShowDoctorRecommendations] = useState(false);
   const [showFindDoctorsButton, setShowFindDoctorsButton] = useState(false);
   
@@ -847,7 +768,7 @@ function App() {
         checkSttHealth();
       }
     } catch (error) {
-      console.error('API connection failed:', error);
+      console.error('API connection failed:', error.message);
       setApiStatus('error');
       setTimeout(checkApiConnection, 5000);
     }
@@ -858,7 +779,7 @@ function App() {
       const response = await axios.get('http://127.0.0.1:8001/api/stt-health', { timeout: 30000 });
       setSttHealth(response.data);
     } catch (error) {
-      console.error('STT health check failed:', error);
+      console.error('STT health check failed:', error.message);
       setSttHealth({ ready: false, error: error.message });
     }
   };
@@ -897,7 +818,7 @@ function App() {
       setMediaRecorder(recorder);
       setIsRecording(true);
     } catch (error) {
-      console.error('Recording failed:', error);
+      console.error('Recording failed:', error.message);
       const permissionMessages = {
         en: 'Could not access microphone. Please grant permission.',
         hi: 'माइक्रोफोन एक्सेस नहीं हो सका। कृपया अनुमति दें।',
@@ -937,7 +858,7 @@ function App() {
 
       setTranscription(response.data.text);
     } catch (error) {
-      console.error('Transcription failed:', error);
+      console.error('Transcription failed:', error.message);
       alert('Failed to transcribe audio. Please try again.');
       setRecordedAudio(null);
     } finally {
@@ -1044,7 +965,7 @@ function App() {
     try {
       // Stage 1: Analyzing
       setLoadingStage('analyzing');
-      setLoadingMessage('AI Doctor is analyzing your symptoms...');
+      setLoadingMessage('Checking your symptoms...');
       
       // Process files
       const imageDataList = [];
@@ -1066,7 +987,7 @@ function App() {
 
       // Stage 2: Generating diagnosis
       setLoadingStage('generating');
-      setLoadingMessage('Generating comprehensive medical diagnosis...');
+      setLoadingMessage('Preparing advice...');
 
       // Brief pause to show the stage change
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -1096,21 +1017,19 @@ function App() {
         // Extract specialist recommendation and urgency level
         const specialistRec = response.data.specialist_recommendation || 'general';
         const urgency = response.data.urgency_level || 'medium';
-        const fairnessData = response.data.fairness_metrics || null;
         
         console.log('🔍 Raw API response specialist_recommendation:', response.data.specialist_recommendation);
         console.log('🔍 Processed specialistRec:', specialistRec);
         
         setSpecialistRecommendation(specialistRec);
         setUrgencyLevel(urgency);
-        setFairnessMetrics(fairnessData);
         
         console.log('🩺 Specialist recommendation:', specialistRec);
         console.log('⚡ Urgency level:', urgency);
         
         // Stage 3: Waiting for audio
         setLoadingStage('audio');
-        setLoadingMessage('Generating high-quality audio response...');
+        setLoadingMessage('Preparing the spoken reply...');
         
         let finalAudioUrl = null;
         
@@ -1139,7 +1058,7 @@ function App() {
 
         // Stage 4: Finalizing
         setLoadingStage('finalizing');
-        setLoadingMessage('Finalizing diagnosis presentation...');
+        setLoadingMessage('Finishing...');
         
         // Quick finalization
         await new Promise(resolve => setTimeout(resolve, 300));
@@ -1152,7 +1071,6 @@ function App() {
           autoPlay: true,
           specialistRecommendation: specialistRec,
           urgencyLevel: urgency,
-          fairnessMetrics: fairnessData
         };
         
         setConversation(prev => [...prev, doctorMessage]);
@@ -1167,7 +1085,7 @@ function App() {
       }
       
     } catch (error) {
-      console.error('Consultation error:', error);
+      console.error('Consultation error:', error.message);
       
       const errorMessage = {
         type: 'error',
@@ -1194,7 +1112,6 @@ function App() {
     setFilePreviews([]);
     setSpecialistRecommendation(null);
     setUrgencyLevel(null);
-    setFairnessMetrics(null);
     setShowDoctorRecommendations(false);
     setShowFindDoctorsButton(false);
     // Reset location states so user has to grant permission again
@@ -1203,16 +1120,8 @@ function App() {
     setShowLocationPrompt(false);
   };
 
-  const formatParityMetric = (value) => {
-    if (typeof value !== 'number' || Number.isNaN(value)) {
-      return 'N/A';
-    }
-    return `${(value * 100).toFixed(1)}%`;
-  };
-
   // Location Permission Handlers
   const handleLocationGranted = (location) => {
-    console.log('📍 Location granted:', location);
     setUserLocation(location);
     setLocationPermissionGranted(true);
     setShowLocationPrompt(false);
@@ -1240,7 +1149,7 @@ function App() {
     // Check if this was called from find doctors button
     if (showFindDoctorsButton) {
       // Can't show doctors without location, keep the button
-      alert('Location permission is required to find nearby doctors and hospitals.');
+      alert('Location permission is required to find nearby hospitals.');
     } else {
       // Original flow: proceed with diagnosis without location
       setTimeout(() => {
@@ -1268,7 +1177,7 @@ function App() {
       await navigator.clipboard.writeText(text);
       alert('Copied to clipboard!');
     } catch (err) {
-      console.error('Copy failed:', err);
+      console.error('Copy failed:', err.message);
     }
   };
 
@@ -1283,7 +1192,7 @@ function App() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Download failed:', err);
+      console.error('Download failed:', err.message);
     }
   };
 
@@ -1307,7 +1216,7 @@ function App() {
           <LanguageCard>
             <Logo>
               <FaStethoscope size={48} />
-              <h1>MedMind AI Doctor</h1>
+              <h1>HealStation AI</h1>
             </Logo>
             
             <LanguageTitle>🌐 Select Language / भाषा चुनें / भाषा निवडा</LanguageTitle>
@@ -1366,7 +1275,7 @@ function App() {
             </LanguageSelect>
             
             <StatusBadge $connected={apiStatus === 'connected'}>
-              {apiStatus !== 'connected' ? '🔴 OFFLINE' : (computeMode === 'offline' ? '🔴 OFFLINE' : (navigator.onLine ? '🔴 OFFLINE' : '⚠️ No Wi-Fi'))}
+              {apiStatus === 'connected' ? '🔒 Local AI' : '⚠️ Backend not connected'}
             </StatusBadge>
 
             <StatusBadge
@@ -1385,7 +1294,7 @@ function App() {
               id="compute-mode-select"
               value={computeMode}
               onChange={(e) => setComputeMode(e.target.value)}
-              title="Choose compute tier for AI diagnosis"
+              title="The AI model runs on this computer"
               style={{
                 background: computeMode === 'offline'
                   ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)'
@@ -1702,7 +1611,7 @@ function App() {
                               )}
                               {urgencyLevel === 'medium' && (
                                 <>
-                                  ⚠️ <strong>MEDIUM URGENCY:</strong> Consult with a specialist within 24-48 hours. Monitor symptoms closely.
+                                  ⚠️ <strong>MEDIUM URGENCY:</strong> See a doctor within 24 hours. Monitor symptoms closely.
                                 </>
                               )}
                               {urgencyLevel === 'low' && (
@@ -1713,71 +1622,6 @@ function App() {
                             </UrgencyBanner>
                           )}
 
-                          {(message.fairnessMetrics || fairnessMetrics) && (
-                            <FairnessWidget>
-                              <FairnessHeaderRow>
-                                <strong>Fairness Metrics</strong>
-                                <FairnessBadge
-                                  $status={(message.fairnessMetrics || fairnessMetrics).fairness_status || 'Review ⚠️'}
-                                >
-                                  {(message.fairnessMetrics || fairnessMetrics).fairness_status || 'Review ⚠️'}
-                                </FairnessBadge>
-                              </FairnessHeaderRow>
-                              <FairnessMeta>
-                                Parity Score: {formatParityMetric((message.fairnessMetrics || fairnessMetrics).parity_score)}
-                                {' | '}
-                                Threshold: {formatParityMetric((message.fairnessMetrics || fairnessMetrics).parity_threshold)}
-                              </FairnessMeta>
-                              <FairnessRow>
-                                <span>Age Accuracy</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).age || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                              <FairnessRow>
-                                <span>Gender Accuracy</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).gender || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                              <FairnessRow>
-                                <span>Language Accuracy</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).group_accuracy || {}).language || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                              <FairnessRow>
-                                <span>Age Confidence</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).age || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                              <FairnessRow>
-                                <span>Gender Confidence</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).gender || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                              <FairnessRow>
-                                <span>Language Confidence</span>
-                                <span>
-                                  {Object.entries(((message.fairnessMetrics || fairnessMetrics).confidence_parity || {}).language || {})
-                                    .map(([group, value]) => `${group}: ${formatParityMetric(value)}`)
-                                    .join(' | ') || 'N/A'}
-                                </span>
-                              </FairnessRow>
-                            </FairnessWidget>
-                          )}
                            
                           <MessageContent>{message.content}</MessageContent>
                           
@@ -1832,7 +1676,7 @@ function App() {
 
         {/* Footer */}
         <Footer>
-          <p>© 2025 MedMind AI Doctor. {t.disclaimer}</p>
+          <p>HealStation AI. {t.disclaimer}</p>
         </Footer>
         
         {/* Find Doctors Button */}
@@ -1879,12 +1723,11 @@ function App() {
           <AboutSection onClose={() => setShowAboutSection(false)} />
         )}
         
-        {/* Ayushman Bharat Health Card Modal */}
+        {/* Ayushman Bharat information */}
         {showAyushmanCard && (
           <AyushmanBharatCard 
             onClose={() => setShowAyushmanCard(false)}
             language={language}
-            translations={t}
           />
         )}
         
@@ -2203,52 +2046,6 @@ const UrgencyBanner = styled.div`
       `;
     }
   }}
-`;
-
-const FairnessWidget = styled.div`
-  margin: 1rem 0;
-  padding: 0.9rem;
-  border-radius: 10px;
-  border: 1px solid ${props => props.theme.border};
-  background: ${props => props.theme.cardBg};
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-`;
-
-const FairnessHeaderRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: ${props => props.theme.text};
-`;
-
-const FairnessBadge = styled.span`
-  font-size: 0.85rem;
-  font-weight: 700;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  color: ${props => props.$status === 'Fair ✅' ? '#166534' : '#92400e'};
-  background: ${props => props.$status === 'Fair ✅' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.18)'};
-  border: 1px solid ${props => props.$status === 'Fair ✅' ? 'rgba(34, 197, 94, 0.35)' : 'rgba(245, 158, 11, 0.35)'};
-`;
-
-const FairnessMeta = styled.div`
-  font-size: 0.82rem;
-  color: ${props => props.theme.textSecondary};
-`;
-
-const FairnessRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
-  font-size: 0.82rem;
-  color: ${props => props.theme.text};
-
-  span:last-child {
-    text-align: right;
-    color: ${props => props.theme.textSecondary};
-  }
 `;
 
 const TextInputBox = styled.textarea`

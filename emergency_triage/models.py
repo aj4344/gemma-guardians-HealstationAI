@@ -151,7 +151,7 @@ class EmergencyHospital(BaseModel):
     # Metadata
     operator: Optional[str] = None
     operator_type: Optional[str] = None  # "government", "private"
-    source: str = Field(default="OpenStreetMap")
+    source: str = Field(default="hand-typed list, not checked")
     verified: bool = Field(default=False)
     
     # Matching score for routing
@@ -207,6 +207,7 @@ class TriageResponse(BaseModel):
     # Hospital routing
     hospitals: List[EmergencyHospital] = Field(default=[])
     nearest_capable_hospital: Optional[EmergencyHospital] = None
+    hospital_note: Optional[str] = Field(None, description="Set when no hospital is listed nearby")
     
     # Medical recommendation
     specialist_recommendation: Optional[str] = None

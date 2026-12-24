@@ -543,7 +543,6 @@ FAIRNESS_GENDER_GROUPS: List[str] = ["male", "female", "other"]
 
 FAIRNESS_LANGUAGE_GROUPS: Dict[str, str] = {
     "en": "English",
-    "es": "Spanish",
-    "fr": "French",
-    "zh": "Mandarin",
+    "hi": "Hindi",
+    "mr": "Marathi",
 }
