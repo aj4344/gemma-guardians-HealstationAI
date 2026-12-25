@@ -232,7 +232,6 @@ class HospitalRoutingService:
                         phone=h.get("phone"),
                         distance_km=round(distance, 2),
                         distance_text=f"{round(distance, 1)} km",
-                        estimated_travel_time=f"{int(distance * 2)} mins",
                         has_emergency_room=h.get("has_emergency_room", True),
                         has_icu=h.get("has_icu", False),
                         has_cardiac_care=h.get("has_cardiac_care", False),
@@ -240,8 +239,8 @@ class HospitalRoutingService:
                         has_trauma_center=h.get("has_trauma_center", False),
                         is_24x7=h.get("is_24x7", True),
                         operator_type=h.get("operator_type", ""),
-                        source="StaticDatabase",
-                        verified=True
+                        source="hand-typed list, not checked",
+                        verified=False
                     )
                     hospitals.append(hospital)
         
@@ -297,10 +296,6 @@ class HospitalRoutingService:
             elif hospital.distance_km <= 10:
                 score += 10
             
-            # Verified hospitals get bonus
-            if hospital.verified:
-                score += 10
-            
             hospital.match_score = score
             hospital.match_reason = ", ".join(match_reasons) if match_reasons else "Nearest hospital"
         
@@ -345,17 +340,13 @@ class HospitalRoutingService:
         hospitals: List[EmergencyHospital],
         emergency_type: Optional[str]
     ) -> Optional[EmergencyHospital]:
-        """Get best matching hospital for the emergency type"""
-        if not hospitals:
-            return None
-        
+        """Best hospital for this emergency, or None if none is listed as able to treat it."""
+        needed = {
+            "cardiac": "has_cardiac_care",
+            "stroke": "has_stroke_unit",
+            "trauma": "has_trauma_center",
+        }.get(emergency_type)
         for h in hospitals:
-            if emergency_type == "cardiac" and h.has_cardiac_care:
+            if needed is None or getattr(h, needed):
                 return h
-            if emergency_type == "stroke" and h.has_stroke_unit:
-                return h
-            if emergency_type == "trauma" and h.has_trauma_center:
-                return h
-        
-        # Default to first (already sorted by match score)
-        return hospitals[0]
+        return None

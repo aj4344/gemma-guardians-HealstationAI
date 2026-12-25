@@ -76,91 +76,57 @@ def _prepare_audio_for_local_stt(audio_path: str):
     logger.info("[LOCAL STT] Audio format detected: %s, size=%d bytes", detected_format, file_size)
     return prepared.name, detected_format
 
-# Common transcription corrections for Marathi and Hindi
+# Spelling slips that are not words themselves. Never list a real word here
+# ("मुझसे", "वैद्य", "देख", "सास"): replacing it changes what the patient said.
 TRANSCRIPTION_CORRECTIONS = {
     'mr': {
-        # Common misheard words in Marathi
-        'मला': ['माला', 'मलाह', 'मलां'],
-        'काय': ['काई', 'काइ', 'कै'],
-        'झाले': ['जाले', 'जाळे', 'झालं'],
-        'आहे': ['आहै', 'आये', 'आहेत'],
-        'छातीत': ['चांदात', 'छाती', 'छातित'],
-        'अंगात': ['अंगत', 'अंगाते', 'अंगामध्ये'],
-        'आज': ['बगुन', 'बघुन', 'आजं'],
-        'बघून': ['बगुन', 'बग्न', 'बाघुन'],
-        'समस्या': ['समस्या', 'समसिया', 'समस्यां'],
-        'वैद्यकीय': ['वैद्य', 'वैद्यकिय', 'वैदिकीय'],
-        'तपासणी': ['तपासनी', 'तपास', 'तपासण्या'],
-        'लक्षणे': ['लक्षणं', 'लक्षन', 'लक्षण'],
-        'दुखते': ['दुखतं', 'दुखात', 'दुखत'],
-        'त्रास': ['त्रासं', 'त्रासत', 'त्रास'],
-        'श्वास': ['स्वास', 'शास', 'श्वास'],
-        'कोंडणे': ['कोंडने', 'कोंडने'],
-        'वेदना': ['वेधना', 'वेदना'],
+        'मला': ['मलाह', 'मलां'],
+        'काय': ['काई', 'काइ'],
+        'छातीत': ['छातित'],
+        'समस्या': ['समसिया', 'समस्यां'],
+        'वैद्यकीय': ['वैद्यकिय', 'वैदिकीय'],
+        'तपासणी': ['तपासनी'],
+        'लक्षणे': ['लक्षन'],
+        'श्वास': ['स्वास'],
+        'कोंडणे': ['कोंडने'],
+        'वेदना': ['वेधना'],
     },
     'hi': {
-        # Common misheard words in Hindi
-        'मुझे': ['मुझ', 'मुझको', 'मुझसे'],
-        'क्या': ['क्यां', 'कै', 'क्या'],
-        'हुआ': ['हुवा', 'हुया', 'हुवा'],
-        'है': ['हैं', 'हे', 'है'],
-        'छाती': ['छाति', 'छातीं', 'छात'],
-        'आज': ['आजं', 'आज़', 'आज'],
-        'देखकर': ['देख', 'देखकरके', 'देखकर'],
-        'समस्या': ['समसिया', 'समस्यां', 'समस्या'],
-        'जांच': ['जाँच', 'जान्च', 'जांच'],
-        'लक्षण': ['लक्षणं', 'लछन', 'लक्षण'],
-        'दर्द': ['दर्दं', 'दरद', 'दर्द'],
-        'परेशानी': ['परेशनी', 'परेशानीं', 'परेशानी'],
-        'सांस': ['सास', 'साश', 'सांस'],
-        'फूल': ['फुल', 'फूल'],
-        'रही': ['रहि', 'रही'],
-        'दिल': ['दील', 'देल', 'दिल'],
+        'क्या': ['क्यां'],
+        'हुआ': ['हुवा', 'हुया'],
+        'छाती': ['छाति', 'छातीं'],
+        'समस्या': ['समसिया', 'समस्यां'],
+        'जांच': ['जान्च'],
+        'लक्षण': ['लक्षणं', 'लछन'],
+        'दर्द': ['दर्दं', 'दरद'],
+        'परेशानी': ['परेशनी', 'परेशानीं'],
+        'सांस': ['साश'],
+        'रही': ['रहि'],
+        'दिल': ['दील'],
     }
 }
 
+
+def _whole_word(word: str) -> str:
+    """Regex for a whole Devanagari word. \\b fails here: it splits at vowel signs."""
+    return rf"(?<![\u0900-\u097F]){re.escape(word)}(?![\u0900-\u097F])"
+
+
 def improve_transcription(text, language_code="en"):
-    """
-    Improve transcription accuracy by correcting common misheard words
-    especially for Marathi and Hindi languages.
-    """
+    """Fix common Hindi and Marathi spelling slips without changing the meaning."""
     if language_code not in TRANSCRIPTION_CORRECTIONS:
         return text
-    
-    corrections = TRANSCRIPTION_CORRECTIONS[language_code]
+
     improved_text = text
-    
-    # Apply corrections
-    for correct_word, variations in corrections.items():
+    for correct_word, variations in TRANSCRIPTION_CORRECTIONS[language_code].items():
         for variation in variations:
-            # Case-insensitive replacement
-            pattern = r'\b' + re.escape(variation) + r'\b'
-            improved_text = re.sub(pattern, correct_word, improved_text, flags=re.IGNORECASE)
-    
-    # Additional cleanup for better medical context
-    if language_code == 'mr':
-        # Fix common medical term misunderstandings
-        improved_text = re.sub(r'\b(माला|मला)\s+(काय|काई)\s+(जाले|झाले)\b', 
-                              'मला काय झाले', improved_text, flags=re.IGNORECASE)
-        improved_text = re.sub(r'\b(बगुन|आज)\s+(माला|मला)\b', 
-                              'आज मला', improved_text, flags=re.IGNORECASE)
-        
-        # Fix common misinterpretations where English words creep in
-        improved_text = re.sub(r'\bThe patient may mention\b.*?symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
-        improved_text = re.sub(r'\bbody parts,?\s*pain,?\s*medical conditions,?\s*and symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
-        
-    elif language_code == 'hi':
-        # Fix common medical term misunderstandings for Hindi
-        improved_text = re.sub(r'\b(मुझे|मुझको)\s+(क्या|क्यां)\s+(हुआ|हुवा)\b', 
-                              'मुझे क्या हुआ', improved_text, flags=re.IGNORECASE)
-        improved_text = re.sub(r'\b(आज|आजं)\s+(मुझे|मुझको)\b', 
-                              'आज मुझे', improved_text, flags=re.IGNORECASE)
-        
-        # Fix common misinterpretations where English words creep in
-        improved_text = re.sub(r'\bThe patient may mention\b.*?symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
-        improved_text = re.sub(r'\bbody parts,?\s*pain,?\s*medical conditions,?\s*and symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
-    
+            improved_text = re.sub(_whole_word(variation), correct_word, improved_text)
+
+    # Whisper sometimes repeats its own English prompt
+    improved_text = re.sub(r'\bThe patient may mention\b.*?symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
+    improved_text = re.sub(r'\bbody parts,?\s*pain,?\s*medical conditions,?\s*and symptoms\.?\s*', '', improved_text, flags=re.IGNORECASE)
     return improved_text
+
 
 def _build_stt_prompt(language_code: str) -> str:
     """Provides medical context to Whisper to improve clinical transcription."""
@@ -236,8 +202,6 @@ def _transcribe_with_local_whisper(audio_path: str, language_code: str):
 
         improved_text = improve_transcription(raw_text, language_code)
         elapsed = time.monotonic() - start_time
-        logger.info(f"[LOCAL STT] Raw transcription: {raw_text}")
-        logger.info(f"[LOCAL STT] Improved transcription: {improved_text}")
         logger.info(f"[LOCAL STT] Transcription completed in {elapsed:.2f}s")
         return improved_text, None
     except Exception as error:
@@ -291,4 +255,4 @@ if __name__ == "__main__":
     if result.startswith("ERROR"):
         logger.error(result)
     else:
-        logger.info("Patient said: %s", result)
+        print(result)  # shown to whoever ran this file; not logged

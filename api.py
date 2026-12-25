@@ -8,10 +8,11 @@ from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPExcept
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 import logging
 import uvicorn
 import os
+import threading
 import time
 import uuid
 import json
@@ -26,7 +27,7 @@ load_dotenv(override=True)
 from brain_of_the_doctor import get_doctor_response, encode_image
 from voice_of_the_doctor import text_to_speech_for_api, get_available_voices
 from voice_of_the_patient import (
-    transcribe_audio,
+    transcribe_audio as transcribe_speech,
     _get_local_stt_model,
     LOCAL_STT_MODEL_SIZE,
     LOCAL_STT_DEVICE,
@@ -34,11 +35,7 @@ from voice_of_the_patient import (
     ENABLE_LOCAL_STT,
 )
 from config import OLLAMA_BASE_URL, OLLAMA_MODEL
-from doctor_search import (
-    search_doctors_enhanced,
-    EnhancedDoctorSearchService,
-)
-from doctor_search import search_doctors_enhanced as advanced_search_doctors, search_doctors_by_city as advanced_search_city
+from advanced_doctor_service import AdvancedDoctorSearchService
 
 # Import Emergency Triage Module
 from emergency_triage import (
@@ -46,13 +43,18 @@ from emergency_triage import (
     EmergencyHospital, EmergencyScores, VitalSigns, TriageLevel,
     EmergencyClassifier, HospitalRoutingService, TriageService,
     TRIAGE_LEVELS, EMERGENCY_NUMBERS,
-    BEFAST_KEYWORDS,
-    TRAUMA_KEYWORDS, HEART_SCORE_CONFIG,
-    TOXIN_FAST_LANE_KEYWORDS
 )
 from emergency_triage.offline_triage_engine import (
     normalize_triage,
+    parse_urgency,
     select_offline_first_triage,
+)
+from emergency_triage.detector import NOT_UNDERSTOOD_TEXT, assess
+from emergency_triage.red_flags import detect_red_flags
+from emergency_triage.text_rules import normalize_text
+from emergency_triage.toxins import evaluate_toxins
+from emergency_triage.vitals import (
+    VITAL_FIELDS, check_vital_signs, parse_vital_signs, temperature_to_celsius, to_vital_signs,
 )
 from emergency_triage.fairness_engine import FairnessTracker
 
@@ -63,6 +65,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger("healstation")
 
+NO_HOSPITAL_LISTED = {
+    "en": "No hospital near you is in our offline list. Call 108 for an ambulance.",
+    "hi": "हमारी ऑफ़लाइन सूची में आपके पास कोई अस्पताल नहीं है। एम्बुलेंस के लिए 108 पर कॉल करें।",
+    "mr": "आमच्या ऑफलाइन यादीत तुमच्या जवळ कोणतेही रुग्णालय नाही. रुग्णवाहिकेसाठी 108 वर कॉल करा.",
+}
+HOSPITALS_UNCHECKED = {
+    "en": "These details have not been checked. Call to confirm before you go.",
+    "hi": "यह जानकारी जाँची नहीं गई है। जाने से पहले फ़ोन करके पुष्टि करें।",
+    "mr": "ही माहिती तपासलेली नाही. जाण्यापूर्वी फोन करून खात्री करा.",
+}
+
+# Kept as names here because the tests read them from this module.
+_parse_vital_signs_from_text = parse_vital_signs
+_evaluate_toxin_fast_lane = evaluate_toxins
+
+# The speech engine is not safe to run twice at once.
+_speech_lock = threading.Lock()
+
 # Initialize FastAPI app
 app = FastAPI(
     title="HealStation AI — Emergency Triage API",
@@ -71,9 +91,35 @@ app = FastAPI(
 )
 
 # Configure CORS for frontend integration
+# The local frontend: `npm run dev` (port 3000) and `npm run preview` (port 4173).
+LOCAL_FRONTEND_ORIGINS = [
+    "http://localhost:3000", "http://127.0.0.1:3000",
+    "http://localhost:4173", "http://127.0.0.1:4173",
+]
+
+
+def _allowed_origins() -> List[str]:
+    """ALLOWED_ORIGINS is a comma-separated list. "*" (any website) is ignored."""
+    given = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip() not in ("", "*")]
+    return given or list(LOCAL_FRONTEND_ORIGINS)
+
+
+class _HideQueryString(logging.Filter):
+    """The quick check takes symptoms in the address; keep them out of the web server log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            args = list(record.args)
+            args[2] = str(args[2]).split("?", 1)[0]
+            record.args = tuple(args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideQueryString())
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # For production, replace with specific origins
+    allow_origins=_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -93,11 +139,13 @@ class ConsultationRequest(BaseModel):
     image_count: Optional[int] = 0
     pdf_count: Optional[int] = 0
     # Structured vital signs (optional — UI can send individual fields)
-    heart_rate: Optional[int] = None
-    bp_systolic: Optional[int] = None
-    bp_diastolic: Optional[int] = None
-    spo2: Optional[int] = None
+    heart_rate: Optional[float] = None
+    bp_systolic: Optional[float] = None
+    bp_diastolic: Optional[float] = None
+    spo2: Optional[float] = None
     temperature: Optional[float] = None
+    temperature_unit: Optional[str] = None  # "C" or "F"; inferred when missing
+    respiratory_rate: Optional[float] = None
 
 class ConsultationResponse(BaseModel):
     doctor_response: str
@@ -105,7 +153,7 @@ class ConsultationResponse(BaseModel):
     specialist_recommendation: Optional[str] = None
     urgency_level: Optional[str] = None
     # Canonical triage schema (Step 1)
-    urgency: str = "low"
+    urgency: str = "medium"
     reasons: List[str] = Field(default_factory=list)
     actions: List[str] = Field(default_factory=list)
     specialist: str = "general"
@@ -115,6 +163,8 @@ class ConsultationResponse(BaseModel):
     emergency_action_block: Optional[Dict[str, Any]] = None
     consensus_explanation: Optional[Dict[str, Any]] = None
     fairness_metrics: Optional[Dict[str, Any]] = None
+    # Things the patient must know about this answer, such as unread files
+    notices: List[str] = Field(default_factory=list)
 
 class TranscriptionResponse(BaseModel):
     text: str
@@ -130,9 +180,10 @@ class DoctorSearchRequest(BaseModel):
     language: str = "en"
     ai_response: Optional[str] = None  # AI doctor's response for semantic analysis
 
-class DoctorSearchResponse(BaseModel):
-    doctors: List[Dict[str, Any]]
+class HospitalListResponse(BaseModel):
+    hospitals: List[Dict[str, Any]]
     total_found: int
+    message: str
     search_params: Dict[str, Any]
 
 class CitySearchRequest(BaseModel):
@@ -144,11 +195,6 @@ class CitySearchRequest(BaseModel):
     user_latitude: Optional[float] = None  # Optional user location for distance calculation
     user_longitude: Optional[float] = None
 
-class CitySearchResponse(BaseModel):
-    doctors: List[Dict[str, Any]]
-    total_found: int
-    city_coordinates: Optional[Dict[str, float]]
-    search_params: Dict[str, Any]
 
 
 def _safe_float_env(name: str, default: float) -> float:
@@ -177,10 +223,20 @@ def _safe_bool_env(name: str, default: bool) -> bool:
 LOCAL_GEMMA_MODEL = os.getenv("LOCAL_GEMMA_MODEL", "gemma4:e2b")
 LOCAL_GEMMA_URL = os.getenv("LOCAL_GEMMA_URL", "http://127.0.0.1:11434/api/generate")
 LOCAL_GEMMA_TIMEOUT_SECONDS = _safe_int_env("LOCAL_GEMMA_TIMEOUT_SECONDS", 120)
-LOCAL_GEMMA_NUM_CTX = _safe_int_env("LOCAL_GEMMA_NUM_CTX", 1024)
+# Must hold the prompt AND the reply (num_predict), or the reply is cut off.
+LOCAL_GEMMA_NUM_CTX = _safe_int_env("LOCAL_GEMMA_NUM_CTX", 4096)
 LOCAL_GEMMA_NUM_PREDICT = _safe_int_env("LOCAL_GEMMA_NUM_PREDICT", 1400)
 LOCAL_TRIAGE_CONFIDENCE_THRESHOLD = _safe_float_env("LOCAL_TRIAGE_CONFIDENCE_THRESHOLD", 0.6)
 ENABLE_LOCAL_TRIAGE = _safe_bool_env("ENABLE_LOCAL_TRIAGE", True)
+
+
+def _text_only_mode() -> bool:
+    """TEXT_ONLY_MODE skips speech generation. OFFLINE_MODE is its old name."""
+    return _safe_bool_env("TEXT_ONLY_MODE", _safe_bool_env("OFFLINE_MODE", False))
+
+
+TEXT_ONLY_MODE = _text_only_mode()
+OFFLINE_MODE = TEXT_ONLY_MODE  # old name, still honoured
 FAIRNESS_PARITY_THRESHOLD = _safe_float_env("FAIRNESS_PARITY_THRESHOLD", 0.05)
 fairness_tracker = FairnessTracker(parity_threshold=FAIRNESS_PARITY_THRESHOLD)
 
@@ -210,19 +266,11 @@ def _extract_json_payload(text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _normalize_local_gemma_urgency(value: Any) -> str:
-    text = str(value or "").strip().lower()
-    if text in {"low", "medium", "high"}:
-        return text
-
-    mapping = {
-        "critical": "high",
-        "immediate": "high",
-        "urgent": "medium",
-        "stable": "low",
-        "minor": "low",
-    }
-    return mapping.get(text, "low")
+def _normalize_local_gemma_urgency(value: Any) -> Optional[str]:
+    """low/medium/high, or None when unreadable so that the rules take over."""
+    if str(value or "").strip().lower() == "urgent":
+        return "medium"
+    return parse_urgency(value)
 
 
 def _normalize_local_gemma_list(value: Any) -> List[str]:
@@ -251,6 +299,12 @@ def _normalize_local_gemma_confidence(value: Any) -> float:
     return confidence
 
 
+_SELF_REPORTED_CONFIDENCE = re.compile(
+    r"^[ \t*]*confidence[ \t*]*:.*$\n?|^.*\bconfidence\b.*\d+[ \t]*%.*$\n?",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
 def _normalize_local_gemma_payload(payload: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(payload, dict):
         return None
@@ -263,40 +317,26 @@ def _normalize_local_gemma_payload(payload: Any) -> Optional[Dict[str, Any]]:
     return normalized
 
 
-def _parse_vital_signs_from_text(text: str) -> Dict[str, Optional[float]]:
-    """Extract structured vital signs from patient text if frontend appended them as a string."""
-    vitals: Dict[str, Optional[float]] = {
-        "heart_rate": None,
-        "bp_systolic": None,
-        "bp_diastolic": None,
-        "spo2": None,
-        "temperature": None,
-    }
-    if not text:
-        return vitals
+def _patient_texts(request: ConsultationRequest) -> List[str]:
+    """Everything the patient typed or said, without repeats."""
+    given = (request.patient_text, request.typed_text, request.transcription_text)
+    return list(dict.fromkeys(t.strip() for t in given if t and t.strip())) or [""]
 
-    # Look for patterns like "Heart Rate: 85 bpm", "BP: 120/80", "SpO2: 98%", "Temp: 98.6"
-    hr_match = re.search(r"Heart\s*Rate:\s*(\d+)", text, re.IGNORECASE)
-    if hr_match:
-        vitals["heart_rate"] = int(hr_match.group(1))
 
-    bp_match = re.search(r"Blood\s*Pressure:\s*(\d+)/(\d+)", text, re.IGNORECASE)
-    if bp_match:
-        vitals["bp_systolic"] = int(bp_match.group(1))
-        vitals["bp_diastolic"] = int(bp_match.group(2))
-
-    spo2_match = re.search(r"Oxygen\s*Saturation:\s*(\d+)", text, re.IGNORECASE)
-    if spo2_match:
-        vitals["spo2"] = int(spo2_match.group(1))
-
-    temp_match = re.search(r"Temperature:\s*([\d.]+)", text, re.IGNORECASE)
-    if temp_match:
-        try:
-            vitals["temperature"] = float(temp_match.group(1))
-        except ValueError:
-            pass
-
-    return vitals
+def _collect_vital_signs(request: ConsultationRequest) -> Tuple[Dict[str, Optional[float]], List[str]]:
+    """Merge form fields with vitals typed in the text. Form fields win."""
+    values = {field: None for field in VITAL_FIELDS}
+    for text in _patient_texts(request):
+        for field, value in parse_vital_signs(text).items():
+            if values[field] is None:
+                values[field] = value
+    for field in VITAL_FIELDS:
+        entered = getattr(request, field)
+        if entered is not None:
+            if field == "temperature":
+                entered = temperature_to_celsius(entered, request.temperature_unit)
+            values[field] = entered
+    return check_vital_signs(values)
 
 
 def _format_vitals_for_prompt(
@@ -305,6 +345,7 @@ def _format_vitals_for_prompt(
     bp_diastolic: Optional[int] = None,
     spo2: Optional[int] = None,
     temperature: Optional[float] = None,
+    respiratory_rate: Optional[int] = None,
 ) -> str:
     """Format structured vital signs into a clinical string for Gemma's prompt."""
     parts = []
@@ -320,6 +361,9 @@ def _format_vitals_for_prompt(
     if temperature is not None:
         flag = " (HIGH FEVER)" if temperature >= 39.5 else " (FEVER)" if temperature >= 38 else " (LOW)" if temperature < 36 else ""
         parts.append(f"Temperature: {temperature}°C{flag}")
+    if respiratory_rate is not None:
+        flag = " (CRITICAL HIGH)" if respiratory_rate > 30 else " (CRITICAL LOW)" if respiratory_rate < 8 else " (HIGH)" if respiratory_rate > 20 else ""
+        parts.append(f"Respiratory Rate: {respiratory_rate} breaths/min{flag}")
     return ", ".join(parts) if parts else ""
 
 
@@ -343,7 +387,6 @@ _GEMMA_SYSTEM_PROMPT = (
     "}\n\n"
     "The doctor_response field MUST follow this exact structure (write it in the patient's language):\n"
     "URGENCY: [HIGH/MEDIUM/LOW] [emoji: ⚠️ for high, ⚡ for medium, ✅ for low]\n"
-    "CONFIDENCE: [XX]%\n\n"
     "CLINICAL REASONING:\n"
     "[2-3 sentences: what the symptoms suggest, relevant risk factors, likely diagnosis]\n\n"
     "IMMEDIATE ACTION:\n"
@@ -367,14 +410,15 @@ def _build_local_gemma_prompt(
     bp_diastolic: Optional[int] = None,
     spo2: Optional[int] = None,
     temperature: Optional[float] = None,
+    respiratory_rate: Optional[int] = None,
 ) -> str:
     language = _normalize_language(language)
-    vitals_str = _format_vitals_for_prompt(heart_rate, bp_systolic, bp_diastolic, spo2, temperature)
+    vitals_str = _format_vitals_for_prompt(heart_rate, bp_systolic, bp_diastolic, spo2, temperature, respiratory_rate)
     vitals_section = f"\nPatient Vitals: {vitals_str}" if vitals_str else ""
 
     lang_instruction = {
-        "hi": "Write doctor_response entirely in Hindi (Devanagari script). Keep section headers like URGENCY, CONFIDENCE, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Hindi.",
-        "mr": "Write doctor_response entirely in Marathi (Devanagari script). Keep section headers like URGENCY, CONFIDENCE, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Marathi.",
+        "hi": "Write doctor_response entirely in Hindi (Devanagari script). Keep section headers like URGENCY, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Hindi.",
+        "mr": "Write doctor_response entirely in Marathi (Devanagari script). Keep section headers like URGENCY, CLINICAL REASONING, IMMEDIATE ACTION, SPECIALIST, RED FLAGS in English, but all body text in Marathi.",
     }.get(language, "Write doctor_response in English.")
 
     return (
@@ -392,6 +436,7 @@ def _run_local_gemma_triage(
     bp_diastolic: Optional[int] = None,
     spo2: Optional[int] = None,
     temperature: Optional[float] = None,
+    respiratory_rate: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """Try local Gemma via Ollama /api/chat (instruction-tuned endpoint)."""
     if not ENABLE_LOCAL_TRIAGE:
@@ -401,6 +446,7 @@ def _run_local_gemma_triage(
             patient_text, language,
             heart_rate=heart_rate, bp_systolic=bp_systolic,
             bp_diastolic=bp_diastolic, spo2=spo2, temperature=temperature,
+            respiratory_rate=respiratory_rate,
         )
         # Use /api/chat — required for instruction-tuned models like gemma4:e2b
         chat_url = LOCAL_GEMMA_URL.replace("/api/generate", "/api/chat")
@@ -428,20 +474,20 @@ def _run_local_gemma_triage(
         else:
             model_text = raw.get("response", "") if isinstance(raw, dict) else ""
 
-        print(f"[GEMMA] Raw output ({len(model_text)} chars): {model_text[:200]}")
+        logger.debug("[GEMMA] Reply received (%d chars)", len(model_text))
         parsed = _extract_json_payload(model_text)
         if parsed:
-            print(f"[GEMMA] Parsed JSON: urgency={parsed.get('urgency')}, specialist={parsed.get('specialist')}")
+            logger.info("[GEMMA] Reply parsed")
         else:
-            print("[GEMMA] WARNING: Could not parse JSON from model output")
+            logger.warning("[GEMMA] Could not parse JSON from the model reply")
         return parsed
     except Exception as local_error:
-        print(f"[GEMMA] Local Gemma triage unavailable/failed: {local_error}")
+        logger.warning("[GEMMA] Local model unavailable: %s", type(local_error).__name__)
         return None
 
 
 def _build_emergency_fallback_triage(
-    patient_text: str,
+    texts: List[str],
     language: str,
     age: Optional[int] = None,
     gender: Optional[str] = None,
@@ -450,72 +496,147 @@ def _build_emergency_fallback_triage(
     bp_diastolic: Optional[int] = None,
     spo2: Optional[int] = None,
     temperature: Optional[float] = None,
+    respiratory_rate: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """Reuse existing emergency classifier as strict fallback path."""
     try:
-        # Build VitalSigns object only if any value was provided
-        vital_signs = None
-        if any(v is not None for v in [heart_rate, bp_systolic, bp_diastolic, spo2, temperature]):
-            vital_signs = VitalSigns(
-                heart_rate=heart_rate,
-                blood_pressure_systolic=bp_systolic,
-                blood_pressure_diastolic=bp_diastolic,
-                oxygen_saturation=spo2,
-                temperature_celsius=temperature,
-            )
-        emergency_request = EmergencyTriageRequest(
-            symptoms=patient_text,
-            language=language,
-            age=age,
-            gender=gender,
-            vital_signs=vital_signs,
+        usable_vitals, _ = check_vital_signs({
+            "heart_rate": heart_rate,
+            "bp_systolic": bp_systolic,
+            "bp_diastolic": bp_diastolic,
+            "spo2": spo2,
+            "temperature": temperature,
+            "respiratory_rate": respiratory_rate,
+        })
+        vital_signs = to_vital_signs(usable_vitals)
+        # Each input is assessed on its own and the most severe one is used.
+        triage_result = min(
+            (
+                emergency_classifier.classify(EmergencyTriageRequest(
+                    # The rules need three characters. Without the padding, short or empty
+                    # text would make them fail and the vital signs would be lost with them.
+                    symptoms=text.ljust(3, "."),
+                    language=language, age=age, gender=gender, vital_signs=vital_signs,
+                ))
+                for text in texts
+            ),
+            key=lambda result: result.triage_level,
         )
-        triage_result = emergency_classifier.classify(emergency_request)
 
         triage_level_name = triage_result.triage_level_name
         urgency_raw = triage_level_name.value if hasattr(triage_level_name, "value") else str(triage_level_name)
 
         reasons = list(triage_result.detected_conditions or [])
-        reasons.append(
-            f"Overall risk score: {triage_result.scores.overall_score}/10 ({triage_result.scores.overall_risk_level})"
-        )
 
-        actions = []
-        if triage_result.primary_action:
-            actions.append(triage_result.primary_action.action_text)
-        if triage_result.secondary_actions:
-            actions.extend([a.action_text for a in triage_result.secondary_actions if a.action_text])
+        text_field = {"hi": "action_text_hindi", "mr": "action_text_marathi"}.get(
+            _normalize_language(language), "action_text"
+        )
+        triage_actions = [triage_result.primary_action] + list(triage_result.secondary_actions or [])
+        actions = [
+            getattr(action, text_field, None) or action.action_text
+            for action in triage_actions if action
+        ]
+
+        # What the rules insist on. Levels 4-5 only mean that no rule matched.
+        level = triage_result.triage_level
+        floor = "high" if level <= 2 else "medium" if level == 3 else "low"
 
         return {
             "urgency": urgency_raw,
+            "safety_floor": floor,
             "reasons": reasons,
             "actions": actions,
-
             "specialist": triage_result.specialist_recommendation or "general",
             "confidence": triage_result.confidence,
             "doctor_response": triage_result.preliminary_assessment,
         }
     except Exception as emergency_error:
-        print(f"[API DEBUG] Emergency triage fallback failed: {emergency_error}")
+        logger.error("Rule-based triage failed: %s", type(emergency_error).__name__)
         return None
 
 
-def _compose_doctor_response_from_triage(triage_data: Dict[str, Any]) -> str:
-    urgency = triage_data.get('urgency', 'low').upper()
-    reasons = triage_data.get("reasons", [])
-    actions = triage_data.get("actions", [])
-    
-    response = f"Based on your symptoms, I have assessed this as a {urgency} urgency situation. "
-    
-    if reasons:
-        response += f"Key findings include: {'; '.join(reasons[:3])}. "
-    
-    if actions:
-        response += f"I recommend the following immediate actions: {'; '.join(actions[:3])}. "
-    
-    response += "Please monitor your symptoms closely. If you experience worsening pain, difficulty breathing, or any other red flags, seek emergency medical attention immediately."
-    
-    return response
+def _compose_doctor_response_from_triage(triage_data: Dict[str, Any], language: Optional[str] = None) -> str:
+    """Plain-language answer built from triage data, without any model."""
+    lang = _normalize_language(language)
+    urgency = triage_data.get("urgency", "medium")
+    label = _localize_urgency_label(lang, urgency)
+    reasons_list = triage_data.get("reasons", [])
+    actions_list = triage_data.get("actions", [])
+    if lang != "en":
+        # Lines that exist only in English would be unreadable in a Hindi or Marathi answer.
+        reasons_list = [item for item in reasons_list if _contains_devanagari(item)]
+        actions_list = [item for item in actions_list if _contains_devanagari(item)]
+    reasons = "; ".join(reasons_list[:3])
+    actions = "; ".join(actions_list[:3])
+    ambulance = EMERGENCY_NUMBERS.get("ambulance", "108")
+
+    if lang == "hi":
+        parts = [f"ट्राइएज तात्कालिकता: {label}."]
+        if urgency == "high":
+            parts.append(f"अभी {ambulance} पर कॉल करें या तुरंत नजदीकी इमरजेंसी रूम जाएं.")
+        if reasons:
+            parts.append(f"मुख्य कारण: {reasons}.")
+        if actions:
+            parts.append(f"क्या करें: {actions}.")
+        parts.append(f"यदि दर्द बढ़े, सांस लेने में कठिनाई हो या हालत बिगड़े तो तुरंत {ambulance} पर कॉल करें.")
+    elif lang == "mr":
+        parts = [f"ट्रायज तातडी: {label}."]
+        if urgency == "high":
+            parts.append(f"आत्ताच {ambulance} वर कॉल करा किंवा तात्काळ जवळच्या इमर्जन्सी कक्षात जा.")
+        if reasons:
+            parts.append(f"मुख्य कारणे: {reasons}.")
+        if actions:
+            parts.append(f"काय करावे: {actions}.")
+        parts.append(f"वेदना वाढल्यास, श्वास घेण्यास त्रास झाल्यास किंवा प्रकृती बिघडल्यास त्वरित {ambulance} वर कॉल करा.")
+    else:
+        parts = [f"Triage urgency: {label.upper()}."]
+        if urgency == "high":
+            parts.append(f"Call {ambulance} now or go to the nearest emergency room.")
+        if reasons:
+            parts.append(f"Key findings: {reasons}.")
+        if actions:
+            parts.append(f"What to do: {actions}.")
+        parts.append(f"If pain gets worse, breathing becomes difficult or you feel worse, call {ambulance} immediately.")
+    return " ".join(parts)
+
+
+_VITAL_LABELS = {
+    "en": {
+        "heart_rate": "heart rate", "bp_systolic": "blood pressure", "bp_diastolic": "blood pressure",
+        "spo2": "oxygen level", "temperature": "temperature", "respiratory_rate": "breathing rate",
+    },
+    "hi": {
+        "heart_rate": "हृदय गति", "bp_systolic": "रक्तचाप", "bp_diastolic": "रक्तचाप",
+        "spo2": "ऑक्सीजन स्तर", "temperature": "तापमान", "respiratory_rate": "श्वसन दर",
+    },
+    "mr": {
+        "heart_rate": "हृदय गती", "bp_systolic": "रक्तदाब", "bp_diastolic": "रक्तदाब",
+        "spo2": "ऑक्सिजन पातळी", "temperature": "तापमान", "respiratory_rate": "श्वसन दर",
+    },
+}
+
+
+def _build_notices(file_count: int, rejected_vitals: List[str], language: Optional[str]) -> List[str]:
+    """Tell the patient what was NOT taken into account."""
+    lang = _normalize_language(language)
+    notices = []
+    if file_count > 0:
+        notices.append({
+            "en": f"Important: we could not use the {file_count} uploaded file(s): they were NOT read. This answer uses only your "
+                  "description and vital signs. Please show the reports or images to a doctor.",
+            "hi": f"महत्वपूर्ण: अपलोड की गई {file_count} फ़ाइल(ें) पढ़ी नहीं गई हैं। यह उत्तर केवल आपके विवरण और "
+                  "वाइटल संकेतों पर आधारित है। कृपया रिपोर्ट या चित्र डॉक्टर को दिखाएं।",
+            "mr": f"महत्त्वाचे: अपलोड केलेल्या {file_count} फाइल वाचल्या गेल्या नाहीत. हे उत्तर फक्त तुमच्या वर्णनावर आणि "
+                  "व्हायटल संकेतांवर आधारित आहे. कृपया अहवाल किंवा चित्रे डॉक्टरांना दाखवा.",
+        }[lang])
+    if rejected_vitals:
+        names = ", ".join(dict.fromkeys(_VITAL_LABELS[lang][field] for field in rejected_vitals))
+        notices.append({
+            "en": f"Please measure again: the {names} reading does not look possible, so it was not used.",
+            "hi": f"कृपया फिर से मापें: {names} की रीडिंग संभव नहीं लगती, इसलिए उसका उपयोग नहीं किया गया।",
+            "mr": f"कृपया पुन्हा मोजा: {names} चे रीडिंग शक्य वाटत नाही, म्हणून ते वापरले नाही.",
+        }[lang])
+    return notices
 
 
 def _build_consensus_explanation(
@@ -533,17 +654,7 @@ def _build_consensus_explanation(
         return str(text or "").strip().lower()
 
     def _high_risk(text: str) -> bool:
-        markers = [
-            "chest pain",
-            "shortness of breath",
-            "cannot breathe",
-            "can't breathe",
-            "stroke",
-            "severe bleeding",
-            "poison",
-            "overdose",
-        ]
-        return any(marker in text for marker in markers)
+        return assess(text).level <= 2
 
     patient_norm = _norm(patient_text)
     typed_norm = _norm(typed_text)
@@ -601,7 +712,8 @@ def _enforce_doctor_response_language(doctor_response: str, language: str) -> st
     if _contains_devanagari(doctor_response):
         return doctor_response
 
-    prefix = "हिंदी में उत्तर: " if lang == "hi" else "मराठीमध्ये उत्तर: "
+    # The model answered in English; say so rather than label it Hindi or Marathi.
+    prefix = "(यह उत्तर अंग्रेज़ी में है) " if lang == "hi" else "(हे उत्तर इंग्रजीत आहे) "
     return f"{prefix}{doctor_response}"
 
 
@@ -617,246 +729,90 @@ def _localize_urgency_label(language: str, urgency: str) -> str:
 def _localize_guardrail_categories(categories: List[str], language: str) -> str:
     labels = {
         "en": {
+            "high_risk_symptoms": "high-risk symptoms",
             "cardiac": "cardiac",
             "stroke": "stroke",
             "breathing_distress": "breathing distress",
             "severe_bleeding": "severe bleeding",
+            "trauma": "injury",
+            "unconscious": "loss of consciousness",
+            "severe_infection": "serious infection",
+            "snake_bite": "snake bite",
+            "allergic_reaction": "severe allergic reaction",
+            "self_harm": "risk of self-harm",
+            "infant_danger": "danger sign in a baby or child",
+            "heart_attack": "possible heart attack",
+            "poisoning": "poisoning",
+            "scorpion_sting": "scorpion sting",
+            "labour": "labour",
+            "severe_headache": "sudden or severe headache",
+            "severe_abdominal_pain": "severe stomach pain",
+            "airway_burn": "burn affecting breathing",
+            "pregnancy_danger": "pregnancy warning sign",
+            "severe_dehydration": "severe dehydration",
+            "heat_stroke": "heat stroke",
+            "sugar_emergency": "blood sugar emergency",
+            "altered_mind": "confusion",
+            "head_injury": "serious head injury",
         },
         "hi": {
+            "high_risk_symptoms": "उच्च जोखिम लक्षण",
             "cardiac": "हृदय संबंधी",
             "stroke": "स्ट्रोक",
             "breathing_distress": "सांस लेने में कठिनाई",
             "severe_bleeding": "गंभीर रक्तस्राव",
+            "trauma": "गंभीर चोट",
+            "unconscious": "बेहोशी या दौरा",
+            "severe_infection": "गंभीर संक्रमण",
+            "snake_bite": "सांप का काटना",
+            "allergic_reaction": "गंभीर एलर्जी",
+            "self_harm": "आत्म-हानि का खतरा",
+            "infant_danger": "शिशु में खतरे का संकेत",
+            "heart_attack": "संभावित दिल का दौरा",
+            "poisoning": "ज़हर",
+            "scorpion_sting": "बिच्छू का डंक",
+            "labour": "प्रसव शुरू होना",
+            "severe_headache": "अचानक या तेज सिरदर्द",
+            "severe_abdominal_pain": "पेट में तेज दर्द",
+            "airway_burn": "सांस पर असर करने वाली जलन",
+            "pregnancy_danger": "गर्भावस्था में खतरे का संकेत",
+            "severe_dehydration": "शरीर में पानी की गंभीर कमी",
+            "heat_stroke": "लू लगना",
+            "sugar_emergency": "ब्लड शुगर की आपात स्थिति",
+            "altered_mind": "भ्रम की स्थिति",
+            "head_injury": "सिर की गंभीर चोट",
         },
         "mr": {
+            "high_risk_symptoms": "उच्च धोका लक्षणे",
             "cardiac": "हृदय संबंधित",
             "stroke": "स्ट्रोक",
             "breathing_distress": "श्वासोच्छ्वास त्रास",
             "severe_bleeding": "तीव्र रक्तस्राव",
+            "trauma": "गंभीर दुखापत",
+            "unconscious": "बेशुद्धी किंवा झटके",
+            "severe_infection": "गंभीर संसर्ग",
+            "snake_bite": "सर्पदंश",
+            "allergic_reaction": "तीव्र अॅलर्जी",
+            "self_harm": "स्वतःला इजा करण्याचा धोका",
+            "infant_danger": "बाळामध्ये धोक्याचे लक्षण",
+            "heart_attack": "संभाव्य हृदयविकाराचा झटका",
+            "poisoning": "विषबाधा",
+            "scorpion_sting": "विंचू दंश",
+            "labour": "प्रसूती सुरू होणे",
+            "severe_headache": "अचानक किंवा तीव्र डोकेदुखी",
+            "severe_abdominal_pain": "पोटात तीव्र वेदना",
+            "airway_burn": "श्वासावर परिणाम करणारी भाजणी",
+            "pregnancy_danger": "गर्भावस्थेतील धोक्याचे लक्षण",
+            "severe_dehydration": "शरीरातील पाण्याची तीव्र कमतरता",
+            "heat_stroke": "उष्माघात",
+            "sugar_emergency": "रक्तातील साखरेची आपत्कालीन स्थिती",
+            "altered_mind": "गोंधळलेली अवस्था",
+            "head_injury": "डोक्याला गंभीर दुखापत",
         },
     }
     mapping = labels.get(language, labels["en"])
     localized = [mapping.get(category, category.replace("_", " ")) for category in categories]
     return ", ".join(localized) if localized else ""
-
-
-def _localize_toxin_categories(categories: List[str], language: str) -> str:
-    labels = {
-        "en": {"ingestion": "ingestion", "exposure": "exposure", "inhalation": "inhalation"},
-        "hi": {"ingestion": "सेवन", "exposure": "संपर्क", "inhalation": "श्वास द्वारा"},
-        "mr": {"ingestion": "सेवन", "exposure": "संपर्क", "inhalation": "श्वासातून"},
-    }
-    mapping = labels.get(language, labels["en"])
-    localized = [mapping.get(category, category) for category in categories]
-    return ", ".join(localized) if localized else ""
-
-
-def _localize_guardrail_reasons(red_flag: Dict[str, Any], language: str) -> List[str]:
-    if language == "en":
-        return red_flag.get("reasons", []) or ["High-risk emergency red-flag detected."]
-
-    categories_text = _localize_guardrail_categories(red_flag.get("matched_categories", []), language)
-    reasons: List[str] = []
-    if categories_text:
-        if language == "hi":
-            reasons.append(f"उच्च जोखिम संकेत मिले: {categories_text}.")
-        else:
-            reasons.append(f"उच्च धोका संकेत आढळले: {categories_text}.")
-
-    if red_flag.get("ambiguous"):
-        if language == "hi":
-            reasons.append("लक्षण स्पष्ट नहीं हैं, लेकिन संभावित आपातकाल का जोखिम है; सुरक्षा के लिए सावधानी बरती गई है।")
-        else:
-            reasons.append("लक्षण स्पष्ट नाहीत, पण संभाव्य आपत्कालाचा धोका आहे; सुरक्षिततेसाठी सावध मार्गदर्शन दिले.")
-
-    if not reasons:
-        if language == "hi":
-            reasons.append("उच्च जोखिम आपातकाल संकेत मिला।")
-        else:
-            reasons.append("उच्च धोका आपत्काल संकेत आढळला.")
-    return reasons
-
-
-def _localize_toxin_reasons(toxin_flag: Dict[str, Any], language: str) -> List[str]:
-    if language == "en":
-        return toxin_flag.get("reasons", []) or ["Potential toxin or poison exposure detected."]
-
-    categories_text = _localize_toxin_categories(toxin_flag.get("matched_categories", []), language)
-    reasons: List[str] = []
-    if categories_text:
-        if language == "hi":
-            reasons.append(f"विषाक्त संपर्क के संकेत मिले: {categories_text}.")
-        else:
-            reasons.append(f"विषारी संपर्काचे संकेत आढळले: {categories_text}.")
-
-    if toxin_flag.get("ambiguous"):
-        if language == "hi":
-            reasons.append("संपर्क स्पष्ट नहीं है, लेकिन संभावित विषाक्त जोखिम है; सुरक्षा के लिए आपातकालीन मार्गदर्शन दिया गया है।")
-        else:
-            reasons.append("संपर्क स्पष्ट नाही, पण संभाव्य विषारी धोका आहे; सुरक्षिततेसाठी आपत्कालीन मार्गदर्शन.")
-
-    if not reasons:
-        if language == "hi":
-            reasons.append("संभावित विषाक्त संपर्क पाया गया।")
-        else:
-            reasons.append("संभाव्य विषारी संपर्क आढळला.")
-    return reasons
-
-
-def _get_red_flag_keyword_groups() -> Dict[str, List[str]]:
-    """Hard red-flag groups for early emergency guardrails."""
-    return {
-        "cardiac": [
-            "heart attack", "severe chest pain", "crushing chest pain", "chest pain",
-            "chest tightness", "chest pressure", "radiating to arm", "arm pain with chest",
-            "jaw pain with chest", "sweating with chest pain", "left arm pain",
-        ] + HEART_SCORE_CONFIG.get("highly_suspicious_history", []) + HEART_SCORE_CONFIG.get("moderately_suspicious_history", []),
-        "stroke": ["stroke", "tia", "brain attack"]
-        + BEFAST_KEYWORDS.get("balance", [])
-        + BEFAST_KEYWORDS.get("eyes", [])
-        + BEFAST_KEYWORDS.get("face", [])
-        + BEFAST_KEYWORDS.get("arm", [])
-        + BEFAST_KEYWORDS.get("speech", []),
-        "breathing_distress": [
-            "can't breathe", "cannot breathe", "difficulty breathing", "shortness of breath",
-            "gasping", "choking", "suffocating", "blue lips", "turning blue",
-            "respiratory distress", "wheezing severe",
-        ],
-        "severe_bleeding": [
-            "severe bleeding", "won't stop bleeding", "massive blood loss", "bleeding heavily",
-            "hemorrhage", "blood loss", "vomiting blood", "coughing blood",
-        ] + TRAUMA_KEYWORDS.get("bleeding", []),
-    }
-
-
-_NEGATION_PREFIXES = (
-    "no",
-    "not",
-    "without",
-    "denies",
-    "deny",
-    "denied",
-    "negative for",
-    "no sign of",
-    "no signs of",
-)
-
-
-def _keyword_is_negated(text: str, keyword: str) -> bool:
-    if not keyword:
-        return False
-    for prefix in _NEGATION_PREFIXES:
-        if f"{prefix} {keyword}" in text:
-            return True
-    return False
-
-
-def _evaluate_red_flag_guardrail(patient_text: str) -> Dict[str, Any]:
-    """Evaluate high-risk red flags before non-emergency triage interpretation."""
-    text = str(patient_text or "").lower()
-    groups = _get_red_flag_keyword_groups()
-
-    category_matches: Dict[str, List[str]] = {}
-    for category, keywords in groups.items():
-        seen = []
-        for kw in keywords:
-            if kw and kw in text and kw not in seen and not _keyword_is_negated(text, kw):
-                seen.append(kw)
-        if seen:
-            category_matches[category] = seen
-
-    matched_categories = list(category_matches.keys())
-    total_matches = sum(len(v) for v in category_matches.values())
-
-    uncertainty_markers = [
-        "maybe", "might", "not sure", "unclear", "possibly", "i think", "could be", "unsure"
-    ]
-    has_uncertainty = any(marker in text for marker in uncertainty_markers)
-
-    explicit_critical_markers = [
-        "heart attack", "severe chest pain", "crushing chest pain",
-        "stroke", "face droop", "slurred speech",
-        "can't breathe", "cannot breathe", "severe bleeding", "won't stop bleeding",
-    ]
-    explicit_critical_hit = any(
-        marker in text and not _keyword_is_negated(text, marker)
-        for marker in explicit_critical_markers
-    )
-
-    confidence = 0.0
-    if explicit_critical_hit:
-        confidence = 0.95
-    elif len(matched_categories) >= 2 or total_matches >= 3:
-        confidence = 0.85
-    elif total_matches >= 1:
-        confidence = 0.62
-
-    ambiguous = bool(total_matches >= 1 and has_uncertainty)
-    guardrail_hit = bool(explicit_critical_hit or len(matched_categories) >= 1)
-    apply_guardrail = bool(guardrail_hit or ambiguous)
-
-    reasons = []
-    for category in matched_categories:
-        sample = ", ".join(category_matches[category][:3])
-        reasons.append(f"Red-flag {category.replace('_', ' ')} indicators detected: {sample}.")
-    if ambiguous and not reasons:
-        reasons.append("Symptoms are ambiguous but suggest possible emergency risk; conservative safety guidance applied.")
-
-    return {
-        "apply_guardrail": apply_guardrail,
-        "guardrail_hit": guardrail_hit,
-        "ambiguous": ambiguous,
-        "confidence": max(confidence, 0.7 if ambiguous else confidence),
-        "matched_categories": matched_categories,
-        "matched_keywords": category_matches,
-        "reasons": reasons,
-    }
-
-
-def _build_emergency_action_block(red_flag: Dict[str, Any], language: Optional[str] = None) -> Dict[str, Any]:
-    """Structured emergency action block required when red flags are detected."""
-    lang = _normalize_language(language)
-    immediate_actions_map = {
-        "en": [
-            "Call ambulance immediately if severe symptoms are present.",
-            "Go to the nearest emergency room without delay.",
-            "Do not drive yourself if dizzy, weak, or short of breath.",
-        ],
-        "hi": [
-            "अगर गंभीर लक्षण हों तो तुरंत एंबुलेंस बुलाएं।",
-            "सबसे नजदीकी इमरजेंसी रूम बिना देरी के जाएं।",
-            "यदि चक्कर, कमजोरी या सांस फूलना हो तो खुद वाहन न चलाएं।",
-        ],
-        "mr": [
-            "लक्षण गंभीर असतील तर त्वरित रुग्णवाहिका बोलवा.",
-            "ताबडतोब जवळच्या इमर्जन्सी कक्षात जा.",
-            "चक्कर, कमजोरी किंवा दम लागल्यास स्वतः वाहन चालवू नका.",
-        ],
-    }
-    immediate_actions = list(immediate_actions_map.get(lang, immediate_actions_map["en"]))
-    if red_flag.get("ambiguous"):
-        if lang == "hi":
-            immediate_actions.insert(0, "लक्षण स्पष्ट नहीं हैं; सुरक्षा के लिए आपातकालीन सलाह दी जा रही है।")
-        elif lang == "mr":
-            immediate_actions.insert(0, "लक्षण स्पष्ट नाहीत; सुरक्षिततेसाठी आपत्कालीन मार्गदर्शन दिले आहे.")
-        else:
-            immediate_actions.insert(0, "Symptoms are uncertain; using conservative emergency-first guidance for safety.")
-
-    return {
-        "type": "emergency_guardrail",
-        "triggered": bool(red_flag.get("apply_guardrail")),
-        "confidence": float(red_flag.get("confidence", 0.8)),
-        "matched_categories": red_flag.get("matched_categories", []),
-        "matched_keywords": red_flag.get("matched_keywords", {}),
-        "reasoning": _localize_guardrail_reasons(red_flag, lang),
-        "time_sensitivity": "immediate",
-        "call_ambulance": True,
-        "emergency_numbers": {
-            "ambulance": EMERGENCY_NUMBERS.get("ambulance", "108"),
-            "emergency": EMERGENCY_NUMBERS.get("emergency", "112"),
-        },
-        "immediate_actions": immediate_actions,
-    }
 
 
 def _build_guardrail_triage(red_flag: Dict[str, Any], language: Optional[str] = None) -> Dict[str, Any]:
@@ -965,9 +921,9 @@ def _localize_toxin_reasons(toxin_flag: Dict[str, Any], language: str) -> List[s
 
 def _localize_toxin_categories(categories: List[str], language: str) -> str:
     labels = {
-        "en": {"ingestion": "ingestion", "inhalation": "inhalation", "skin_contact": "skin contact", "eye_contact": "eye contact"},
-        "hi": {"ingestion": "निगलना", "inhalation": "सांस लेना", "skin_contact": "त्वचा संपर्क", "eye_contact": "आंखों का संपर्क"},
-        "mr": {"ingestion": "गिळणे", "inhalation": "श्वास घेणे", "skin_contact": "त्वचा संपर्क", "eye_contact": "डोळ्यांचा संपर्क"},
+        "en": {"exposure": "exposure", "ingestion": "ingestion", "inhalation": "inhalation", "skin_contact": "skin contact", "eye_contact": "eye contact"},
+        "hi": {"exposure": "संपर्क", "ingestion": "निगलना", "inhalation": "सांस लेना", "skin_contact": "त्वचा संपर्क", "eye_contact": "आंखों का संपर्क"},
+        "mr": {"exposure": "संपर्क", "ingestion": "गिळणे", "inhalation": "श्वास घेणे", "skin_contact": "त्वचा संपर्क", "eye_contact": "डोळ्यांचा संपर्क"},
     }
     mapping = labels.get(language, labels["en"])
     localized = [mapping.get(cat, cat) for cat in categories]
@@ -975,62 +931,30 @@ def _localize_toxin_categories(categories: List[str], language: str) -> str:
 
 
 def _evaluate_red_flag_guardrail(patient_text: str) -> Dict[str, Any]:
-    """Strict rules-based detection for life-threatening symptoms."""
-    text = str(patient_text or "").lower()
-    
-    # Proximity patterns for complex phrasing like "pain in my heart"
-    proximity_patterns = {
-        "cardiac": [
-            r"pain.*heart", r"heart.*pain", r"chest.*pain", r"pain.*chest",
-            r"heavy.*chest", r"pressure.*chest", r"tightness.*chest",
-            r"दिल.*दर्द", r"दर्द.*दिल", r"सीने.*दर्द", r"दर्द.*सीने",
-            r"हृदय.*वेदना", r"वेदना.*हृदय", r"छातीत.*दुखणे"
-        ],
-        "breathing": [
-            r"can't.*breathe", r"cannot.*breathe", r"difficulty.*breathing",
-            r"short.*breath", r"breathless", r"gasping",
-            r"सांस.*तकलीफ", r"सांस.*फूलना", r"श्वास.*त्रास", r"दम.*लागतो"
-        ]
-    }
-    
-    matched_categories = []
-    matched_keywords = {}
-    
-    # 1. Check proximity patterns first
-    for cat, patterns in proximity_patterns.items():
-        found = []
-        for pattern in patterns:
-            if re.search(pattern, text):
-                found.append(pattern)
-        if found:
-            matched_categories.append(cat)
-            matched_keywords[cat] = found
-            
-    # 2. Check static keywords from constants for extra coverage
-    guardrail_categories = {
-        "stroke": ["face drooping", "slurred speech", "numbness", "paralysis", "लकवा", "अर्धांगवायू"],
-        "severe_bleeding": ["heavy bleeding", "bleeding profusely", "खून निकलना", "रक्तस्राव", "अत्यधिक रक्तस्राव"],
-        "trauma": ["car accident", "major fall", "head injury", "गंभीर चोट"],
-    }
-    
-    for cat, kws in guardrail_categories.items():
-        matches = [kw for kw in kws if kw in text]
-        if matches:
-            if cat not in matched_categories:
-                matched_categories.append(cat)
-                matched_keywords[cat] = matches
-            else:
-                matched_keywords[cat].extend(matches)
-            
-    apply_guardrail = len(matched_categories) > 0
-    
+    """Evaluate red flags before any other triage. See emergency_triage/red_flags.py."""
+    return detect_red_flags(patient_text)
+
+
+def _find_emergency(texts: List[str]) -> Dict[str, Any]:
+    """Warning signs across all inputs, plus anything the rules rate level 1 or 2."""
+    matches: Dict[str, List[str]] = {}
+    ambiguous = False
+    for text in texts:
+        flag = _evaluate_red_flag_guardrail(text)
+        ambiguous = ambiguous or bool(flag.get("ambiguous"))
+        for name, words in flag.get("matched_keywords", {}).items():
+            matches.setdefault(name, []).extend(w for w in words if w not in matches.get(name, []))
+
+    rules = assess(*texts)
+    hit = bool(matches) or rules.level <= 2
+    if hit and not matches:
+        matches = {"high_risk_symptoms": rules.evidence}
     return {
-        "apply_guardrail": apply_guardrail,
-        "guardrail_hit": apply_guardrail,
-        "matched_categories": matched_categories,
-        "matched_keywords": matched_keywords,
-        "confidence": 0.98 if apply_guardrail else 0.0,
-        "ambiguous": False
+        "apply_guardrail": hit,
+        "ambiguous": ambiguous,
+        "confidence": 0.0 if not hit else 0.7 if ambiguous else 0.95,
+        "matched_categories": list(matches),
+        "matched_keywords": matches,
     }
 
 
@@ -1072,47 +996,6 @@ def _build_emergency_action_block(red_flag: Dict[str, Any], language: Optional[s
             "emergency": EMERGENCY_NUMBERS.get("emergency", "112"),
         },
         "immediate_actions": immediate_actions,
-    }
-
-
-def _evaluate_toxin_fast_lane(patient_text: str) -> Dict[str, Any]:
-    """Detect toxin/poison exposure early and conservatively."""
-    text = str(patient_text or "").lower()
-    category_matches: Dict[str, List[str]] = {}
-
-    for category, keywords in TOXIN_FAST_LANE_KEYWORDS.items():
-        seen: List[str] = []
-        for keyword in keywords:
-            if keyword and keyword in text and keyword not in seen:
-                seen.append(keyword)
-        if seen:
-            category_matches[category] = seen
-
-    matched_categories = list(category_matches.keys())
-    total_matches = sum(len(values) for values in category_matches.values())
-    uncertainty_markers = ["maybe", "might", "not sure", "unclear", "possibly", "i think", "could be", "unsure"]
-    has_uncertainty = any(marker in text for marker in uncertainty_markers)
-
-    apply_fast_lane = bool(total_matches >= 1)
-    ambiguous = bool(apply_fast_lane and has_uncertainty)
-    confidence = 0.95 if total_matches >= 2 else 0.82 if total_matches == 1 else 0.0
-    if ambiguous:
-        confidence = max(confidence, 0.78)
-
-    reasons = []
-    for category in matched_categories:
-        sample = ", ".join(category_matches[category][:4])
-        reasons.append(f"Toxin exposure indicators detected in {category}: {sample}.")
-    if ambiguous:
-        reasons.append("Exposure is uncertain but potentially toxic; conservative poison emergency guidance applied.")
-
-    return {
-        "apply_fast_lane": apply_fast_lane,
-        "ambiguous": ambiguous,
-        "confidence": confidence,
-        "matched_categories": matched_categories,
-        "matched_keywords": category_matches,
-        "reasons": reasons,
     }
 
 
@@ -1320,18 +1203,18 @@ def ollama_health_check():
 
 
 @app.post("/api/transcribe-audio", response_model=TranscriptionResponse)
-async def transcribe_audio(audio: UploadFile = File(...), language: str = Form("en")):
+def transcribe_audio_route(audio: UploadFile = File(...), language: str = Form("en")):
     """
     Transcribe patient's voice recording to text
     """
     # Save the uploaded audio temporarily
     temp_audio_path = f"temp_audio_{uuid.uuid4()}.wav"
     with open(temp_audio_path, "wb") as temp_file:
-        temp_file.write(await audio.read())
+        temp_file.write(audio.file.read())
     
     try:
         # Process audio with the transcription function
-        transcription = transcribe_audio(temp_audio_path, language_code=language)
+        transcription = transcribe_speech(temp_audio_path, language_code=language)
         if str(transcription).startswith("ERROR:"):
             raise HTTPException(status_code=503, detail=transcription)
         return {"text": transcription, "language": language}
@@ -1341,7 +1224,7 @@ async def transcribe_audio(audio: UploadFile = File(...), language: str = Form("
             os.remove(temp_audio_path)
 
 @app.post("/api/get-doctor-response", response_model=ConsultationResponse)
-async def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks):
+def get_consultation(request: ConsultationRequest, background_tasks: BackgroundTasks):
     """
     Get doctor's AI response based on patient input
     """
@@ -1352,7 +1235,10 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
                     len(request.image_data) if request.image_data else 0)
 
         # Step 4 fast-lane: evaluate toxin/poison exposure before any other triage flow.
-        toxin_flag = _evaluate_toxin_fast_lane(request.patient_text)
+        texts = _patient_texts(request)
+        vitals, rejected_vitals = _collect_vital_signs(request)
+        toxin_flags = [_evaluate_toxin_fast_lane(text) for text in texts]
+        toxin_flag = next((f for f in toxin_flags if f["apply_fast_lane"]), toxin_flags[0])
         emergency_action_block = None
 
         if toxin_flag["apply_fast_lane"]:
@@ -1364,7 +1250,7 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             doctor_text = _compose_toxin_response_text(toxin_flag, triage_data, request.language)
         else:
             # Step 2 guardrail: evaluate hard red-flags before non-emergency triage flow.
-            red_flag = _evaluate_red_flag_guardrail(request.patient_text)
+            red_flag = _find_emergency(texts)
 
             if red_flag["apply_guardrail"]:
                 triage_data = _build_guardrail_triage(red_flag, request.language)
@@ -1376,38 +1262,21 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             else:
                 logger.info("Running offline-first triage with Gemma 4")
 
-                # Step 1: Parse vitals from text
-                parsed_vitals = _parse_vital_signs_from_text(request.patient_text)
-                request.heart_rate = request.heart_rate if request.heart_rate is not None else parsed_vitals.get("heart_rate")
-                request.bp_systolic = request.bp_systolic if request.bp_systolic is not None else parsed_vitals.get("bp_systolic")
-                request.bp_diastolic = request.bp_diastolic if request.bp_diastolic is not None else parsed_vitals.get("bp_diastolic")
-                request.spo2 = request.spo2 if request.spo2 is not None else parsed_vitals.get("spo2")
-                request.temperature = request.temperature if request.temperature is not None else parsed_vitals.get("temperature")
-
-                # Step 2: Local Gemma triage
+                # Step 1: Local Gemma triage
                 local_triage_raw = _run_local_gemma_triage(
-                    request.patient_text,
-                    request.language,
-                    heart_rate=request.heart_rate,
-                    bp_systolic=request.bp_systolic,
-                    bp_diastolic=request.bp_diastolic,
-                    spo2=request.spo2,
-                    temperature=request.temperature,
+                    "\n".join(texts), request.language, **vitals
                 )
 
-                # Step 3: Emergency triage as fallback
+                # Step 2: Rules and vital signs, which set the lowest urgency allowed
                 emergency_triage_raw = _build_emergency_fallback_triage(
-                    request.patient_text,
+                    texts,
                     request.language,
                     age=request.age,
                     gender=request.gender,
-                    heart_rate=request.heart_rate,
-                    bp_systolic=request.bp_systolic,
-                    bp_diastolic=request.bp_diastolic,
-                    spo2=request.spo2,
-                    temperature=request.temperature,
+                    **vitals,
                 )
 
+                # Step 3: The more severe opinion wins
                 triage_data, triage_source = select_offline_first_triage(
                     local_payload=local_triage_raw,
                     emergency_payload=emergency_triage_raw,
@@ -1416,40 +1285,54 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
 
                 if triage_source == "local_gemma":
                     logger.info("Gemma 4 selected for offline-first triage.")
-
-                # SAFETY OVERRIDE: Force high urgency if critical keywords are present but triage missed them
-                current_urgency = str(triage_data.get("urgency", "low")).lower()
-                if current_urgency != "high":
-                    critical_check = _evaluate_red_flag_guardrail(request.patient_text)
-                    if critical_check.get("guardrail_hit"):
-                        logger.warning("Safety override: critical red-flags detected, upgrading to HIGH urgency.")
-                        triage_data["urgency"] = "high"
-                        triage_data["reasons"].extend(critical_check.get("reasons", []))
-                        triage_data["actions"].insert(0, "Go to the nearest emergency department immediately.")
-                        triage_data["confidence"] = 1.0
+                elif triage_source == "safety_escalation":
+                    logger.warning("Rules or vital signs raised the model's urgency to %s.", triage_data["urgency"])
 
                 # Keep old keys for backward compatibility
                 specialist_recommendation = triage_data.get("specialist", "general")
-                urgency_level = triage_data.get("urgency", "low")
+                urgency_level = triage_data["urgency"]
 
                 # Build doctor response text from selected source when available
                 doctor_text = ""
                 if triage_source == "local_gemma" and isinstance(local_triage_raw, dict):
-                    doctor_text = str(local_triage_raw.get("doctor_response", "")).strip()
-                elif emergency_triage_raw:
+                    # The model's own "confidence" is not a measured probability.
+                    doctor_text = _SELF_REPORTED_CONFIDENCE.sub("", str(local_triage_raw.get("doctor_response", ""))).strip()
+                elif (triage_source == "emergency_fallback" and emergency_triage_raw
+                      and _normalize_language(request.language) == "en"):
+                    # The rules write English only; Hindi and Marathi are composed below.
                     doctor_text = str(emergency_triage_raw.get("doctor_response", "")).strip()
+
+                # Text the rules cannot read is never answered with reassurance.
+                if not assess(*texts).understood:
+                    lang = _normalize_language(request.language)
+                    message = NOT_UNDERSTOOD_TEXT[lang]
+                    if triage_data["urgency"] == "high":
+                        # With vital signs only, there was no text to misunderstand.
+                        composed = _compose_doctor_response_from_triage(triage_data, lang)
+                        doctor_text = f"{composed} {message}" if any(texts) else composed
+                    else:
+                        triage_data = {**triage_data, "urgency": "medium", "reasons": [message], "actions": [message]}
+                        triage_source, urgency_level, doctor_text = "not_understood", "medium", message
 
                 # Final local fallback: compose from triage data if no text yet
                 if not doctor_text:
                     logger.info("Composing response from local triage data.")
-                    doctor_text = _compose_doctor_response_from_triage(triage_data)
+                    doctor_text = _compose_doctor_response_from_triage(triage_data, request.language)
 
         # Final safety fallback to ensure backwards-compatible doctor text
         if not doctor_text:
-            doctor_text = _compose_doctor_response_from_triage(triage_data)
+            doctor_text = _compose_doctor_response_from_triage(triage_data, request.language)
 
         doctor_text = _enforce_doctor_response_language(doctor_text, request.language)
-        
+
+        file_count = max(
+            len(request.image_data or []) + len(request.pdf_data or []),
+            (request.image_count or 0) + (request.pdf_count or 0),
+        )
+        notices = _build_notices(file_count, rejected_vitals, request.language)
+        if notices:
+            doctor_text = "\n\n".join([doctor_text] + notices)
+
         logger.info("Response ready | urgency=%s specialist=%s source=%s len=%d",
                     urgency_level, specialist_recommendation, triage_source, len(doctor_text))
 
@@ -1464,7 +1347,7 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             )
             fairness_metrics = fairness_tracker.get_metrics()
         except Exception as fairness_error:
-            print(f"[API DEBUG] Fairness tracking skipped due to error: {fairness_error}")
+            logger.warning("Fairness tracking skipped: %s", type(fairness_error).__name__)
 
         consensus_explanation = _build_consensus_explanation(
             patient_text=request.patient_text,
@@ -1472,37 +1355,37 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             transcription_text=request.transcription_text,
             image_data=request.image_data,
             pdf_data=request.pdf_data,
-            final_urgency=triage_data.get("urgency", "low"),
+            final_urgency=triage_data["urgency"],
         )
         
         # Generate doctor's voice using offline pyttsx3
         audio_filename = None
-        timestamp = int(time.time())
-        audio_filename = f"audio_outputs/doctor_response_{timestamp}.mp3"
+        if not (TEXT_ONLY_MODE or OFFLINE_MODE):
+            # A random name, so two patients can never share a file.
+            audio_filename = f"audio_outputs/doctor_response_{uuid.uuid4().hex}.mp3"
 
-        # Ensure the audio_outputs directory exists
-        os.makedirs("audio_outputs", exist_ok=True)
+            # Ensure the audio_outputs directory exists
+            os.makedirs("audio_outputs", exist_ok=True)
 
-        # Generate speech synchronously to ensure it's complete
-        try:
-            logger.debug("TTS: generating %s", audio_filename)
-            generated_path = text_to_speech_for_api(
-                text=doctor_text,
-                output_path=audio_filename,
-                language=request.language
-            )
-            if generated_path:
-                audio_filename = generated_path
-
-                if audio_filename and os.path.exists(audio_filename) and os.path.getsize(audio_filename) > 0:
+            # Generate speech synchronously to ensure it's complete
+            try:
+                logger.debug("TTS: generating %s", audio_filename)
+                with _speech_lock:
+                    generated_path = text_to_speech_for_api(
+                        text=doctor_text,
+                        output_path=audio_filename,
+                        language=request.language
+                    )
+                audio_filename = generated_path or audio_filename
+                if os.path.isfile(audio_filename) and os.path.getsize(audio_filename) > 0:
                     logger.debug("TTS: audio ready (%d bytes)", os.path.getsize(audio_filename))
                 else:
-                    logger.warning("TTS: audio file missing or empty")
+                    logger.warning("TTS: no audio was made")
                     audio_filename = None
-
-        except Exception as audio_error:
-            logger.error("TTS generation failed: %s", audio_error)
-            audio_filename = None
+                    
+            except Exception as audio_error:
+                logger.error("TTS generation failed: %s", type(audio_error).__name__)
+                audio_filename = None
 
         # Clean up old audio files in the background
         background_tasks.add_task(cleanup_old_audio_files)
@@ -1523,81 +1406,67 @@ async def get_consultation(request: ConsultationRequest, background_tasks: Backg
             "emergency_action_block": emergency_action_block,
             "consensus_explanation": consensus_explanation,
             "fairness_metrics": fairness_metrics,
+            "notices": notices,
         }
         
         logger.info("Consultation completed successfully.")
         return response_data
 
     except Exception as e:
-        logger.exception("Unhandled error in consultation endpoint: %s", e)
+        # The message of an error can quote the input, so only its type is logged.
+        logger.error("Unhandled error in consultation endpoint: %s", type(e).__name__)
         
-        # Return a fallback response
+        # Nothing was assessed, so never suggest that the patient is fine.
+        lang = _normalize_language(request.language)
+        ambulance = EMERGENCY_NUMBERS.get("ambulance", "108")
+        message = {
+            "en": f"We could not assess your symptoms because of a technical problem. This does NOT mean you are "
+                  f"safe. If you have chest pain, trouble breathing, heavy bleeding, sudden weakness, confusion or "
+                  f"feel very unwell, call {ambulance} now. Otherwise see a doctor today.",
+            "hi": f"तकनीकी समस्या के कारण आपके लक्षणों का आकलन नहीं हो सका। इसका मतलब यह नहीं है कि आप सुरक्षित हैं। "
+                  f"सीने में दर्द, सांस लेने में तकलीफ, ज्यादा खून बहना, अचानक कमजोरी, भ्रम या बहुत खराब तबीयत हो तो "
+                  f"अभी {ambulance} पर कॉल करें। नहीं तो आज ही डॉक्टर को दिखाएं।",
+            "mr": f"तांत्रिक अडचणीमुळे तुमच्या लक्षणांचे मूल्यांकन होऊ शकले नाही. याचा अर्थ तुम्ही सुरक्षित आहात असा नाही. "
+                  f"छातीत दुखणे, श्वास घेण्यास त्रास, जास्त रक्तस्राव, अचानक कमजोरी, गोंधळ किंवा खूप अस्वस्थ वाटत असल्यास "
+                  f"आत्ताच {ambulance} वर कॉल करा. नाहीतर आजच डॉक्टरांना दाखवा.",
+        }[lang]
+        triage_data = {
+            "urgency": "medium",
+            "reasons": ["Technical failure: symptoms were not assessed."],
+            "actions": [f"Call {ambulance} now if symptoms are severe or getting worse.", "See a doctor today."],
+            "specialist": "general",
+            "confidence": 0.0,
+        }
         fallback_response = {
-            "doctor_response": f"I apologize, but I encountered a technical issue while processing your consultation. Please try again. If the problem persists, please check your internet connection and ensure all files are properly formatted. Technical details: {str(e)}",
+            "doctor_response": message,
             "audio_url": None,
             "specialist_recommendation": "general",
-            "urgency_level": "low",
-            "urgency": "low",
-            "reasons": ["Technical failure triggered safe fallback triage."],
-            "actions": ["Seek medical care if symptoms are severe or worsening."],
-            "specialist": "general",
-            "confidence": 0.3,
-            "triage": {
-                "urgency": "low",
-                "reasons": ["Technical failure triggered safe fallback triage."],
-                "actions": ["Seek medical care if symptoms are severe or worsening."],
-                "specialist": "general",
-                "confidence": 0.3,
-            },
+            "urgency_level": triage_data["urgency"],
+            **triage_data,
+            "triage": triage_data,
             "triage_source": "error_fallback",
             "emergency_action_block": None,
-            "consensus_explanation": _build_consensus_explanation(
-                patient_text=request.patient_text,
-                typed_text=request.typed_text,
-                transcription_text=request.transcription_text,
-                image_data=request.image_data,
-                pdf_data=request.pdf_data,
-                final_urgency="low",
-            ),
+            "consensus_explanation": None,
             "fairness_metrics": None,
         }
         return fallback_response
 
 @app.get("/api/audio/{filename}")
-async def get_audio(filename: str):
+def get_audio(filename: str):
     """
-    Retrieve generated audio file with CORS support
+    Retrieve a generated audio file. Speech is written before its link is
+    returned, so a missing file will not appear later.
     """
-    audio_path = os.path.join("audio_outputs", filename)
-    
-    # Check if file exists, if not wait a bit for background generation
-    max_wait_time = 10  # seconds
-    wait_interval = 0.5  # seconds
-    elapsed_time = 0
-    
-    while not os.path.exists(audio_path) and elapsed_time < max_wait_time:
-        time.sleep(wait_interval)
-        elapsed_time += wait_interval
-    
-    if not os.path.exists(audio_path):
-        raise HTTPException(status_code=404, detail="Audio file not found or still being generated")
+    name = os.path.basename(filename)
+    audio_path = os.path.join("audio_outputs", name)
+    if not os.path.isfile(audio_path):
+        raise HTTPException(status_code=404, detail="Audio file not found")
 
-    ext = os.path.splitext(filename)[1].lower()
-    if ext == ".wav":
-        media_type = "audio/wav"
-    else:
-        media_type = "audio/mpeg"
-    
+    media_type = "audio/wav" if name.lower().endswith(".wav") else "audio/mpeg"
     return FileResponse(
         audio_path,
         media_type=media_type,
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET",
-            "Access-Control-Allow-Headers": "*",
-            "Cache-Control": "no-cache",
-            "Content-Disposition": "inline"
-        }
+        headers={"Cache-Control": "no-cache", "Content-Disposition": "inline"},
     )
 
 @app.get("/api/voices")
@@ -1607,261 +1476,38 @@ async def get_voices():
     """
     return get_available_voices()
 
-@app.post("/api/search-doctors", response_model=DoctorSearchResponse)
-async def search_doctors_endpoint(request: DoctorSearchRequest):
-    """
-    🚨 VERIFIED HOSPITALS ONLY - Medical Safety First
-    Returns ONLY verified real hospitals with confirmed phone numbers
-    NO fake doctors, NO generated credentials, NO misleading information
-    """
-    try:
-        print(f"🏥 [API] REAL LOCATION-BASED medical search for {request.specialty} near {request.latitude}, {request.longitude}")
-        
-        # ✅ ADVANCED ENHANCED SEARCH: Use the new advanced service with top-rated sorting
-        try:
-            # Use the advanced search function that queries the static medical database
-            medical_facilities = await advanced_search_doctors(
-                specialty=request.specialty,
-                latitude=request.latitude,
-                longitude=request.longitude,
-                radius=request.radius,
-                sort_by=request.sort_by,
-                limit=request.limit
-            )
-            
-            print(f"✅ Advanced enhanced search found {len(medical_facilities)} medical facilities")
-                
-        except Exception as search_error:
-            print(f"⚠️ Advanced search error: {search_error}")
-            
-            # Fallback to previous enhanced service
-            try:
-                enhanced_service = EnhancedDoctorSearchService()
-                medical_facilities = await enhanced_service.search_doctors_enhanced(
-                    specialty=request.specialty,
-                    latitude=request.latitude,
-                    longitude=request.longitude,
-                    radius=request.radius,
-                    sort_by=request.sort_by,
-                    limit=request.limit
-                )
-                print(f"✅ Fallback enhanced search found {len(medical_facilities)} medical facilities")
-            except Exception as fallback_error:
-                print(f"⚠️ Fallback search error: {fallback_error}")
-                medical_facilities = []
-        
-        # Convert to API format - Enhanced advanced data structure
-        formatted_doctors = []
-        for medical_facility in medical_facilities:
-            # ✅ Handle enhanced dictionary format from advanced service with MEDICAL SAFETY VERIFICATION
-            formatted_doctors.append({
-                "name": medical_facility.get("name", "Medical Facility"),
-                "specialty": medical_facility.get("specialty", request.specialty),
-                "qualification": medical_facility.get("qualifications", medical_facility.get("qualification", "Contact facility for qualifications")),
-                "experience": medical_facility.get("experience", "Contact facility for experience"),
-                "hospital": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "location": medical_facility.get("location", medical_facility.get("address", "Location not available")),
-                "contact": medical_facility.get("phone", "Contact facility directly"),  # SAFETY: No unverified numbers
-                "rating": medical_facility.get("rating", "") if medical_facility.get("rating") else "Contact for ratings",  # SAFETY: No fake ratings
-                "consultation_fee": medical_facility.get("consultation_fee", "Contact for current fees"),  # SAFETY: No unverified fees
-                "address": medical_facility.get("address", "Address not available"),
-                "latitude": medical_facility.get("latitude", request.latitude),
-                "longitude": medical_facility.get("longitude", request.longitude),
-                "registration_number": "Contact facility for registration details",  # SAFETY: No fake registration numbers
-                "source": medical_facility.get("source", "advanced_search"),
-                "verified": medical_facility.get("verified", False) or medical_facility.get("source") == "prominent_medical",  # Mark prominent medical as verified
-                "fake_data": False,
-                "real_data": True,
-                "distance_km": medical_facility.get("distance_km", 0.0),
-                "distance": medical_facility.get("distance_km", 0.0),
-                "distance_text": medical_facility.get("distance", "Distance unavailable"),
-                "clinic_name": medical_facility.get("hospital", medical_facility.get("clinic_name", medical_facility.get("name", "Medical Center"))),
-                "phone": medical_facility.get("phone", "Contact facility directly"),  # SAFETY: Consistent with contact
-                "hours": medical_facility.get("hours", medical_facility.get("availability", "Contact facility for current hours")),
-                "review_count": medical_facility.get("reviews_count", "") if medical_facility.get("reviews_count") else "Contact for reviews",
-                "verification_note": medical_facility.get("verification_note", "Please verify current information with facility"),
-                "safety_warning": "⚠️ Always call ahead to confirm doctor availability, fees, and appointment requirements",
-                "data_type": medical_facility.get("data_type", "enhanced_search"),
-                "available_today": medical_facility.get("available_today", True),
-                "availability_status": medical_facility.get("availability_status", "Contact for availability"),
-                "next_available": medical_facility.get("next_available", "Contact for appointment"),
-                "last_updated": medical_facility.get("last_updated", "Recently updated")
-            })
-        
-        total_found = len(formatted_doctors)
-        
-        print(f"✅ [API] ADVANCED LOCATION-BASED search found {total_found} medical facilities")
-        print(f"   📍 Near location: {request.latitude}, {request.longitude}")
-        print(f"   🏥 All data from verified hospital database")
-        print(f"   🎯 Sort by: {request.sort_by}")
-        print(f"   ❌ NO fake doctors or credentials")
-        
-        return DoctorSearchResponse(
-            doctors=formatted_doctors,
-            total_found=total_found,
-            search_params={
-                "latitude": request.latitude,
-                "longitude": request.longitude,
-                "specialty": request.specialty,
-                "radius": request.radius,
-                "sort_by": request.sort_by,
-                "limit": request.limit,
-                "language": request.language,
-                "api_used": "advanced_doctor_service_enhanced_search",
-                "enhanced_search": True,
-                "real_data_only": True,
-                "fake_data_removed": True,
-                "location_based": True,
-                "verification": "Data from verified hospital database"
-            }
-        )
-        
-    except Exception as e:
-        print(f"[API ERROR] Verified medical data search failed: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        
-        # Return empty results on error - NO FAKE FALLBACK
-        return DoctorSearchResponse(
-            doctors=[],
-            total_found=0,
-            search_params={
-                "error": str(e), 
-                "real_medical_search": True,
-                "fake_data_fallback": False,
-                "message": "Real data search failed. No fake data provided."
-            }
-        )
+hospital_list = AdvancedDoctorSearchService()
 
-@app.post("/api/search-doctors-by-city", response_model=CitySearchResponse)
-async def search_doctors_by_city_endpoint(request: CitySearchRequest):
-    """
-    🏙️ ADVANCED CITY-BASED SEARCH - Find doctors in any Indian city
-    Allows users to search for specialists in specific cities
-    Returns ONLY verified real hospitals with confirmed information
-    """
-    try:
-        print(f"🏙️ [API] ADVANCED CITY-BASED search for {request.specialty} in {request.city}")
-        
-        # ✅ ADVANCED CITY-BASED SEARCH: Use the new advanced city search function
-        medical_facilities = await advanced_search_city(
-            city=request.city,
-            specialty=request.specialty,
-            sort_by=request.sort_by,
-            limit=request.limit,
-            user_latitude=request.user_latitude,
-            user_longitude=request.user_longitude
-        )
-        
-        # Convert to API format with enhanced data structure
-        formatted_doctors = []
-        city_coordinates = None
-        
-        for medical_facility in medical_facilities:
-            # Extract city coordinates from first result if available
-            if not city_coordinates and medical_facility.get("city_coordinates"):
-                city_coordinates = medical_facility["city_coordinates"]
-            
-            # ✅ Handle enhanced dictionary format from advanced service
-            formatted_doctors.append({
-                "name": medical_facility.get("name", "Medical Facility"),
-                "specialty": medical_facility.get("specialty", request.specialty),
-                "qualification": medical_facility.get("qualifications", medical_facility.get("qualification", "Contact facility for qualifications")),
-                "experience": medical_facility.get("experience", "Contact facility for experience"),
-                "hospital": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "location": medical_facility.get("location", medical_facility.get("address", "Location not available")),
-                "contact": medical_facility.get("phone", medical_facility.get("contact", "Contact facility directly")),
-                "rating": medical_facility.get("rating", "Contact for ratings"),
-                "consultation_fee": medical_facility.get("consultation_fee", "Contact for current fees"),
-                "address": medical_facility.get("address", "Address not available"),
-                "latitude": medical_facility.get("latitude", 0.0),
-                "longitude": medical_facility.get("longitude", 0.0),
-                "registration_number": medical_facility.get("registration_number", "Not available"),
-                "source": medical_facility.get("source", "advanced_search"),
-                "verified": medical_facility.get("verified", False),
-                "fake_data": False,
-                "real_data": True,
-                "distance_km": medical_facility.get("distance_km", medical_facility.get("user_distance_km", 0)),
-                "distance": medical_facility.get("distance", medical_facility.get("user_distance", "Distance unavailable")),
-                "distance_text": medical_facility.get("distance", medical_facility.get("user_distance", "Distance unavailable")),
-                "clinic_name": medical_facility.get("hospital", medical_facility.get("clinic_name", "Medical Center")),
-                "phone": medical_facility.get("phone", "Contact facility directly"),
-                "hours": medical_facility.get("hours", medical_facility.get("availability", "Contact for hours")),
-                "review_count": medical_facility.get("reviews_count", "Contact for reviews"),
-                "city": request.city,
-                "city_search": True,
-                "data_type": medical_facility.get("data_type", "enhanced_search"),
-                "available_today": medical_facility.get("available_today", True),
-                "availability_status": medical_facility.get("availability_status", "Contact for availability"),
-                "next_available": medical_facility.get("next_available", "Contact for appointment"),
-                "last_updated": medical_facility.get("last_updated", "Recently updated")
-            })
-        
-        total_found = len(formatted_doctors)
-        
-        print(f"✅ [API] CITY-BASED search found {total_found} medical facilities in {request.city}")
-        print(f"   🏙️ City: {request.city}")
-        print(f"   🏥 Specialty: {request.specialty}")
-        print(f"   ❌ NO fake doctors or credentials")
-        
-        return CitySearchResponse(
-            doctors=formatted_doctors,
-            total_found=total_found,
-            city_coordinates=city_coordinates,
-            search_params={
-                "city": request.city,
-                "specialty": request.specialty,
-                "sort_by": request.sort_by,
-                "limit": request.limit,
-                "language": request.language,
-                "user_latitude": request.user_latitude,
-                "user_longitude": request.user_longitude,
-                "api_used": "advanced_doctor_service_city_search",
-                "advanced_search": True,
-                "real_data_only": True,
-                "fake_data_removed": True,
-                "city_based": True,
-                "verification": "Data from verified hospital database"
-            }
-        )
-        
-    except Exception as e:
-        print(f"[API ERROR] City-based medical search failed: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        
-        # Return empty results on error - NO FAKE FALLBACK
-        return CitySearchResponse(
-            doctors=[],
-            total_found=0,
-            city_coordinates=None,
-            search_params={
-                "error": str(e), 
-                "city": request.city,
-                "specialty": request.specialty,
-                "real_medical_search": True,
-                "fake_data_fallback": False,
-                "message": "City-based search failed. No fake data provided."
-            }
-        )
 
-@app.get("/api/doctor-details/{place_id}")
-async def get_doctor_details(place_id: str):
+def _hospital_list_response(found: List[Dict[str, Any]], language: str, params: Dict[str, Any]) -> HospitalListResponse:
+    messages = HOSPITALS_UNCHECKED if found else NO_HOSPITAL_LISTED
+    return HospitalListResponse(
+        hospitals=found,
+        total_found=len(found),
+        message=messages[_normalize_language(language)],
+        search_params=params,
+    )
+
+
+@app.post("/api/search-doctors", response_model=HospitalListResponse)
+def search_doctors_endpoint(request: DoctorSearchRequest):
     """
-    Get detailed information about a specific doctor
+    Hospitals near a location, from the offline list. The path keeps its old
+    name; no doctors are listed.
     """
-    try:
-        # This would typically fetch more detailed information
-        # For now, return basic structure
-        return {
-            "place_id": place_id,
-            "detailed_info": "Coming soon",
-            "reviews": [],
-            "photos": [],
-            "additional_ratings": {}
-        }
-    except Exception as e:
-        raise HTTPException(status_code=404, detail="Doctor details not found")
+    found = hospital_list.search_near(
+        request.specialty, request.latitude, request.longitude, request.radius, request.limit
+    )
+    return _hospital_list_response(found, request.language, {"specialty": request.specialty, "radius": request.radius})
+
+
+@app.post("/api/search-doctors-by-city", response_model=HospitalListResponse)
+def search_doctors_by_city_endpoint(request: CitySearchRequest):
+    """Hospitals in a named city, from the offline list."""
+    found = hospital_list.search_city(
+        request.city, request.specialty, request.user_latitude, request.user_longitude, request.limit
+    )
+    return _hospital_list_response(found, request.language, {"city": request.city, "specialty": request.specialty})
 
 @app.get("/api/audio-status/{filename}")
 async def check_audio_status(filename: str):
@@ -1950,10 +1596,10 @@ async def emergency_triage(request: EmergencyTriageRequest):
     🚨 EMERGENCY TRIAGE ASSESSMENT
     
     Performs comprehensive emergency risk scoring including:
-    - HEART Score for chest pain/cardiac assessment
-    - BE-FAST Score for stroke detection
+    - A score inspired by HEART for chest pain (no ECG or troponin)
+    - A stroke check inspired by BE-FAST
     - Trauma severity scoring
-    - 5-level ESI-like triage classification
+    - 5-level triage classification
     
     Returns triage level, risk scores, and hospital routing.
     
@@ -1961,15 +1607,9 @@ async def emergency_triage(request: EmergencyTriageRequest):
     professional medical judgment. In emergencies, CALL 108 IMMEDIATELY.
     """
     try:
-        print(f"🚨 [EMERGENCY TRIAGE] Processing request")
-        print(f"   Symptoms: {request.symptoms[:100]}...")
-        
         # Step 1: Classify emergency level and calculate scores
         triage_result = emergency_classifier.classify(request)
-        
-        print(f"   Triage Level: {triage_result.triage_level} ({triage_result.triage_level_name})")
-        print(f"   Emergency Type: {triage_result.emergency_type}")
-        print(f"   Call 108: {triage_result.call_108}")
+        logger.info("Emergency triage done: level %d", triage_result.triage_level)
         
         # Step 2: Find nearby emergency hospitals if location provided
         if request.latitude and request.longitude:
@@ -1997,22 +1637,22 @@ async def emergency_triage(request: EmergencyTriageRequest):
                 
                 # Update triage result with hospitals
                 triage_result.hospitals = hospitals
+                if not hospitals:
+                    triage_result.hospital_note = NO_HOSPITAL_LISTED[_normalize_language(request.language)]
                 triage_result.nearest_capable_hospital = hospital_router.get_best_match(
                     hospitals, triage_result.emergency_type
                 )
-                
-                print(f"   Found {len(hospitals)} nearby hospitals")
+
                 
             except Exception as hospital_error:
-                print(f"⚠️ Hospital routing error: {hospital_error}")
+                logger.error("Hospital list lookup failed: %s", type(hospital_error).__name__)
+                triage_result.hospital_note = NO_HOSPITAL_LISTED[_normalize_language(request.language)]
                 # Continue without hospital data
         
         return triage_result
         
     except Exception as e:
-        print(f"❌ [EMERGENCY TRIAGE ERROR] {str(e)}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Emergency triage failed: %s", type(e).__name__)
         
         # Return a safe fallback - always recommend calling 108 on error
         raise HTTPException(
@@ -2035,30 +1675,19 @@ async def quick_emergency_triage(symptoms: str):
     Returns basic triage level without full scoring.
     """
     try:
-        if not symptoms or len(symptoms) < 3:
-            return {
-                "triage_level": 5,
-                "triage_level_name": "self_care",
-                "triage_color": "#3B82F6",
-                "call_108": False,
-                "action": "Continue describing your symptoms",
-                "icon": "ℹ️",
-                "matched_keywords": []
-            }
-        
         result = emergency_classifier.quick_classify(symptoms)
         return QuickTriageResponse(**result)
         
     except Exception as e:
-        print(f"⚠️ Quick triage error: {e}")
-        # Safe fallback
+        logger.error("Quick triage failed: %s", type(e).__name__)
+        # The check did not run, so do not show the green "standard" result
         return {
-            "triage_level": 4,
-            "triage_level_name": "standard",
-            "triage_color": "#22C55E",
+            "triage_level": 3,
+            "triage_level_name": "urgent",
+            "triage_color": TRIAGE_LEVELS[3]["color"],
             "call_108": False,
-            "action": "Please consult a healthcare provider",
-            "icon": "✅",
+            "action": "Could not check your symptoms. If they are severe, call 108 now",
+            "icon": TRIAGE_LEVELS[3]["icon"],
             "matched_keywords": []
         }
 
@@ -2068,22 +1697,17 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
     """
     🏥 EMERGENCY HOSPITAL SEARCH
     
-    Find nearby hospitals with emergency capabilities.
-    Uses Overpass API (OpenStreetMap) with static database fallback.
-    
-    Returns hospitals sorted by:
-    1. Capability match (ER, ICU, cardiac care, etc.)
-    2. Distance from user
+    Hospitals from the offline, hand-typed list. Their details and services have
+    not been checked, so each one must be called to confirm.
     """
     try:
-        print(f"🏥 [HOSPITAL SEARCH] Near ({request.latitude}, {request.longitude})")
-        print(f"   Required: {request.required_capabilities}")
         
         hospitals = await hospital_router.find_emergency_hospitals(request)
         
         return {
             "hospitals": [h.model_dump() for h in hospitals],
             "total_found": len(hospitals),
+            "message": (HOSPITALS_UNCHECKED if hospitals else NO_HOSPITAL_LISTED)[_normalize_language(request.language)],
             "search_params": {
                 "latitude": request.latitude,
                 "longitude": request.longitude,
@@ -2094,7 +1718,7 @@ async def find_emergency_hospitals(request: HospitalSearchRequest):
         }
         
     except Exception as e:
-        print(f"❌ Hospital search error: {e}")
+        logger.error("Hospital search failed: %s", type(e).__name__)
         raise HTTPException(
             status_code=500,
             detail="Hospital search failed. For emergencies, CALL 108."

@@ -157,7 +157,7 @@ EMERGENCY_KEYWORDS: List[str] = [
     "sudden severe headache", "thunderclap headache",
     "vision loss sudden", "can't see", "double vision sudden",
     "weakness one side", "numbness one side", "confusion sudden",
-    "seizure", "convulsion", "fitting",
+    "seizure", "convulsion",
     
     # Respiratory
     "difficulty breathing", "shortness of breath severe", "breathlessness",
@@ -187,7 +187,7 @@ EMERGENCY_KEYWORDS: List[str] = [
     # Hindi
     "सीने में दर्द", "सांस लेने में तकलीफ", "तेज बुखार बच्चे को", "दिल में दर्द",
     "सांस फूलना", "सांस फूल रही", "चक्कर आना", "दर्द दिल में", "छाती में दर्द",
-    "सांस की कमी", "घबराहट", "पसीना और दर्द",
+    "सांस की कमी", "पसीना और दर्द",
     
     # Marathi
     "छातीत दुखणे", "श्वास घेण्यास त्रास", "हृदयात वेदना", "दम लागतो",
@@ -202,6 +202,9 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
     "ingestion": [
         "overdose", "too many pills", "took too much", "swallowed bleach", "drank bleach",
         "bleach ingestion", "ingested bleach",
+        "drank kerosene", "swallowed kerosene", "drank petrol", "drank acid", "swallowed acid",
+        "drank phenyl", "swallowed phenyl", "swallowed battery", "swallowed a battery",
+        "rat killer",
         "drank detergent", "household cleaner", "drain cleaner", "toilet cleaner",
         "pesticide", "rat poison", "poison", "poisoning", "mushroom poisoning",
         "contaminated food", "spoiled food", "food poisoning", "chemical ingestion",
@@ -210,12 +213,16 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "जहर", "ज़हर", "विष", "विषाक्त", "पॉइज़न", "पॉइजन",
         "कीटनाशक", "चूहा मार दवा", "रैट पॉइज़न", "रैट पॉइजन",
         "ब्लीच पी", "ब्लीच पी लिया", "ब्लीच निगला", "ब्लीच सेवन", "ब्लीच का सेवन",
+        "मिट्टी का तेल पी", "केरोसिन पी", "फिनाइल पी", "तेजाब पी", "एसिड पी", "चूहे मारने की दवा",
+        # Hinglish
+        "phenyl pi", "bleach pi", "acid pi", "kerosene pi", "zeher", "zehar", "keetnashak",
         "डिटर्जेंट पी", "दवा ज्यादा", "ज्यादा गोलियां",
         "ओवरडोज", "अल्कोहल पॉइजनिंग", "फूड पॉइजनिंग",
         # Marathi
         "जहर", "विष", "विषबाधा", "पॉइझन", "पॉइजन",
-        "कीटकनाशक", "उंदीर मारण्याची औषध", "रॅट पॉइझन",
+        "कीटकनाशक", "उंदीर मारण्याची औषध", "उंदराचे औषध", "रॅट पॉइझन",
         "ब्लीच पिले", "ब्लीच गिळले", "ब्लीच सेवन", "ब्लीचचे सेवन",
+        "रॉकेल पिले", "रॉकेल प्याय", "फिनाईल पिले", "फिनाईल प्याय", "अॅसिड पिले", "ऍसिड पिले",
         "डिटर्जेंट पिले", "औषध जास्त", "जास्त गोळ्या",
         "ओव्हरडोस", "अन्न विषबाधा",
     ],
@@ -230,7 +237,7 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "फ्यूम्स", "वाष्प", "कीटनाशक संपर्क", "विषाक्त संपर्क",
         # Marathi
         "रसायन संपर्क", "केमिकल लागले", "रासायनिक भाज", "केमिकल बर्न",
-        "डोळ्यात केमिकल", "त्वचेवर केमिकल", "गॅसचा संपर्क", "धूर", "वाफ",
+        "डोळ्यात केमिकल", "त्वचेवर केमिकल", "गॅसचा संपर्क", "धूर", "विषारी वाफ",
         "विषारी संपर्क", "कीटकनाशक संपर्क",
     ],
     "inhalation": [
@@ -241,7 +248,7 @@ TOXIN_FAST_LANE_KEYWORDS: Dict[str, List[str]] = {
         "धुआं सांस में", "धुआँ सांस में", "रसायन सांस में", "गैस इनहेल",
         # Marathi
         "गॅस गळती", "गॅस लीक", "कार्बन मोनॉक्साइड", "विषारी वायू",
-        "धूर श्वासात", "रसायन श्वासात", "गॅस इनहेल", "वाफ श्वासात",
+        "धूर श्वासात", "रसायन श्वासात", "गॅस इनहेल", "विषारी वाफ श्वासात",
     ],
 }
 
@@ -280,6 +287,9 @@ URGENT_KEYWORDS: List[str] = [
     
     # Hindi
     "तेज बुखार", "उल्टी नहीं रुक रही", "गंभीर दर्द",
+    # Nervousness alone: see a doctor today. With chest, sweating or breathing
+    # words it is a warning sign (see red_flags.py).
+    "घबराहट",
     
     # Marathi
     "तीव्र ताप", "उलट्या थांबत नाहीत"
@@ -533,7 +543,6 @@ FAIRNESS_GENDER_GROUPS: List[str] = ["male", "female", "other"]
 
 FAIRNESS_LANGUAGE_GROUPS: Dict[str, str] = {
     "en": "English",
-    "es": "Spanish",
-    "fr": "French",
-    "zh": "Mandarin",
+    "hi": "Hindi",
+    "mr": "Marathi",
 }

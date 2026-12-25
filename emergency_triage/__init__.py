@@ -1,14 +1,15 @@
 """
 Emergency Triage Module
 ======================
-Production-grade emergency risk scoring and hospital routing for HealStation AI.
+Rule-based urgency scoring and an offline hospital list for HealStation AI.
+The scores are simplified and have not been clinically validated.
 
 This module provides:
-- HEART Score for chest pain/cardiac assessment
-- BE-FAST Score for stroke assessment  
+- A score inspired by HEART for chest pain (no ECG or troponin)
+- A stroke check inspired by BE-FAST
 - Trauma severity scoring
-- 5-level ESI-like triage classification
-- Emergency hospital routing via Overpass API
+- 5-level triage classification
+- Nearest hospitals from a hand-typed offline list
 """
 
 from .models import (

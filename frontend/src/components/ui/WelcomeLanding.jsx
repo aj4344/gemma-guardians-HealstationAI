@@ -283,15 +283,15 @@ export const WelcomeLanding = ({ onGetStarted, onSkip, language = 'en' }) => {
     },
     {
       title: "Upload Medical Files (Optional)",
-      content: "Upload relevant medical images, reports, X-rays, or test results for better analysis."
+      content: "Keep images, reports or test results to show your doctor. The app does not read them."
     },
     {
-      title: "Get AI Diagnosis",
-      content: "Our AI doctor will analyze your input and provide comprehensive medical consultation."
+      title: "Get Triage Advice",
+      content: "Warning-sign rules and a local AI model suggest how urgent it is. This is not a diagnosis."
     },
     {
-      title: "Find Nearby Doctors",
-      content: "If needed, search for nearby medical professionals and facilities based on your diagnosis."
+      title: "Find Nearby Hospitals",
+      content: "If needed, see hospitals from a short offline list. Call to confirm."
     }
   ];
 
@@ -405,8 +405,8 @@ export const WelcomeLanding = ({ onGetStarted, onSkip, language = 'en' }) => {
           </WarningIcon>
           <WarningText>
             <strong>Important:</strong> HealStation AI provides preliminary medical insights and should not replace professional medical advice. 
-            Always consult with qualified healthcare professionals for accurate diagnosis and treatment. Our doctor recommendations 
-            are sourced from Google and other public databases - we are not responsible for the accuracy of this information.
+            Always consult with qualified healthcare professionals for accurate diagnosis and treatment. The hospital list is
+            short, typed by hand and not checked.
           </WarningText>
         </WarningBox>
 
@@ -418,8 +418,7 @@ export const WelcomeLanding = ({ onGetStarted, onSkip, language = 'en' }) => {
           <DisclaimerText>
             <strong>Medical Disclaimer:</strong> This AI tool is for educational and informational purposes only. 
             It is not intended to diagnose, treat, cure, or prevent any disease. In case of medical emergencies, 
-            contact emergency services immediately. Doctor and hospital recommendations are provided by third-party services 
-            and we do not guarantee their accuracy or quality.
+            contact emergency services immediately. Call a hospital to confirm its details before you go.
           </DisclaimerText>
         </DisclaimerBox>
 

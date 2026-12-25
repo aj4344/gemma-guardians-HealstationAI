@@ -123,13 +123,12 @@ const LocationPermission = ({ onLocationGranted, onLocationDenied, language = 'e
 
   const translations = {
     en: {
-      title: "📍 Enable Location for Better Care",
-      description: "We need your location to find the best doctors near you based on your diagnosis.",
+      title: "📍 Use your location?",
+      description: "With your location, the app can sort the hospitals in its offline list by distance.",
       benefits: [
-        "Find top-rated specialists in your area",
-        "Get accurate distance and directions",
-        "Discover doctors with excellent reviews",
-        "Save time with location-based recommendations"
+        "See the listed hospitals nearest to you",
+        "Straight-line distance to each one",
+        "Or search by city instead"
       ],
       allow: "Allow Location",
       deny: "Skip for Now",
@@ -137,16 +136,15 @@ const LocationPermission = ({ onLocationGranted, onLocationDenied, language = 'e
       success: "Location Detected Successfully!",
       error: "Location Permission Denied",
       searchByCity: "🏙️ Search by City Instead",
-      privacy: "🔒 Your location is only used to find nearby doctors and is not stored."
+      privacy: "🔒 Your browser may use an online service to find your location. The app sends it only to its own server on this computer and does not save it."
     },
     hi: {
-      title: "📍 बेहतर देखभाल के लिए स्थान सक्षम करें",
-      description: "आपके निदान के आधार पर आपके पास सबसे अच्छे डॉक्टर खोजने के लिए हमें आपके स्थान की आवश्यकता है।",
+      title: "📍 अपना स्थान इस्तेमाल करें?",
+      description: "आपके स्थान से ऐप अपनी ऑफ़लाइन सूची के अस्पतालों को दूरी के हिसाब से लगा सकता है।",
       benefits: [
-        "अपने क्षेत्र में शीर्ष-रेटेड विशेषज्ञ खोजें",
-        "सटीक दूरी और दिशा प्राप्त करें",
-        "उत्कृष्ट समीक्षाओं वाले डॉक्टर खोजें",
-        "स्थान-आधारित सुझावों के साथ समय बचाएं"
+        "सूची के सबसे पास वाले अस्पताल देखें",
+        "हर एक की सीधी रेखा में दूरी",
+        "या शहर से खोजें"
       ],
       allow: "स्थान की अनुमति दें",
       deny: "अभी के लिए छोड़ें",
@@ -154,16 +152,15 @@ const LocationPermission = ({ onLocationGranted, onLocationDenied, language = 'e
       success: "स्थान सफलतापूर्वक पहचान लिया गया!",
       error: "स्थान अनुमति अस्वीकार कर दी गई",
       searchByCity: "🏙️ शहर द्वारा खोजें",
-      privacy: "🔒 आपका स्थान केवल आस-पास के डॉक्टरों को खोजने के लिए उपयोग किया जाता है और संग्रहीत नहीं किया जाता।"
+      privacy: "🔒 स्थान पता करने के लिए ब्राउज़र ऑनलाइन सेवा का उपयोग कर सकता है। ऐप उसे केवल इसी कंप्यूटर के अपने सर्वर को भेजता है और सहेजता नहीं।"
     },
     mr: {
-      title: "📍 चांगल्या काळजीसाठी स्थान सक्षम करा",
-      description: "तुमच्या निदानाच्या आधारावर तुमच्या जवळचे सर्वोत्तम डॉक्टर शोधण्यासाठी आम्हाला तुमच्या स्थानाची गरज आहे.",
+      title: "📍 तुमचे स्थान वापरायचे?",
+      description: "तुमच्या स्थानावरून ॲप त्याच्या ऑफलाइन यादीतील रुग्णालये अंतरानुसार लावू शकते.",
       benefits: [
-        "तुमच्या क्षेत्रातील शीर्ष-रेटेड तज्ञ शोधा",
-        "अचूक अंतर आणि दिशा मिळवा",
-        "उत्कृष्ट पुनरावलोकनांसह डॉक्टर शोधा",
-        "स्थान-आधारित शिफारशींसह वेळ वाचवा"
+        "यादीतील सर्वात जवळची रुग्णालये पहा",
+        "प्रत्येकाचे सरळ रेषेतील अंतर",
+        "किंवा शहरानुसार शोधा"
       ],
       allow: "स्थानाची परवानगी द्या",
       deny: "आत्तासाठी वगळा",
@@ -171,7 +168,7 @@ const LocationPermission = ({ onLocationGranted, onLocationDenied, language = 'e
       success: "स्थान यशस्वीरित्या ओळखले गेले!",
       error: "स्थान परवानगी नाकारण्यात आली",
       searchByCity: "🏙️ शहरानुसार शोधा",
-      privacy: "🔒 तुमचे स्थान फक्त जवळच्या डॉक्टरांना शोधण्यासाठी वापरले जाते आणि संग्रहीत केले जात नाही."
+      privacy: "🔒 स्थान शोधण्यासाठी ब्राउझर ऑनलाइन सेवा वापरू शकतो. ॲप ते फक्त याच संगणकावरील स्वतःच्या सर्व्हरला पाठवते आणि जतन करत नाही."
     }
   };
 
@@ -210,7 +207,7 @@ const LocationPermission = ({ onLocationGranted, onLocationDenied, language = 'e
       }, 1500);
 
     } catch (error) {
-      console.error('Location request failed:', error);
+      console.error('Location request failed:', error.message);
       setLocationStatus('error');
       
       // Don't auto-close - let user click "Search by City" button

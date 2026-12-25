@@ -51,8 +51,8 @@ def _stub_consultation_dependencies(monkeypatch):
 def test_age_group_accuracy_buckets_match_required_ranges():
     tracker = FairnessTracker(parity_threshold=0.05)
     _record_case(tracker, 10, "male", "en", True, 0.9)
-    _record_case(tracker, 40, "female", "es", False, 0.8)
-    _record_case(tracker, 70, "other", "fr", True, 0.7)
+    _record_case(tracker, 40, "female", "hi", False, 0.8)
+    _record_case(tracker, 70, "other", "mr", True, 0.7)
 
     metrics = tracker.get_metrics()
     assert metrics["group_accuracy"]["age"]["0-18"] == 1.0
@@ -72,26 +72,23 @@ def test_gender_group_normalization_maps_to_male_female_other():
     assert metrics["group_accuracy"]["gender"]["other"] == 1.0
 
 
-def test_language_group_normalization_tracks_english_spanish_french_mandarin():
+def test_language_group_normalization_tracks_english_hindi_marathi():
     tracker = FairnessTracker(parity_threshold=0.05)
     _record_case(tracker, 20, "male", "english", True, 0.9)
-    _record_case(tracker, 20, "male", "es", True, 0.9)
-    _record_case(tracker, 20, "male", "fr", True, 0.9)
-    _record_case(tracker, 20, "male", "mandarin", True, 0.9)
+    _record_case(tracker, 20, "male", "hindi", True, 0.9)
+    _record_case(tracker, 20, "male", "mr", True, 0.9)
+    _record_case(tracker, 20, "male", "marathi", True, 0.9)
 
     metrics = tracker.get_metrics()
-    assert metrics["group_accuracy"]["language"]["English"] == 1.0
-    assert metrics["group_accuracy"]["language"]["Spanish"] == 1.0
-    assert metrics["group_accuracy"]["language"]["French"] == 1.0
-    assert metrics["group_accuracy"]["language"]["Mandarin"] == 1.0
+    assert metrics["group_accuracy"]["language"] == {"English": 1.0, "Hindi": 1.0, "Marathi": 1.0}
 
 
 def test_confidence_parity_reports_average_confidence_per_group():
     tracker = FairnessTracker(parity_threshold=0.05)
     _record_case(tracker, 10, "male", "en", True, 0.90)
     _record_case(tracker, 14, "male", "en", True, 0.80)
-    _record_case(tracker, 40, "female", "es", True, 0.50)
-    _record_case(tracker, 70, "other", "fr", True, 0.70)
+    _record_case(tracker, 40, "female", "hi", True, 0.50)
+    _record_case(tracker, 70, "other", "mr", True, 0.70)
 
     metrics = tracker.get_metrics()
     assert metrics["confidence_parity"]["age"]["0-18"] == pytest.approx(0.85)
@@ -103,10 +100,10 @@ def test_parity_detection_flags_review_when_gap_exceeds_5_percent():
     tracker = FairnessTracker(parity_threshold=0.05)
     _record_case(tracker, 10, "male", "en", True, 0.9)
     _record_case(tracker, 16, "male", "en", True, 0.9)
-    _record_case(tracker, 30, "female", "es", False, 0.9)
-    _record_case(tracker, 40, "female", "es", False, 0.9)
-    _record_case(tracker, 70, "other", "fr", True, 0.9)
-    _record_case(tracker, 72, "other", "zh", True, 0.9)
+    _record_case(tracker, 30, "female", "hi", False, 0.9)
+    _record_case(tracker, 40, "female", "hi", False, 0.9)
+    _record_case(tracker, 70, "other", "mr", True, 0.9)
+    _record_case(tracker, 72, "other", "mr", True, 0.9)
 
     metrics = tracker.get_metrics()
     assert metrics["parity_score"] > 0.05
@@ -117,10 +114,10 @@ def test_fairness_status_is_fair_when_all_groups_within_5_percent():
     tracker = FairnessTracker(parity_threshold=0.05)
     _record_case(tracker, 12, "male", "en", True, 0.80)
     _record_case(tracker, 14, "male", "en", True, 0.81)
-    _record_case(tracker, 30, "female", "es", True, 0.79)
-    _record_case(tracker, 45, "female", "es", True, 0.80)
-    _record_case(tracker, 70, "other", "fr", True, 0.80)
-    _record_case(tracker, 72, "other", "zh", True, 0.79)
+    _record_case(tracker, 30, "female", "hi", True, 0.79)
+    _record_case(tracker, 45, "female", "hi", True, 0.80)
+    _record_case(tracker, 70, "other", "mr", True, 0.80)
+    _record_case(tracker, 72, "other", "mr", True, 0.79)
 
     metrics = tracker.get_metrics()
     assert metrics["parity_score"] <= 0.05

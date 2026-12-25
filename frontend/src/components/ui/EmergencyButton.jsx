@@ -174,7 +174,8 @@ const BannerTitle = styled.div`
 `;
 
 const BannerText = styled.div`
-  color: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  opacity: 0.85;
   font-size: 0.8rem;
 `;
 
@@ -182,27 +183,27 @@ const BannerText = styled.div`
 const translations = {
   en: {
     emergencyButton: "🚨 EMERGENCY? Get Instant Help",
-    emergencySubtext: "AI-powered emergency assessment & hospital routing",
+    emergencySubtext: "Check warning signs and see listed hospitals",
     call108: "Call 108",
     assessSymptoms: "Assess Symptoms",
     bannerTitle: "Medical Emergency?",
-    bannerText: "Get instant AI triage and find the nearest hospital"
+    bannerText: "Check your symptoms. If you are in danger, call 108 now."
   },
   hi: {
     emergencyButton: "🚨 आपातकाल? तुरंत मदद पाएं",
-    emergencySubtext: "AI-संचालित आपातकालीन मूल्यांकन और अस्पताल रूटिंग",
+    emergencySubtext: "चेतावनी के संकेत जांचें और सूची के अस्पताल देखें",
     call108: "108 कॉल करें",
     assessSymptoms: "लक्षण जांचें",
     bannerTitle: "चिकित्सा आपातकाल?",
-    bannerText: "तुरंत AI ट्राइएज प्राप्त करें और निकटतम अस्पताल खोजें"
+    bannerText: "अपने लक्षण जांचें। खतरा हो तो तुरंत 108 पर कॉल करें।"
   },
   mr: {
     emergencyButton: "🚨 आणीबाणी? त्वरित मदत मिळवा",
-    emergencySubtext: "AI-संचालित आणीबाणी मूल्यांकन आणि रुग्णालय रूटिंग",
+    emergencySubtext: "धोक्याची लक्षणे तपासा आणि यादीतील रुग्णालये पहा",
     call108: "108 वर कॉल करा",
     assessSymptoms: "लक्षणे तपासा",
     bannerTitle: "वैद्यकीय आणीबाणी?",
-    bannerText: "त्वरित AI ट्रायेज मिळवा आणि जवळचे रुग्णालय शोधा"
+    bannerText: "तुमची लक्षणे तपासा. धोका असल्यास लगेच 108 वर कॉल करा."
   }
 };
 

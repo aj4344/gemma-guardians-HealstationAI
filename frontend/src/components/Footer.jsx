@@ -1,6 +1,5 @@
 import React from 'react';
 import styled from 'styled-components';
-import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
 
 export const Footer = ({ theme }) => {
   const year = new Date().getFullYear();
@@ -12,17 +11,6 @@ export const Footer = ({ theme }) => {
           &copy; {year} HealStation AI: Doctor Assistant. All rights reserved.
         </FooterText>
         
-        <SocialLinks>
-          <SocialLink href="https://github.com" target="_blank" rel="noopener noreferrer">
-            <FaGithub />
-          </SocialLink>
-          <SocialLink href="https://linkedin.com" target="_blank" rel="noopener noreferrer">
-            <FaLinkedin />
-          </SocialLink>
-          <SocialLink href="https://twitter.com" target="_blank" rel="noopener noreferrer">
-            <FaTwitter />
-          </SocialLink>
-        </SocialLinks>
       </FooterContent>
       
       <DisclaimerText theme={theme}>
@@ -55,21 +43,6 @@ const FooterContent = styled.div`
 const FooterText = styled.p`
   margin: 0;
   font-size: 0.9rem;
-`;
-
-const SocialLinks = styled.div`
-  display: flex;
-  gap: 1rem;
-`;
-
-const SocialLink = styled.a`
-  color: inherit;
-  font-size: 1.25rem;
-  transition: color 0.2s;
-  
-  &:hover {
-    color: var(--primary-color);
-  }
 `;
 
 const DisclaimerText = styled.p`

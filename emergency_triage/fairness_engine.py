@@ -78,14 +78,10 @@ class FairnessTracker:
         self._language_aliases = {
             "en": "en",
             "english": "en",
-            "es": "es",
-            "spanish": "es",
-            "fr": "fr",
-            "french": "fr",
-            "zh": "zh",
-            "zh-cn": "zh",
-            "zh-hans": "zh",
-            "mandarin": "zh",
+            "hi": "hi",
+            "hindi": "hi",
+            "mr": "mr",
+            "marathi": "mr",
         }
         self.total_samples = 0
 

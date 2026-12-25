@@ -103,6 +103,7 @@ acne.jpeg
 *.jpeg
 *.jpg
 *.png
+!docs/images/*.png
 
 # IDE and dev tooling (not project code)
 .cursor/

@@ -15,7 +15,21 @@ from .models import (
 from .constants import (
     TRIAGE_LEVELS, EMERGENCY_SPECIALIST_MAPPING, EMERGENCY_NUMBERS
 )
+from .detector import NOT_UNDERSTOOD_TEXT, assess
+from .text_rules import current_complaint
 from .triage_service import TriageService
+from .vitals import check_vital_signs, parse_vital_signs, to_vital_signs
+
+# Warning signs that decide where to send the patient when no score does.
+_TYPE_BY_SIGN = (
+    ("stroke", "stroke"), ("heart_attack", "cardiac"), ("cardiac", "cardiac"),
+    ("pregnancy_danger", "obstetric"), ("self_harm", "psychiatric"), ("trauma", "trauma"),
+    ("head_injury", "trauma"), ("breathing_distress", "respiratory"), ("airway_burn", "respiratory"),
+    ("infant_danger", "pediatric"),
+)
+# A sub-score must never call an emergency "low risk".
+_SCORE_DOES_NOT_APPLY = "This score does not cover the reason for this result. Follow the action shown above."
+_OVERALL_FLOOR = {1: (8, "CRITICAL"), 2: (6, "HIGH"), 3: (4, "MODERATE")}
 
 
 class EmergencyClassifier:
@@ -35,11 +49,9 @@ class EmergencyClassifier:
         """
         Perform complete emergency classification.
         
-        This uses a dual-layer approach:
-        1. Keyword-based detection (fast, reliable failsafe)
-        2. Scoring algorithms (nuanced assessment)
-        
-        The more severe result is used (conservative approach).
+        Two sets of rules are used and the more severe result wins:
+        1. The shared warning-sign and keyword detector
+        2. Simplified scores, including vital signs
         
         Args:
             request: EmergencyTriageRequest with symptoms and optional data
@@ -49,29 +61,29 @@ class EmergencyClassifier:
         """
         symptoms = request.symptoms
         
-        # Layer 1: Quick keyword check (failsafe)
-        keyword_level, matched_keywords = self.triage_service.quick_keyword_check(symptoms)
-        
-        # Layer 2: Detailed scoring
+        found = assess(symptoms)
+
+        vital_signs = request.vital_signs
+        if vital_signs is None:
+            # Readings typed into the description count too
+            vital_signs = to_vital_signs(check_vital_signs(parse_vital_signs(symptoms))[0])
+
         scores = self.triage_service.calculate_all_scores(
             symptoms=symptoms,
             age=request.age,
-            vital_signs=request.vital_signs,
+            vital_signs=vital_signs,
             medical_history=request.medical_history
         )
-        
-        # Determine triage level from scores
-        score_level = self._score_to_level(scores)
-        
-        # Use the more severe (lower number) of keyword vs score assessment
-        # This is conservative - better to over-triage than under-triage
-        final_level = min(keyword_level, score_level)
-        
+
+        # The more severe (lower number) wins: over-triage is safer than under-triage
+        final_level = min(found.level, self._score_to_level(scores))
+        self._remove_contradictions(scores, final_level)
+
         # Determine emergency type
-        emergency_type = self._determine_emergency_type(scores, symptoms)
-        
+        emergency_type = self._determine_emergency_type(scores, symptoms, found.categories)
+
         # Detect conditions
-        detected_conditions = self._detect_conditions(scores, matched_keywords)
+        detected_conditions = self._detect_conditions(scores, found.categories)
         
         # Get triage level config
         level_config = TRIAGE_LEVELS[final_level]
@@ -83,9 +95,16 @@ class EmergencyClassifier:
         time_sensitivity = self._determine_time_sensitivity(final_level)
         
         # Generate actions
+        unread = not found.understood and final_level == 3
         primary_action = self._generate_primary_action(
             final_level, emergency_type, call_108, request.language
         )
+        if unread:
+            primary_action = primary_action.model_copy(update={
+                "action_text": NOT_UNDERSTOOD_TEXT["en"],
+                "action_text_hindi": NOT_UNDERSTOOD_TEXT["hi"],
+                "action_text_marathi": NOT_UNDERSTOOD_TEXT["mr"],
+            })
         secondary_actions = self._generate_secondary_actions(
             final_level, emergency_type, request.language
         )
@@ -98,6 +117,11 @@ class EmergencyClassifier:
             scores, detected_conditions, final_level, request.language
         )
         
+        if unread:
+            assessment = NOT_UNDERSTOOD_TEXT.get(request.language, NOT_UNDERSTOOD_TEXT["en"])
+
+        matched_rules = [sign.replace("_", " ") for sign in found.categories] + found.evidence
+
         # Calculate confidence
         confidence = self._calculate_confidence(scores, request)
         
@@ -117,9 +141,23 @@ class EmergencyClassifier:
             specialist_recommendation=specialist,
             preliminary_assessment=assessment,
             assessed_at=datetime.now(),
-            confidence=confidence
+            confidence=confidence,
+            matched_rules=list(dict.fromkeys(matched_rules)),
+            understood=found.understood
         )
-    
+
+    def _remove_contradictions(self, scores: EmergencyScores, level: int) -> None:
+        """Keep the score cards from reassuring when the result is urgent or worse."""
+        if level > 3:
+            return
+        for score in (scores.heart_score, scores.befast_score, scores.trauma_score):
+            if score and score.risk_level == "LOW":
+                score.risk_level = "NOT_APPLICABLE"
+                score.recommendation = _SCORE_DOES_NOT_APPLY
+        floor, label = _OVERALL_FLOOR[level]
+        if scores.overall_score < floor:
+            scores.overall_score, scores.overall_risk_level = floor, label
+
     def _score_to_level(self, scores: EmergencyScores) -> int:
         """Convert overall score to triage level"""
         overall = scores.overall_score
@@ -152,10 +190,11 @@ class EmergencyClassifier:
     def _determine_emergency_type(
         self,
         scores: EmergencyScores,
-        symptoms: str
+        symptoms: str,
+        signs: List[str]
     ) -> Optional[str]:
         """Determine the primary emergency type"""
-        symptoms_lower = symptoms.lower()
+        symptoms_lower = current_complaint(symptoms)
         
         # Check stroke first (time-critical)
         if scores.is_stroke_concern:
@@ -173,6 +212,10 @@ class EmergencyClassifier:
         if scores.is_respiratory_concern:
             return "respiratory"
         
+        for sign, emergency_type in _TYPE_BY_SIGN:
+            if sign in signs:
+                return emergency_type
+
         # Check for other emergencies based on keywords
         if any(kw in symptoms_lower for kw in ["pregnant", "pregnancy", "labor", "baby coming"]):
             return "obstetric"
@@ -192,10 +235,10 @@ class EmergencyClassifier:
     def _detect_conditions(
         self,
         scores: EmergencyScores,
-        matched_keywords: List[str]
+        signs: List[str]
     ) -> List[str]:
         """Compile list of detected conditions"""
-        conditions = []
+        conditions = [f"Warning sign: {sign.replace('_', ' ')}" for sign in signs]
         
         if scores.is_cardiac_concern:
             conditions.append("Potential cardiac event")
@@ -211,7 +254,7 @@ class EmergencyClassifier:
         
         if scores.vitals_concern_level == "critical":
             conditions.append("Critical vital signs")
-        elif scores.vitals_concern_level == "concerning":
+        elif scores.vitals_concern_level in ("concerning", "abnormal"):
             conditions.append("Abnormal vital signs")
         
         # Add specific symptoms detected
@@ -329,11 +372,10 @@ class EmergencyClassifier:
         lines = [f"Triage assessment: {level_config['display_name']} — {level_config['description']}."]
         if conditions:
             lines.append("Identified indicators: " + "; ".join(conditions[:5]) + ".")
-        lines.append(f"Composite risk score: {scores.overall_score}/10 ({scores.overall_risk_level}).")
         if scores.heart_score and scores.is_cardiac_concern:
-            lines.append(f"Cardiac component: {scores.heart_score.risk_level} (HEART-derived score {scores.heart_score.score}/{scores.heart_score.max_score}).")
+            lines.append(f"Cardiac component: {scores.heart_score.risk_level} (simplified HEART-inspired score {scores.heart_score.score}/{scores.heart_score.max_score}).")
         if scores.befast_score and scores.is_stroke_concern:
-            lines.append(f"Neurological component: {scores.befast_score.risk_level} (BE-FAST-derived score {scores.befast_score.score}/{scores.befast_score.max_score}).")
+            lines.append(f"Neurological component: {scores.befast_score.risk_level} (simplified BE-FAST-inspired score {scores.befast_score.score}/{scores.befast_score.max_score}).")
         if scores.trauma_score and scores.is_trauma_concern:
             lines.append(f"Trauma component: {scores.trauma_score.risk_level} (severity score {scores.trauma_score.score}/{scores.trauma_score.max_score}).")
         lines.append(f"Recommended action: {level_config['action']}.")
@@ -363,21 +405,20 @@ class EmergencyClassifier:
     
     def quick_classify(self, symptoms: str) -> Dict[str, Any]:
         """
-        Quick classification for real-time feedback.
-        Uses only keyword matching for speed.
-        
+        Quick rule-only classification.
+
         Returns:
             Dict with level, call_108, and basic message
         """
-        level, keywords = self.triage_service.quick_keyword_check(symptoms)
-        level_config = TRIAGE_LEVELS[level]
-        
+        found = assess(symptoms)
+        level_config = TRIAGE_LEVELS[found.level]
+
         return {
-            "triage_level": level,
+            "triage_level": found.level,
             "triage_level_name": level_config["name"],
             "triage_color": level_config["color"],
             "call_108": level_config["call_108"],
-            "action": level_config["action"],
-            "matched_keywords": keywords[:5],
+            "action": level_config["action"] if found.understood else NOT_UNDERSTOOD_TEXT["en"],
+            "matched_keywords": found.evidence[:5],
             "icon": level_config["icon"]
         }

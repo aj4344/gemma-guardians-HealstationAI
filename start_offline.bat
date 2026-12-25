@@ -41,7 +41,7 @@ echo   Health:  http://127.0.0.1:8001/api/ollama-health
 echo ============================================
 echo.
 
-REM Use the outer venv python explicitly (e:\KaggleGemma4\.venv) — this is the real runtime env
+REM Use a virtual environment next to or inside the project, if there is one.
 if exist "..\.venv\Scripts\python.exe" (
     ..\.venv\Scripts\python.exe api.py
 ) else if exist ".venv\Scripts\python.exe" (

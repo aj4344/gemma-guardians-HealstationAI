@@ -1,3 +1,5 @@
+> **Old development notes, kept for the record. Not maintained and not verified.** Claims and scores below may be wrong or no longer true. See the [README](../../README.md).
+
 # 🏥 Medical Triage Problem Statement - Alignment Analysis
 
 
