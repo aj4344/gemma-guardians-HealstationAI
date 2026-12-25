@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { FaHospital, FaPhone, FaDirections, FaSearch, FaTimes } from 'react-icons/fa';
 import axios from 'axios';
@@ -178,7 +178,11 @@ const DoctorRecommendations = ({ onClose, userLocation, recommendedSpecialty, la
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Only the newest search may update the panel, so a slow reply cannot replace it.
+  const latest = useRef(0);
+
   const load = async (path, body) => {
+    const request = ++latest.current;
     setLoading(true);
     setHospitals([]);
     setMessage('');
@@ -188,12 +192,13 @@ const DoctorRecommendations = ({ onClose, userLocation, recommendedSpecialty, la
         language,
         ...body,
       });
+      if (request !== latest.current) return;
       setHospitals(response.data.hospitals || []);
       setMessage(response.data.message || '');
     } catch {
-      setMessage(t.failed);
+      if (request === latest.current) setMessage(t.failed);
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
@@ -224,6 +229,8 @@ const DoctorRecommendations = ({ onClose, userLocation, recommendedSpecialty, la
   };
 
   const showCityForm = () => {
+    latest.current += 1;
+    setLoading(false);
     setByCity(true);
     setHospitals([]);
     setMessage('');

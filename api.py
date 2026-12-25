@@ -513,7 +513,10 @@ def _build_emergency_fallback_triage(
         triage_result = min(
             (
                 emergency_classifier.classify(EmergencyTriageRequest(
-                    symptoms=text, language=language, age=age, gender=gender, vital_signs=vital_signs,
+                    # The rules need three characters. Without the padding, short or empty
+                    # text would make them fail and the vital signs would be lost with them.
+                    symptoms=text.ljust(3, "."),
+                    language=language, age=age, gender=gender, vital_signs=vital_signs,
                 ))
                 for text in texts
             ),
@@ -524,9 +527,6 @@ def _build_emergency_fallback_triage(
         urgency_raw = triage_level_name.value if hasattr(triage_level_name, "value") else str(triage_level_name)
 
         reasons = list(triage_result.detected_conditions or [])
-        reasons.append(
-            f"Overall risk score: {triage_result.scores.overall_score}/10 ({triage_result.scores.overall_risk_level})"
-        )
 
         text_field = {"hi": "action_text_hindi", "mr": "action_text_marathi"}.get(
             _normalize_language(language), "action_text"
@@ -560,8 +560,14 @@ def _compose_doctor_response_from_triage(triage_data: Dict[str, Any], language: 
     lang = _normalize_language(language)
     urgency = triage_data.get("urgency", "medium")
     label = _localize_urgency_label(lang, urgency)
-    reasons = "; ".join(triage_data.get("reasons", [])[:3])
-    actions = "; ".join(triage_data.get("actions", [])[:3])
+    reasons_list = triage_data.get("reasons", [])
+    actions_list = triage_data.get("actions", [])
+    if lang != "en":
+        # Lines that exist only in English would be unreadable in a Hindi or Marathi answer.
+        reasons_list = [item for item in reasons_list if _contains_devanagari(item)]
+        actions_list = [item for item in actions_list if _contains_devanagari(item)]
+    reasons = "; ".join(reasons_list[:3])
+    actions = "; ".join(actions_list[:3])
     ambulance = EMERGENCY_NUMBERS.get("ambulance", "108")
 
     if lang == "hi":
@@ -1301,7 +1307,9 @@ def get_consultation(request: ConsultationRequest, background_tasks: BackgroundT
                     lang = _normalize_language(request.language)
                     message = NOT_UNDERSTOOD_TEXT[lang]
                     if triage_data["urgency"] == "high":
-                        doctor_text = f"{_compose_doctor_response_from_triage(triage_data, lang)} {message}"
+                        # With vital signs only, there was no text to misunderstand.
+                        composed = _compose_doctor_response_from_triage(triage_data, lang)
+                        doctor_text = f"{composed} {message}" if any(texts) else composed
                     else:
                         triage_data = {**triage_data, "urgency": "medium", "reasons": [message], "actions": [message]}
                         triage_source, urgency_level, doctor_text = "not_understood", "medium", message

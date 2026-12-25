@@ -54,6 +54,19 @@ const TRANSLATIONS = {
     respiratory_rate: "Breaths per minute",
     age: "Age (years)",
     call_if_severe: "If symptoms are severe, call 108 now.",
+    text_provided: "Text input provided",
+    characters: "characters",
+    clear_text: "Clear Text",
+    copy_typed: "Copy Text",
+    about: "About",
+    files_word: "files",
+    processing: "Processing...",
+    urgency_high: "HIGH URGENCY",
+    urgency_high_text: "Get medical help now. Call 108 or go to the nearest emergency room.",
+    urgency_medium: "MEDIUM URGENCY",
+    urgency_medium_text: "See a doctor today. If it gets worse or feels severe, call 108.",
+    urgency_low: "LOW URGENCY",
+    urgency_low_text: "See a doctor if this continues. If it gets worse, call 108.",
     diagnosis_button: "⚡ Get Triage Assessment",
     find_doctors_button: "🏥 Find Nearby Hospitals",
     find_doctors_desc: "From a short offline list. Call to confirm before you go.",
@@ -112,6 +125,19 @@ const TRANSLATIONS = {
     respiratory_rate: "सांसें प्रति मिनट",
     age: "उम्र (वर्ष)",
     call_if_severe: "यदि लक्षण गंभीर हैं, तो अभी 108 पर कॉल करें।",
+    text_provided: "लक्षण लिख दिए गए हैं",
+    characters: "अक्षर",
+    clear_text: "मिटाएं",
+    copy_typed: "कॉपी करें",
+    about: "जानकारी",
+    files_word: "फाइलें",
+    processing: "तैयार हो रहा है...",
+    urgency_high: "बहुत ज़रूरी",
+    urgency_high_text: "अभी इलाज लें। 108 पर कॉल करें या सबसे नज़दीकी इमरजेंसी में जाएं।",
+    urgency_medium: "ध्यान ज़रूरी",
+    urgency_medium_text: "आज ही डॉक्टर को दिखाएं। तकलीफ़ बढ़े या गंभीर लगे तो 108 पर कॉल करें।",
+    urgency_low: "कम ज़रूरी",
+    urgency_low_text: "तकलीफ़ बनी रहे तो डॉक्टर को दिखाएं। बढ़े तो 108 पर कॉल करें।",
     diagnosis_button: "⚡ ट्राइएज मूल्यांकन प्राप्त करें",
     audio_recorded: "ऑडिओ सफलतापूर्वक रिकॉर्ड किया गया!",
     transcription_label: "अनुवाद:",
@@ -170,6 +196,19 @@ const TRANSLATIONS = {
     respiratory_rate: "श्वास प्रति मिनिट",
     age: "वय (वर्षे)",
     call_if_severe: "लक्षणे गंभीर असल्यास आत्ताच 108 वर कॉल करा.",
+    text_provided: "लक्षणे लिहिली आहेत",
+    characters: "अक्षरे",
+    clear_text: "पुसा",
+    copy_typed: "कॉपी करा",
+    about: "माहिती",
+    files_word: "फाइल्स",
+    processing: "तयार होत आहे...",
+    urgency_high: "अत्यंत तातडीचे",
+    urgency_high_text: "आत्ताच उपचार घ्या. 108 वर कॉल करा किंवा जवळच्या इमर्जन्सी कक्षात जा.",
+    urgency_medium: "लक्ष देणे गरजेचे",
+    urgency_medium_text: "आजच डॉक्टरांना दाखवा. त्रास वाढल्यास किंवा गंभीर वाटल्यास 108 वर कॉल करा.",
+    urgency_low: "कमी तातडीचे",
+    urgency_low_text: "त्रास सुरू राहिल्यास डॉक्टरांना दाखवा. वाढल्यास 108 वर कॉल करा.",
     diagnosis_button: "⚡ ट्राइएज मूल्यांकन मिळवा",
     audio_recorded: "ऑडिओ यशस्वीरित्या रेकॉर्ड झाला!",
     transcription_label: "लिप्यंतरण:",
@@ -692,7 +731,6 @@ function App() {
   const [conversation, setConversation] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [apiStatus, setApiStatus] = useState('checking');
-  const [computeMode, setComputeMode] = useState('auto'); // 'auto' | 'offline' | 'online'
   const [sttHealth, setSttHealth] = useState(null);
   
   // New Loading States for Professional Animation
@@ -733,25 +771,6 @@ function App() {
 
   const t = TRANSLATIONS[language] || TRANSLATIONS['en'];
   const theme = isDarkMode ? darkTheme : lightTheme;
-
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  // Compute Mode Auto Toggle
-  useEffect(() => {
-    if (computeMode === 'auto' && !isOnline) {
-      setComputeMode('offline');
-    }
-  }, [isOnline, computeMode]);
 
   // API Connection Check
   useEffect(() => {
@@ -942,10 +961,13 @@ function App() {
     return false;
   };
 
+  // Measured readings alone are enough to assess; age on its own is not a reading.
+  const hasVitals = VITAL_FIELDS.some((field) => field !== 'age' && vitalSigns[field] !== '');
+
   const handleSubmit = async () => {
     // Check if we have either audio transcription or text input
     const patientText = transcription || textInput;
-    if (!patientText) {
+    if (!patientText && !hasVitals) {
       return;
     }
     
@@ -960,12 +982,12 @@ function App() {
     
     setIsGeneratingDiagnosis(true);
     setLoadingStage('analyzing');
-    setLoadingMessage('Processing your symptoms and medical data...');
+    setLoadingMessage(t.analyzing);
     
     try {
       // Stage 1: Analyzing
       setLoadingStage('analyzing');
-      setLoadingMessage('Checking your symptoms...');
+      setLoadingMessage(t.analyzing);
       
       // Process files
       const imageDataList = [];
@@ -987,7 +1009,7 @@ function App() {
 
       // Stage 2: Generating diagnosis
       setLoadingStage('generating');
-      setLoadingMessage('Preparing advice...');
+      setLoadingMessage(t.generating_diagnosis);
 
       // Brief pause to show the stage change
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -1007,7 +1029,6 @@ function App() {
         pdf_data: pdfDataList,
         image_count: imageDataList.length,
         pdf_count: pdfDataList.length,
-        execution_mode: computeMode === 'auto' ? null : computeMode,
       }, {
         headers: { 'Content-Type': 'application/json' },
         timeout: 120000 // Increased timeout for longer generation
@@ -1029,7 +1050,7 @@ function App() {
         
         // Stage 3: Waiting for audio
         setLoadingStage('audio');
-        setLoadingMessage('Preparing the spoken reply...');
+        setLoadingMessage(t.creating_audio);
         
         let finalAudioUrl = null;
         
@@ -1058,7 +1079,7 @@ function App() {
 
         // Stage 4: Finalizing
         setLoadingStage('finalizing');
-        setLoadingMessage('Finishing...');
+        setLoadingMessage(t.finalizing);
         
         // Quick finalization
         await new Promise(resolve => setTimeout(resolve, 300));
@@ -1289,36 +1310,9 @@ function App() {
                 : `🎙️ STT Error`}
             </StatusBadge>
 
-            {/* Compute Mode Toggle */}
-            <select
-              id="compute-mode-select"
-              value={computeMode}
-              onChange={(e) => setComputeMode(e.target.value)}
-              title="The AI model runs on this computer"
-              style={{
-                background: computeMode === 'offline'
-                  ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)'
-                  : computeMode === 'online'
-                  ? 'linear-gradient(135deg, #0f3460 0%, #533483 100%)'
-                  : 'linear-gradient(135deg, #2d5016 0%, #1a3a0a 100%)',
-                color: '#e0e0e0',
-                border: '1px solid rgba(255,255,255,0.25)',
-                borderRadius: '8px',
-                padding: '6px 10px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                outline: 'none',
-                letterSpacing: '0.3px',
-              }}
-            >
-              {/* <option value="auto">⚡ Auto (Gemma → Cloud)</option> */}
-              <option value="offline">🔒 Offline (Gemma 4 )</option>
-              {/* <option value="online">☁️ Online (Cloud Tier)</option> */}
-            </select>
             
             <AboutButton onClick={() => setShowAboutSection(true)}>
-              <FaInfoCircle /> About
+              <FaInfoCircle /> {t.about}
             </AboutButton>
             
             <AyushmanButton onClick={() => setShowAyushmanCard(true)}>
@@ -1364,7 +1358,7 @@ function App() {
                     ) : recordedAudio ? (
                       <span style={{color: theme.success}}>✅ {t.audio_recorded}</span>
                     ) : textInput ? (
-                      <span style={{color: theme.success}}>✅ Text input provided</span>
+                      <span style={{color: theme.success}}>✅ {t.text_provided}</span>
                     ) : (
                       <span style={{color: theme.error}}>🎤 {t.text_required}</span>
                     )}
@@ -1408,7 +1402,7 @@ function App() {
                   
                   <Status>
                     {textInput ? (
-                      <span style={{color: theme.success}}>✅ {t.text_input_label} {textInput.length} characters</span>
+                      <span style={{color: theme.success}}>✅ {t.text_input_label} {textInput.length} {t.characters}</span>
                     ) : (
                       <span style={{color: theme.textSecondary}}>📝 {t.text_required}</span>
                     )}
@@ -1417,10 +1411,10 @@ function App() {
                   {textInput && (
                     <ButtonGroup>
                       <SmallButton onClick={() => setTextInput('')}>
-                        <FaTrash /> Clear Text
+                        <FaTrash /> {t.clear_text}
                       </SmallButton>
                       <SmallButton onClick={() => copyToClipboard(textInput)}>
-                        <FaCopy /> Copy Text
+                        <FaCopy /> {t.copy_typed}
                       </SmallButton>
                     </ButtonGroup>
                   )}
@@ -1480,7 +1474,7 @@ function App() {
                     <label htmlFor="file-upload">
                       <FaUpload size={32} />
                       <span>{t.upload_medical_files}</span>
-                      <small>{medicalFiles.length}/8 files</small>
+                      <small>{medicalFiles.length}/8 {t.files_word}</small>
                     </label>
                   </UploadZone>
                   
@@ -1531,13 +1525,13 @@ function App() {
                 
                 <DiagnosisButton
                   onClick={handleSubmit}
-                  disabled={isGeneratingDiagnosis || isTranscribing || (!transcription && !textInput)}
-                  $ready={(transcription || textInput) && !isGeneratingDiagnosis}
+                  disabled={isGeneratingDiagnosis || isTranscribing || (!transcription && !textInput && !hasVitals)}
+                  $ready={(transcription || textInput || hasVitals) && !isGeneratingDiagnosis}
                 >
                   {isGeneratingDiagnosis ? (
                     <>
                       <Spinner />
-                      Processing...
+                      {t.processing}
                     </>
                   ) : (
                     <>
@@ -1604,21 +1598,10 @@ function App() {
                           {/* Urgency Banner */}
                           {urgencyLevel && (
                             <UrgencyBanner $urgency={urgencyLevel}>
-                              {urgencyLevel === 'high' && (
-                                <>
-                                  🚨 <strong>HIGH URGENCY:</strong> Seek immediate medical attention. Visit emergency room or call emergency services if symptoms worsen.
-                                </>
-                              )}
-                              {urgencyLevel === 'medium' && (
-                                <>
-                                  ⚠️ <strong>MEDIUM URGENCY:</strong> See a doctor within 24 hours. Monitor symptoms closely.
-                                </>
-                              )}
-                              {urgencyLevel === 'low' && (
-                                <>
-                                  ✅ <strong>LOW URGENCY:</strong> Routine consultation recommended. Schedule appointment at your convenience.
-                                </>
-                              )}
+                              <span>{{ high: '🚨', medium: '⚠️', low: 'ℹ️' }[urgencyLevel]}</span>
+                              <span>
+                                <strong>{t[`urgency_${urgencyLevel}`]}:</strong> {t[`urgency_${urgencyLevel}_text`]}
+                              </span>
                             </UrgencyBanner>
                           )}
 
@@ -1665,9 +1648,21 @@ function App() {
                 </ConversationArea>
               )}
               
+              {/* Find Doctors Button */}
+              {showFindDoctorsButton && (
+                <FindDoctorsButtonContainer>
+                  <FindDoctorsButton onClick={handleFindDoctors}>
+                    {t.find_doctors_button}
+                  </FindDoctorsButton>
+                  <FindDoctorsDescription>
+                    {t.find_doctors_desc}
+                  </FindDoctorsDescription>
+                </FindDoctorsButtonContainer>
+              )}
+
               {conversation.length > 0 && (
                 <ResetButton onClick={resetConsultation}>
-                  🔄 {t.reset_button}
+                  {t.reset_button}
                 </ResetButton>
               )}
             </PanelContent>
@@ -1679,17 +1674,6 @@ function App() {
           <p>HealStation AI. {t.disclaimer}</p>
         </Footer>
         
-        {/* Find Doctors Button */}
-        {showFindDoctorsButton && (
-          <FindDoctorsButtonContainer>
-            <FindDoctorsButton onClick={handleFindDoctors}>
-              {t.find_doctors_button}
-            </FindDoctorsButton>
-            <FindDoctorsDescription>
-              {t.find_doctors_desc}
-            </FindDoctorsDescription>
-          </FindDoctorsButtonContainer>
-        )}
         
         {/* Doctor Recommendations */}
         {showDoctorRecommendations && specialistRecommendation && userLocation && (
@@ -2497,9 +2481,10 @@ const LanguageButton = styled.button`
   display: flex;
   align-items: center;
   gap: 1rem;
+  justify-content: center;
   padding: 1rem 1.5rem;
   background: rgba(255, 255, 255, 0.05);
-  border: 2px solid transparent;
+  border: 2px solid ${props => props.theme.primary}55;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -2755,24 +2740,12 @@ const SpeedOption = styled.button`
 
 // Find Doctors Button Components
 const FindDoctorsButtonContainer = styled.div`
-  position: fixed;
-  bottom: 2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
   max-width: 320px;
-  
-  @media (max-width: 768px) {
-    position: fixed;
-    bottom: 1rem;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: 90vw;
-  }
+  margin: 1.5rem auto;
 `;
 
 const FindDoctorsButton = styled.button`

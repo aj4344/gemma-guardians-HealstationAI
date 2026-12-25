@@ -851,12 +851,13 @@ export const EmergencyTriage = ({
           
           // Update triageResult with new hospitals data, or the "none listed" note
           if (response.data.hospitals?.length > 0 || response.data.hospital_note) {
-            setTriageResult(prev => ({
+            // A reply that arrives after the user has moved on is ignored.
+            setTriageResult(prev => (prev === triageResult ? {
               ...prev,
               hospitals: response.data.hospitals,
               hospital_note: response.data.hospital_note,
               nearest_capable_hospital: response.data.nearest_capable_hospital
-            }));
+            } : prev));
           }
         } catch (err) {
           console.error('Error fetching hospitals:', err.message);

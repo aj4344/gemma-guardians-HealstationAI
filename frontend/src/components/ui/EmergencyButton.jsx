@@ -174,7 +174,8 @@ const BannerTitle = styled.div`
 `;
 
 const BannerText = styled.div`
-  color: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  opacity: 0.85;
   font-size: 0.8rem;
 `;
 

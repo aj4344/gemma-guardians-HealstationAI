@@ -372,7 +372,6 @@ class EmergencyClassifier:
         lines = [f"Triage assessment: {level_config['display_name']} — {level_config['description']}."]
         if conditions:
             lines.append("Identified indicators: " + "; ".join(conditions[:5]) + ".")
-        lines.append(f"Composite risk score: {scores.overall_score}/10 ({scores.overall_risk_level}).")
         if scores.heart_score and scores.is_cardiac_concern:
             lines.append(f"Cardiac component: {scores.heart_score.risk_level} (simplified HEART-inspired score {scores.heart_score.score}/{scores.heart_score.max_score}).")
         if scores.befast_score and scores.is_stroke_concern:

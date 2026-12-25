@@ -8,9 +8,11 @@ import json
 import os
 
 # Set environment variables BEFORE importing api
-os.environ["OFFLINE_MODE"] = "true"
+os.environ["TEXT_ONLY_MODE"] = "true"
 os.environ["ENABLE_LOCAL_TRIAGE"] = "true"
 os.environ["LOCAL_TTS_ENABLED"] = "false"
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import api
 

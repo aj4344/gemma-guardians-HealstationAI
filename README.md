@@ -1,5 +1,8 @@
 # HealStation AI: offline triage assistant
 
+[![tests](https://github.com/aj4344/gemma-guardians-HealstationAI/actions/workflows/tests.yml/badge.svg)](https://github.com/aj4344/gemma-guardians-HealstationAI/actions/workflows/tests.yml)
+[![licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+
 A patient or health worker types or speaks symptoms in English, Hindi or Marathi. The app says how urgent it looks and when to call 108. It runs on one computer, using Gemma through [Ollama](https://ollama.com) and a layer of fixed safety rules.
 
 Made for the Kaggle Gemma 4 Good Hackathon.
@@ -10,13 +13,19 @@ A prototype. **It is not a medical device and must not replace a doctor.** It pa
 
 ## What it does
 
-- Takes typed or spoken symptoms, and optional vital signs.
+- Takes typed or spoken symptoms, vital signs, or both.
 - Answers with an urgency level and advice.
 - Has a separate emergency screen that uses the rules only and lists the rules that matched.
 - Lists some hospitals from a short, hand-typed, unchecked list.
 - Can read the answer aloud.
 
 It does **not** read uploaded reports or images, and says so.
+
+| Advice in Hindi | Emergency screen |
+|---|---|
+| ![Hindi symptoms about chest pain answered with a high urgency banner](docs/images/advice-hindi.png) | ![The emergency screen telling the user to call 108 after a pesticide was swallowed](docs/images/emergency-screen.png) |
+
+Screenshots of the running app with the AI model switched off, so these answers come from the safety rules.
 
 ## How safety works
 
