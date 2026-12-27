@@ -119,7 +119,7 @@ NAMED_EVENT = re.compile(
     r"\b(?:heart\s+attacks?|cardiac\s+arrest|heat\s*strokes?|strokes?|seizures?|convulsions?|fits?|"
     r"head\s+injur(?:y|ies)|accidents?|snake\s*bites?)\b|"
     r"हार्ट\s*(?:अटैक|अटॅक)\S*|दिल\s+(?:का|के)\s+(?:दौर|दौरे)\S*|हृदयविकार\S*(?:\s+झटक\S*)?|"
-    r"\bbitten\s+by\s+(?:a\s+)?snake\b|(?:दौरा|दौरे)\s+(?:पड़|आ)\S*|झटक\S*\s+(?:आला|आले|आली)|सांप\s+ने\s+(?:काटा|डसा)|साप\s+चावला|"
+    r"\bbitten\s+by\s+(?:a\s+)?snake\b|(?:दौरा|दौरे)\s+(?:पड़|आ)\S*|झटक\S*\s+(?:आला|आले|आली)|सांप\s+ने\s+(?:काटा|डसा)|साप\s+चावला|सर्पदंश\S*|"
     r"(?:अटैक|अटॅक)\s+(?:आला|आया)\S*|\battack\s+(?:aa?la|aa?ya)\b|स्ट्रोक\S*|लकवा|पक्षाघात|अर्धांगवायू\S*|अपघात\S*|दुर्घटना\S*|\bdil\s+ka\s+daura\b"
 )
 _PAST = re.compile(
