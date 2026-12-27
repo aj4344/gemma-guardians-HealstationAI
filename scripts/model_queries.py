@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script to run 5 symptom queries against local Gamma model.
+Test script to run 5 symptom queries against local Gemma model.
 """
 
 import sys

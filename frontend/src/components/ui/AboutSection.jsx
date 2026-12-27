@@ -247,7 +247,7 @@ const AboutSection = ({ onClose }) => {
             <SectionContent>
               HealStation AI is a triage assistant that runs on your own computer: a local Gemma model with a
               rule-based safety layer, in English, Hindi and Marathi. Made for the Kaggle Gemma 4 Good Hackathon.
-              It has not been clinically validated. Parts of this project were built with Claude Code.
+              It has not been clinically validated.
             </SectionContent>
           </Section>
 

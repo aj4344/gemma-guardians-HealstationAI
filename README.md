@@ -1,8 +1,5 @@
 # HealStation AI: offline triage assistant
 
-[![tests](https://github.com/aj4344/gemma-guardians-HealstationAI/actions/workflows/tests.yml/badge.svg)](https://github.com/aj4344/gemma-guardians-HealstationAI/actions/workflows/tests.yml)
-[![licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
-
 A patient or health worker types or speaks symptoms in English, Hindi or Marathi. The app says how urgent it looks and when to call 108. It runs on one computer, using Gemma through [Ollama](https://ollama.com) and a layer of fixed safety rules.
 
 Made for the Kaggle Gemma 4 Good Hackathon.
@@ -123,8 +120,14 @@ To measure accuracy, see [`evaluation/`](evaluation/README.md). The tools are re
 - The hospital list is hand-typed, covers few places and has not been checked. Call before going.
 - The Ayushman Bharat screen is general information. Check eligibility at `beneficiary.nha.gov.in` or call 14555.
 
-## Credits and licence
+## Related work
 
-Parts of this project were built with Claude Code.
+This repository is the offline, on-device iteration of a wider set of clinical triage projects:
+
+- [`PiedPiper_HealStation_MedicalTriage`](https://github.com/aj4344/PiedPiper_HealStation_MedicalTriage) — earlier cloud-API prototype and reproducible cross-lingual rule failure analysis across English, Hindi, and Marathi.
+- [`ConformalTriage`](https://github.com/aj4344/ConformalTriage) — distribution-free finite-sample conformal prediction, Mondrian class-conditional calibration, and conformal risk control evaluated on real emergency-department triage records (KTAS).
+- [`BayesTriage-PGM`](https://github.com/aj4344/BayesTriage-PGM) — exact variable elimination, variational inference, and information-theoretic active questioning evaluated on 8,160 real emergency visits (NHAMCS).
+
+## Licence
 
 [Apache License 2.0](LICENSE). The Inter font is under the [SIL Open Font License](frontend/src/assets/fonts/OFL.txt).

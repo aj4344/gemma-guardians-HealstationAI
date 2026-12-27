@@ -105,20 +105,6 @@ acne.jpeg
 *.png
 !docs/images/*.png
 
-# IDE and dev tooling (not project code)
-.cursor/
-.windsurfrules
-.mcp-debug-tools/
-.playwright-mcp/
-.superdesign/
-.github/instructions/
-
-# Frontend orphan / junk files (not part of the app)
-frontend/README.md
-frontend/public/test.html
-frontend/src/TestApp.jsx
-frontend/src/components/ui/BuyMeCoffeeSection.jsx
-
 # Windows
 Thumbs.db
 ehthumbs.db
