@@ -54,7 +54,7 @@ _CHEST = (
 )
 _PAIN = (
     r"\b(?:pain\w*|ach(?:e|es|ing)|hurt\w*|pressure|tight\w*|heav(?:y|iness)|squeez\w*|tight\s+band|crushing|crushed|weight)\b|"
-    r"दर्द|दबाव|जकड़|भारी|वजन|वेदना|दुख|दडपण|दाब|जलन.{0,30}पसीन|कळ|"
+    r"दर्द|दबाव|जकड़|भारी|वजन|वेदना|दुख|दडपण|दाब|जडपणा|जड\s+वाट|जलन.{0,30}पसीन|कळ|"
     r"\b(?:dard|dabav|dabaav|jakdan|bhari|bhaari|wajan|vajan|vedana|dukh\w*|dadpan)\b"
 )
 _SEVERE = (
@@ -71,6 +71,13 @@ _CANNOT_MOVE = (
     r"\b(?:not\s+moving|(?:won't|will\s+not|cannot|can't|unable\s+to)\s+(?:move|lift|raise|feel)|paraly[sz]\w*)\b|"
     r"नहीं\s+उठ|नहीं\s+हिल|उचलत\s+नाही|उचलता\s+येत\s+नाही|हलत\s+नाही"
 )
+_ONE_LIMB = (
+    r"(?:बाएं|बायें|बायां|दाएं|दायें|दायां|दाहिने|दाहिना|डाव्या|डावा|उजव्या|उजवा)\s+(?:हाथ|पैर|हात|पाय)"
+)
+# "कमजोरी नहीं है" (no weakness) closes the clause and is a denial.
+_WEAK_OR_NUMB = (
+    r"(?:सुन्न|कमजोर|अशक्त|बधिर)(?!\S*\s+(?:नहीं|नाही)(?:\s+(?:है|आहे))?\s*(?:$|[,;]))|ताकत\s+नहीं|ताकद\s+नाही"
+)
 _CONFUSED = (
     r"\b(?:confus(?:ed(?!\s+(?:about|which|whether|regarding|by))|ion)|disoriented|delirious|"
     r"(?:talking|speaking)\s+nonsense|not\s+making\s+sense|not\s+recogni[sz]\w*|behaving\s+strangely|bahki|badbad\w*)\b|"
@@ -78,20 +85,26 @@ _CONFUSED = (
 )
 _PASSED_OUT = (
     r"\b(?:unconscious|unresponsive|not\s+(?:responding|waking)|won't\s+wake|(?:hard|difficult|unable)\s+to\s+wake|"
-    r"cannot\s+be\s+woken|passed\s+out|collapsed|behosh\w*|beshu?dd?h)\b|बेहोश|बेशुद्ध|होश\s+में\s+नहीं|शुद्धीवर\s+नाही|शुद्ध\s+हरप"
+    r"cannot\s+be\s+woken|passed\s+out|collapsed|behosh\w*|beshu?dd?h)\b|बेहोश|बेशुद्ध|होश\s+में\s+नहीं|शुद्धीवर\s+नाही|शुद्ध\s+हरप|होश\s+नहीं|"
+    r"\b(?:can't|cannot|can\s+not|could\s+not|couldn't|unable\s+to)\s+wake\s+(?:him|her|them|(?:my|the|our)\s+\w+)\b|"
+    # "does not respond to antibiotics" is about a treatment, not a person.
+    r"\b(?:does\s+not|doesn't|did\s+not|didn't|won't)\s+respond\b(?!\s+to\s+(?!us\b|me\b|voice|touch|(?:his|her)\s+name))|"
+    r"जगा\s+नहीं\s+पा|(?:बुलाने|पुकारने|हिलाने)\s+पर\s+(?:भी\s+)?(?:कोई\s+)?जवाब\s+नहीं|कोई\s+जवाब\s+नहीं\s+दे|"
+    r"प्रतिसाद\s+देत\s+नाही|(?:त्याला|तिला|त्यांना)\s+(?:\S+\s+)?उठवू\s+शकत\s+नाही"
 )
 _DROWSY = r"\b(?:very\s+(?:drowsy|sleepy)|drowsy|lethargic)\b|बहुत\s+नींद|सुस्त|गुंगी"
 # "blood pressure", "blood sugar", "blood test" and a shortage of blood are not bleeding.
 _BLOOD = (
     r"\b(?:blood(?!\s*(?:pressure|sugar|test|report|group|count))|bleeding|khoo?n(?!\s+(?:ki|ka)\s+(?:kami|jaanch|test))|"
     r"rakta?(?!\s*(?:dab|chap|sharkara)))\b|"
-    r"खून(?!\s+(?:की|का)\s+(?:कमी|जांच|टेस्ट|रिपोर्ट))|रक्त(?!\s*(?:दाब|चाप|शर्करा|गट|तपास|चाचणी))"
+    r"ब्लीडिंग|खून(?!\s+(?:की|का)\s+(?:कमी|जांच|टेस्ट|रिपोर्ट))|रक्त(?!\s*(?:दाब|चाप|शर्करा|गट|तपास|चाचणी))"
 )
 _A_LOT = (
     r"\b(?:heavy|heavily|a\s+lot|lots|too\s+much|profus\w*|severe|massive|spurt\w*|gush\w*|pour\w*|soak\w*|"
-    r"not\s+stopping|(?:won't|will\s+not|doesn't)\s+stop|bahut|zyada|jyada|khup|jaa?st|beh|vahat)\b|"
+    r"not\s+stopping|(?:won't|will\s+not|doesn't)\s+stop|bahut|zyada|jyada|khup|jaa?st|beh|vahat|"
+    r"nahi\s+(?:ruk\w*|tham\w*)|(?:ruk|band|thamb\w*)\s+nahi)\b|"
     r"बहुत|ज्यादा|जोरदार|भारी|अत्यधिक|खूप|जास्त|भरपूर|बह\s*रहा|बहता|बंद\s+नहीं|रुक\s+नहीं|नहीं\s+रुक|थांबत\s+नाही|"
-    r"वाहत|जात\s+आहे|येत\s+आहे|निकल"
+    r"धार(?:\s|$)|वाहत|जात\s+आहे|येत\s+आहे|निकल"
 )
 _VOMIT = r"\b(?:vomit\w*|ulti)\b|उल्टी|उल्टियां|उलटी|उलट्या|ओकारी"
 _PREGNANT = r"\b(?:pregnan\w*|garbhvati|garodar)\b|गर्भवती|गर्भ|गरोदर|प्रेगनेंट|प्रेग्नेंट"
@@ -169,6 +182,8 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
     ]),
     "cardiac": (2, _near(_CHEST, _PAIN) + [
         r"\b(?:elephant|weight|stone|brick)\b.*\b(?:on|over)\s+(?:my|his|her|the)\s+chest\b",
+        # A long description between the chest and the pain, without a break.
+        r"(?:सीने|छाती)\S*(?:\s+[^\s,]+){0,11}?\s+(?:दर्द|दबाव|वेदना|दुख|दडपण)",
     ] + _near(rf"{_CHEST}|{_SWEATY}|सांस|श्वास", r"घबराहट|\bghabrahat\b")),
     "breathing_distress": (1, [
         r"\b(?:can't|cannot|cant|can\s+not|unable\s+to|struggling\s+to|hard\s+to)\s+(?:\w+\s+)?(?:breathe|breath)\b",
@@ -182,7 +197,11 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
         r"सांस.{0,25}(?:तकलीफ|फूल|नहीं|रुक|कमी|दिक्कत)|दम\s*घुट|गुदमर",
         r"श्वास.{0,25}(?:त्रास|नाही|कोंड|अडचण|बंद)|दम\s*लाग",
         r"(?:गले|घशा)\S*.{0,30}(?:फंस|अटक|अडक)",
-        r"\b(?:saa?ns|shwas)\b.{0,25}\b(?:nahi|nahin|nhi|phool\w*|ful\w*|takleef|taklif|dikkat|ruk\w*|tras)\b|\bdam\s+(?:ghut|lag)",
+        r"(?:तेज|तेजी\s+से|जल्दी\s+जल्दी)\s+सांस|सांस\s+(?:(?:बहुत|काफी|इतनी)\s+)?तेज",
+        r"(?:जलद|जोरात|वेगाने)\s+श्वास|श्वास\s+(?:(?:खूप|फार)\s+)?(?:जलद|जोरात|वेगाने)",
+        r"पसली\s+(?:\S+\s+)?चल|छाती\s+(?:आत\s+ओढ|अंदर\s+धंस)",
+        r"\b(?:saa?ns|shwas)\b.{0,25}\b(?:nahi|nahin|nhi|phool\w*|ful\w*|takleef|taklif|dikkat|ruk\w*|tras)\b|\bdam\s+(?:ghut|lag)|"
+        r"\b(?:tez|tej)\s+saa?ns\b|\bsaa?ns\s+(?:bahut\s+)?(?:tez|tej)\b",
     ]),
     "stroke": (1, _near(_FACE, _CROOKED) + _near(_LIMB, _CANNOT_MOVE, 4) + [
         r"\bfacial\s+droop",
@@ -192,6 +211,8 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
         r"\bone\s+(?:arm|leg|hand)\s+(?:is\s+|has\s+gone\s+)?(?:weak|numb)",
         r"(?:एक\s+तरफ|एका\s+बाजू).{0,25}(?:कमजोर|सुन्न|अशक्त|बधिर)",
         r"\bnumbness\b|\bparaly[sz]\w*|\bstroke\b|स्ट्रोक",
+        rf"(?:{_ONE_LIMB})\S*(?:\s+[^\s,]+){{0,4}}?\s+(?:{_WEAK_OR_NUMB})",
+        r"^(?!.*लहानपणा).*बोलणे\s+(?:\S+\s+)?अडखळ",
         r"लकवा|अर्धांगवायू|पक्षाघात",
         r"\b(?:cannot|can't|unable\s+to)\s+see\b.{0,25}\beye\b|\b(?:sudden\w*)\b.{0,30}\b(?:vision\s+loss|lost\s+(?:his|her|my)?\s*(?:vision|sight)|blind)\b",
         r"(?:एक\s+आंख|एका\s+डोळ्या).{0,25}(?:नहीं\s+दिख|दिखाई\s+नहीं|दिसत\s+नाही)|अचानक.{0,25}(?:दिखाई\s+नहीं|दिसत\s+नाही|दिखना\s+बंद)",
@@ -221,6 +242,8 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
         r"\bseizures?\b|\bconvuls|\b(?:had|having)\s+(?:a\s+)?fits?\b|\bshaking\s+all\s+over\b|\bfits\s+continuously\b",
         r"\b(?:is|are|was|started|keeps|he|she|baby|child)\s+fitting\b(?!\s+(?:tight|well|properly|loose|fine|nicely|badly))",
         r"\bmirgi\b|मिर्गी|दौरे?\s+(?:पड़|आ)|दौरा\s+(?:पड़|आ)|झटके\s+(?:येत|आले|आ\s+रहे)|झटका\s+(?:आला|येत)|फिट\s+(?:आली|येत)",
+        r"दौरा\s+(?:नहीं\s+रुक|रुक\s+नहीं|बंद\s+नहीं)",
+        r"\b(?:foam\w*|froth\w*)\s+(?:at|from)\s+(?:the\s+|his\s+|her\s+)?mouth\b|(?:मुंह|तोंडा)\S*\s+(?:से\s+)?(?:\S+\s+)?(?:झाग|फेस)",
     ]),
     "severe_headache": (2, [
         rf"(?:{_SEVERE}|\b(?:sudden|thunderclap|splitting)\b|अचानक|तीव्र)\s+(?:\S+\s+){{0,2}}?(?:{_HEAD})",
@@ -237,7 +260,8 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
     )),
     "snake_bite": (1, [
         r"\b(?:snake|cobra|viper|krait)\b.{0,20}\b(?:bit|bite|bites|bitten)\b|\bbitten\b.{0,20}\bsnake\b|\bsnakebite",
-        r"सांप.{0,15}(?:काट|डस)|(?:साप|सर्प).{0,15}(?:चाव|दंश|काट|डस)",
+        r"सांप.{0,15}(?:काट|डस)|(?:साप|सर्प).{0,15}(?:चाव|दंश|काट|डस)|सर्पदंश",
+        r"सांप\s+ने[^,]{0,35}(?:काट|डस)|(?:सापाने|सर्पाने)[^,]{0,35}(?:चाव|दंश|डस)",
         r"\b(?:saa?np|saap|sap)\b.{0,12}\b(?:kaat\w*|kat[aeil]\w*|das\w*|chav\w*)",
     ]),
     "scorpion_sting": (2, [r"\bscorpion\b|बिच्छू|विंचू|\b(?:bichh?oo?|vinchu)\b"]),
@@ -255,7 +279,7 @@ _SENTENCE_SIGNS: Dict[str, tuple] = {
     "self_harm": (1, [
         r"\b(?:kill|hurt|harm)(?:ing)?\s+myself\b|\b(?:end(?:ing)?|tak(?:e|ing))\s+(?:my|his|her)\s+(?:own\s+)?life\b|\b(?:want|wants|going)\s+to\s+die\b|\bsuicid(?:e|al)\b",
         r"\bhang(?:ed|ing)?\s+(?:himself|herself|myself)\b|फांसी|फाँसी|गळफास|\bphaa?nsi\b",
-        r"आत्महत्य|खुदकुशी|मरना\s+चाहत|जीव\s+द्याय|मरायच\S*\s+आहे|\bmarna\s+chaht\w*|\bkhudkushi\b|\bjeev\s+dyay\w*",
+        r"\ba+tma?hat(?:ya|ye)\w*|आत्महत्य|खुदकुशी|मरना\s+चाहत|जीव\s+द्याय|मरायच\S*\s+आहे|\bmarna\s+chaht\w*|\bkhudkushi\b|\bjeev\s+dyay\w*",
     ]),
     "infant_danger": (1, _near(
         _CHILD,
