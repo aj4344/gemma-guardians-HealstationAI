@@ -499,7 +499,7 @@ EMERGENCY_NUMBERS = {
     "fire": "101",
     "women_helpline": "1091",
     "child_helpline": "1098",
-    "mental_health": "9152987821"  # NIMHANS helpline
+    "mental_health": "9152987821"  # iCall (TISS) psychosocial helpline
 }
 
 # =============================================================================

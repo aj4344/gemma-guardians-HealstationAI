@@ -5,7 +5,7 @@ This folder holds the tools to measure how often the app gets urgency wrong. **N
 ## What a result can and cannot show
 
 - The 60 cases are made up: 20 situations, each in English, Hindi and Marathi.
-- They were written by the developer with Claude Code, which also wrote the rules. The rules will probably do better on these cases than on real patients. Cases written by someone else would be a stronger test.
+- They were written by the same author who wrote the rules. The rules will probably do better on these cases than on real patients. Cases written by someone else would be a stronger test.
 - 20 situations is small. With 9 emergency situations and no misses at all, the 95% interval still reaches about 30%.
 - It is not clinical validation.
 
